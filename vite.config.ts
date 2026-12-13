@@ -28,6 +28,9 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    /* Arena sandbox preview domeni: {port}-{sandboxId}.e2b.app.
+       Usiz Vite HTTP 403 "Blocked request" qaytaradi va preview ochilmaydi. */
+    allowedHosts: [".e2b.app", ".vercel.app", "localhost"],
   },
   preview: {
     port: 4173,
