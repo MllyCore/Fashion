@@ -54,13 +54,14 @@ export const GLB_MODELLAR: Partial<Record<GarmentType, string>> = {
  * ustma-ust tushadi va ko'rinish buziladi.
  */
 export const TOLIQ_TANA: Partial<Record<GarmentType, boolean>> = {
-  puffer_jacket: true,
+  /* Hozircha hammasi kiyim-only: puffer FBX dan faqat jaket kesib olindi
+     (53%–94% balandlik), qolgan tana tashlandi. */
 };
 
 /** Kiyim balandligi (m). To'liq tana modellari uchun — inson bo'yi. */
 const NISHON_BALANDLIK: Partial<Record<GarmentType, number>> = {
   v_neck_sweater: 1.18,
-  puffer_jacket: 1.74,
+  puffer_jacket: 1.0,    // jaket (A-pozada, qo'li yozgan)
 };
 
 /* ─────────────────────── Yuklagich ─────────────────────── */

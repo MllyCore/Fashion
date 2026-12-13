@@ -141,21 +141,20 @@ t("normal mavjud (yorug'lik to'g'ri)", () => {
   const p = pf.json.meshes[0].primitives[0];
   shart(p.attributes.NORMAL !== undefined, "NORMAL yo'q");
 });
-t("geometriya proporsiyasi to'g'ri (inson shakli)", () => {
-  /* GLB faylda model 1.15 m da saqlanadi; ilova uni 1.74 m ga
-     masshtablaydi (glbBalandlik). Shuning uchun bu yerda **nisbat**
-     muhim: tana bo'yi 1.15, kengligi (qo'l yozgan) ~0.80 → nisbat 0.70.
-     Blob bo'lsa bu nisbat 1.0 ga yaqinlashadi. */
+t("faqat jaket kesilgan (tana, oyoq tashlangan)", () => {
+  /* Drive'dagi FBX — TO'LIQ TANA (bosh, qo'l, oyoq, 1.15 m). Biz faqat
+     jaketni kesib oldik (53%–94% balandlik oralig'i) → 0.62 m.
+     Agar kesish buzilsa yoki butun tana qaytsa, bu test ushlaydi. */
   const pos = pf.json.accessors[pf.json.meshes[0].primitives[0].attributes.POSITION];
   const b = pos.max[1] - pos.min[1];
   const e = pos.max[0] - pos.min[0];
-  const nisbat = e / b;
-  shart(b > 1.0 && b < 1.5, `balandlik: ${b.toFixed(2)} m`);
-  shart(nisbat > 0.45 && nisbat < 0.95, `kenglik/bo'y nisbati shubhali: ${nisbat.toFixed(2)}`);
-  console.log(`     ${b.toFixed(2)} m bo'y · ${e.toFixed(2)} m kenglik · nisbat ${nisbat.toFixed(2)}`);
+  /* A-pozadagi jaket: qo'l yozgan, eni bo'yidan deyarli teng. */
+  shart(b > 0.4 && b < 1.4, `balandlik jaket uchun noto'g'ri: ${b.toFixed(2)} m`);
+  shart(e / b > 0.55, `ensi juda tor: ${(e/b).toFixed(2)}`);
+  console.log(`     ${b.toFixed(2)} m bo'y · ${e.toFixed(2)} m en · nisbat ${(e/b).toFixed(2)}`);
 });
-t("hajm 1,6 MB dan kichik", () => {
-  shart(pf.hajm < 1_600_000, `${(pf.hajm/1024).toFixed(0)} kB`);
+t("hajm 1,4 MB dan kichik", () => {
+  shart(pf.hajm < 1_400_000, `${(pf.hajm/1024).toFixed(0)} kB`);
   console.log(`     ${(pf.hajm/1024).toFixed(0)} kB (Drive ZIP: 92 420 kB — 66× kichik)`);
 });
 t("namuna (sampling) tekshiruvi — uchburchaklar yaroqli", () => {

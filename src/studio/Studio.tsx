@@ -23,7 +23,7 @@ import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
 import { kiyimYasa, KIYIMLAR, ASOSIY_KIYIMLAR, type KiyimTuri } from './lib/kiyimlar.ts';
 import { andozadan3D, manequinQur } from './lib/kiyim2d.ts';
 import { ModelLab } from './components/ModelLab.tsx';
-import { glbYukla, glbManzil, glbTayyorla, glbToliqTana, glbBalandlik } from './lib/glb.ts';
+import { glbYukla, glbManzil, glbTayyorla, glbToliqTana, glbBalandlik, GLB_MODELLAR } from './lib/glb.ts';
 
 /**
  * 3D kiyimni qurish.
@@ -2344,7 +2344,7 @@ export function Studio({
               <div className="min-w-0 flex-1">
                 <div className="text-[12px] font-bold text-white">Kiyim galereyasi</div>
                 <div className="text-[9.5px] text-cad-faint">
-                  Drive to&apos;plamidan {ASOSIY_KIYIMLAR.length} ta model · rang variantlari bilan
+                  Drive&apos;dan yuklangan haqiqiy 3D modellar · rang variantlari bilan
                 </div>
               </div>
               <button
@@ -2457,6 +2457,14 @@ export function Studio({
                           <span key={r} className="h-2.5 w-2.5 rounded-full border border-cad-line-2" style={{ background: r }} />
                         ))}
                       </div>
+                      {GLB_MODELLAR[k.id as GarmentType] && (
+                        <span
+                          title="Haqiqiy 3D model (Drive'dan yuklangan)"
+                          className="rounded border border-sky-400/40 bg-sky-400/15 px-1 text-[7px] font-bold leading-[1.4] text-sky-300"
+                        >
+                          3D
+                        </span>
+                      )}
                       {store.garmentType === k.id && <Icon name="check" className="ml-auto h-2.5 w-2.5 text-accent-bright" />}
                     </div>
                     <div className="idx truncate text-[9.5px] font-semibold text-cad-text">{k.nom}</div>
@@ -2469,8 +2477,9 @@ export function Studio({
             {/* Pastki izoh */}
             <div className="shrink-0 border-t border-cad-line bg-cad-bg/40 px-4 py-2">
               <p className="text-[8.5px] leading-snug text-cad-faint">
-                Barcha modellar procedural — {KIYIMLAR.length} ta kiyim, har biri 19–43 ming uchburchak.
-                Rangni tanlaganda 3D manequin darhol yangilanadi.
+                {Object.keys(GLB_MODELLAR).length} ta model — Drive'dan yuklangan haqiqiy
+                3D fayllar (GLB). Qolgan {KIYIMLAR.length - Object.keys(GLB_MODELLAR).length} tasi
+                procedural zaxira. Rangni tanlaganda manequin darhol yangilanadi.
               </p>
             </div>
           </div>
