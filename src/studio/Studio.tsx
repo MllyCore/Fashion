@@ -39,12 +39,15 @@ function build3D(
   type: GarmentType,
   color: string,
   tex: THREE.CanvasTexture,
-  pieces?: PatternPiece[]
+  pieces?: PatternPiece[],
+  ozChizgan = false
 ): THREE.Group {
   let g: THREE.Group;
   let kokrak = 0.62;
 
-  const andoza = pieces && pieces.length > 0 ? andozadan3D(pieces, color, tex) : null;
+  /* Andoza FAQAT foydalanuvchi o'zi chizganda. Shablon `defaultPieces`
+     bilan 3D qurish — aynan "hamma joyda bir xil shakl" muammosi edi. */
+  const andoza = ozChizgan && pieces && pieces.length > 0 ? andozadan3D(pieces, color, tex) : null;
 
   if (andoza) {
     /* 1-ustuvorlik: foydalanuvchi 2D da chizgan andoza — u ANIQ manba */
@@ -64,7 +67,7 @@ function build3D(
 }
 
 function Scene3D({
-  canvas, garment, color, preset, sahnaKalit, pieces,
+  canvas, garment, color, preset, sahnaKalit, pieces, ozChizgan,
 }: {
   canvas: HTMLCanvasElement;
   garment: GarmentType;
@@ -72,8 +75,10 @@ function Scene3D({
   preset?: KorinishPreset;
   /** Sahna identifikatori — o'zgarsa model majburan qayta quriladi */
   sahnaKalit?: string;
-  /** Chizilgan andozalar — 3D kiyim shulardan quriladi */
+  /** Andoza bo'laklari (shablon yoki chizilgan) */
   pieces?: PatternPiece[];
+  /** Foydalanuvchi o'zi chizdimi? `false` — GLB model ustuvor */
+  ozChizgan?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   /* WebGL mavjud bo'lmasa — butun sahifa qulamasligi uchun holat */
@@ -160,13 +165,15 @@ function Scene3D({
       s.grp = undefined;
     }
 
-    s.grp = build3D(garment, color, s.tex, pieces);
+    s.grp = build3D(garment, color, s.tex, pieces, ozChizgan);
     s.sc.add(s.grp);
 
     /* GLB — haqiqiy model (Drive ZIP'laridan optimallashtirilgan).
-       Faqat chizma bo'lmaganda ishlatiladi: foydalanuvchi o'z andozasini
-       chizgan bo'lsa, u ustuvor. Model keshdan keladi, qayta yuklanmaydi. */
-    const manzil = pieces && pieces.length > 0 ? null : glbManzil(garment);
+       FAQAT foydalanuvchi o'zi chizganda andoza ustuvor bo'ladi.
+       `ozChizgan` muhim: `pieces` har loyihada `defaultPieces` shabloni
+       bilan to'la bo'ladi, shuning uchun `pieces.length > 0` har doim
+       rost bo'lib, GLB hech qachon yuklanmasdi. */
+    const manzil = ozChizgan ? null : glbManzil(garment);
     let bekor = false;
     if (manzil) {
       glbYukla(manzil).then((model) => {
@@ -195,7 +202,7 @@ function Scene3D({
     }
 
     return () => { bekor = true; };
-  }, [garment, color, sahnaKalit, pieces]);
+  }, [garment, color, sahnaKalit, pieces, ozChizgan]);
   /* WebGL ishlamasa — chiroyli fallback (sahifa oq bo'lib qolmaydi) */
   /* Ko'rinish presetlari (old / yon / orqa) */
   useEffect(() => {
@@ -663,6 +670,7 @@ export function Studio({
         id, label: nom.toUpperCase(), closed: true, fill: "rgba(148,163,184,0.08)",
         ox: 0, oy: 0, rotation: 0, seamAllowance: 10, grainAngle: 0, anchors: nuqtalar,
       }]);
+      store.belgilaChizilgan();
       store.selectPiece(id);
       ui.toast("Shakl qo'shildi", `${nom} · 160×160 mm`, "ok");
       return;
@@ -758,7 +766,7 @@ export function Studio({
             ...(res ? { cpIn: { x: -res, y: 0 }, cpOut: { x: res, y: 0 } } : {}),
           }],
         };
-        store.setPieces([...store.pieces, yangiKontur]);
+        store.setPieces([...store.pieces, yangiKontur]); store.belgilaChizilgan();
         store.selectPiece(id);
         store.selectAnchor(0);
         ui.toast(
@@ -1206,7 +1214,7 @@ export function Studio({
       oy: sp.oy + 30,
       anchors: sp.anchors.map((a, i) => ({ ...a, id: `${id}_${i}` })),
     };
-    store.setPieces([...store.pieces, yangi]);
+    store.setPieces([...store.pieces, yangi]); store.belgilaChizilgan();
     store.selectPiece(id);
     ui.toast("Nusxa yaratildi", yangi.label, "ok");
   };
@@ -1332,7 +1340,7 @@ export function Studio({
   /* ── Import: bo'laklarni sahnaga qo'shish (DXF/SVG/JSON) ── */
   const importQabul = useCallback((yangiBolaklar: PatternPiece[]) => {
     if (!yangiBolaklar.length) return;
-    store.setPieces([...store.pieces, ...yangiBolaklar]);
+    store.setPieces([...store.pieces, ...yangiBolaklar]); store.belgilaChizilgan();
     if (yangiBolaklar[0]) store.selectPiece(yangiBolaklar[0].id);
     ui.toast(
       "Import yakunlandi",
@@ -1854,6 +1862,7 @@ export function Studio({
                 preset={preset}
                 sahnaKalit={sahnaKaliti}
                 pieces={store.pieces}
+                ozChizgan={store.ozChizgan}
               />
             )}
 
@@ -2589,6 +2598,7 @@ export function Studio({
           ochiq={labOchiq}
           yopish={() => setLabOchiq(false)}
           pieces={store.pieces}
+          ozChizgan={store.ozChizgan}
           garment={store.garmentType}
           rang={store.fabricColorHex}
           matoNomi={store.fabricColorName}
