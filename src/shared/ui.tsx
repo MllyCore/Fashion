@@ -71,9 +71,6 @@ const ICONS: Record<string, ReactNode> = {
   logout: <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />,
   upload: <path d="M12 20V9M7 13l5-5 5 5M5 4h14" />,
   palette: <path d="M12 21a9 9 0 110-18c5 0 9 3.6 9 8 0 2.2-1.8 4-4 4h-2a2 2 0 00-1.6 3.2A1.8 1.8 0 0112 21zM7.5 10.5v.01M10.5 7.5v.01M14.5 7.5v.01" />,
-  edit: <path d="M4 20h4l10-10-4-4L4 16v4zM14 6l4 4" />,
-  search: <path d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4" />,
-  share: <path d="M16 6a2 2 0 100-4 2 2 0 000 4zM6 14a2 2 0 100-4 2 2 0 000 4zM16 22a2 2 0 100-4 2 2 0 000 4zM8 11l6-3M8 13l6 3" />,
 };
 
 export function Icon({ name, className = "h-4 w-4" }: { name: keyof typeof ICONS | string; className?: string }) {

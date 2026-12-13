@@ -19,9 +19,6 @@ export default defineConfig({
   build: {
     // Vercel uchun — bitta HTML fayl, barcha assetlar inline
     outDir: "dist",
-    // DIQQAT: vite-plugin-singlefile baribir barcha assetni HTML ichiga inline qiladi,
-    // shuning uchun bu qiymat amalda natija bermaydi. Alohida /assets/* kerak bo'lsa —
-    // avval viteSingleFile() ni olib tashlash lozim. HTML hajmi rasmlar sifatiga bog'liq.
     assetsInlineLimit: 100000000,
     chunkSizeWarningLimit: 6000,
     sourcemap: false,
@@ -31,9 +28,6 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
-    /* Preview sandbox proksisidan (https://<port>-<id>.e2b.app) ochilganda
-       Vite host tekshiruvi 403 qaytarmasligi uchun. */
-    allowedHosts: true,
   },
   preview: {
     port: 4173,

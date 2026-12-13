@@ -13,6 +13,8 @@ Barcha texnik hujjatlar shu papkada. Tashqi jamoa uchun kirish nuqtasi —
 | **API ni yozish (backend)** | [`openapi.yaml`](openapi.yaml) + [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md) |
 | **Deploy qilish** | [`DEPLOY.md`](DEPLOY.md) |
 | **Git qoidalari, konflikt** | [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md) |
+| **Eksport (.svg, .pdf, .eps, .ai, .psd, .cdr)** | [`EXPORT_FORMATS.md`](EXPORT_FORMATS.md) |
+| **Fayl import (.cdr, .ai, .svg, .dxf)** | [`IMPORT_FORMATS.md`](IMPORT_FORMATS.md) |
 | **Arxitektura, modul chegaralari** | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | **Kod qoidalari, PR** | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) |
 | **Loyiha haqida umumiy** | [`../README.md`](../README.md) |

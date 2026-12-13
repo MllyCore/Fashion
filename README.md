@@ -159,6 +159,31 @@ aylantirish slayderi, konturni yopish.
 - Artboard: **#f8f7f4** issiq oq, setka `rgba(20,22,26,.045)`
 - Chizish ranglari: to'q siyoh #14161a, teal #0f4c5c, amber #b45309
 
+### Eksport (`⇧⌘E`)
+
+| Format | Holat |
+|---|---|
+| `.svg` · `.pdf` · `.eps` | ✅ vektor, to'liq |
+| `.ai` | ⚠️ PDF-asos (Illustrator ochadi) |
+| `.psd` | ✅ yassilangan raster |
+| `.png` · `.json` | ✅ |
+| `.cdr` | ❌ yopiq format — SVG/EPS orqali |
+
+Batafsil: [`docs/EXPORT_FORMATS.md`](docs/EXPORT_FORMATS.md)
+
+### Fayl import (yangi)
+
+`⌘O` yoki toolbox'dagi ⬆️ — import oynasi.
+
+| Format | Holat |
+|---|---|
+| `.svg` (Illustrator, CorelDRAW) | ✅ **to'liq** |
+| `.dxf` (AutoCAD, Gerber, Lectra) | ✅ **to'liq** |
+| `.json` (ATELIER loyihasi) | ✅ |
+| `.cdr` / `.ai` / `.pdf` / `.psd` | ⚠️ SVG/PNG ga eksport kerak |
+
+Batafsil: [`docs/IMPORT_FORMATS.md`](docs/IMPORT_FORMATS.md)
+
 ### Interaktiv imkoniyatlar
 
 - **8 resize tutqichi** + **aylantirish** — canvas ustida to'g'ridan-to'g'ri

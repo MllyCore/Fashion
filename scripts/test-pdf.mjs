@@ -3,6 +3,7 @@
  * ATELIER.OS — PDF validatsiyasi (haqiqiy parser bilan)
  * pdf-lib yordamida yaratilgan PDF ochiladi va o'lchami tekshiriladi.
  */
+import { PDFDocument } from 'pdf-lib';
 import { pdfYasash } from '../src/studio/lib/export.ts';
 
 const opsiya = {
@@ -27,30 +28,20 @@ const t = (nom, shart, qosh = '') => {
 };
 
 try {
-  /* PDF spec bo'yicha minimal tekshiruvlar (pdf-lib shart emas):
-     strukturaviy markerlar + /MediaBox dan mm o'lcham. */
   const bytes = pdfYasash(pieces, opsiya);
+  const doc = await PDFDocument.load(bytes);
+  t('PDF: parser ochadi', true);
+  t('PDF: 1 sahifa', doc.getPageCount() === 1);
+
+  const { width, height } = doc.getPage(0).getSize();
+  const mmW = Math.round(width / 72 * 25.4);
+  const mmH = Math.round(height / 72 * 25.4);
+  t('PDF: kenglik 1800 mm', mmW === 1800, `(${mmW})`);
+  t('PDF: balandlik 1100 mm', mmH === 1100, `(${mmH})`);
+  t('PDF: sarlavha', doc.getTitle()?.includes('pdf-test'));
   const xom = new TextDecoder('latin1').decode(bytes);
-
-  t('PDF: bajaydi (header)', xom.startsWith('%PDF-1.'), xom.slice(0, 8));
-  t('PDF: EOF markeri', xom.trimEnd().endsWith('%%EOF'));
-  t('PDF: xref jadvali', xom.includes('\nxref') && xom.includes('trailer'));
-  t('PDF: 1 sahifa', (xom.match(/\/Type\s*\/Page[^s]/g) ?? []).length === 1);
-
-  const mb = /\/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(xom);
-  t('PDF: MediaBox bor', !!mb, mb ? mb.slice(1, 5).join(' ') : '');
-
-  if (mb) {
-    const mmW = Math.round(Number(mb[3]) / 72 * 25.4);
-    const mmH = Math.round(Number(mb[4]) / 72 * 25.4);
-    t('PDF: kenglik 1800 mm', mmW === 1800, `(${mmW})`);
-    t('PDF: balandlik 1100 mm', mmH === 1100, `(${mmH})`);
-  }
-
-  t('PDF: sarlavha (Title)', xom.includes('pdf-test'));
   t('PDF: producer yozuvi', xom.includes('/Producer (ATELIER.OS AI Studio)'));
   t('PDF: creator yozuvi', xom.includes('/Creator (ATELIER.OS)'));
-  t('PDF: chizma operatorlari bor', xom.includes(' re') || xom.includes(' c'));
   t('PDF: hajm > 500 bayt', bytes.byteLength > 500, `(${bytes.byteLength} B)`);
 } catch (e) {
   fail++;

@@ -9,7 +9,6 @@ import { Card, Icon, Stat, Btn, Badge, ProgressBar, EmptyState, StatusDot } from
 import { useStudioStore, totalUnits } from '../../studio/store.ts';
 import { useAcademyStore, CERT_THRESHOLD } from '../academy/store.ts';
 import { useProfilStore, sanaFormat, toliqIsm } from '../profile/store.ts';
-import { useLoyihalarStore, meningLoyihalarim } from '../loyihalar/store.ts';
 import { MATO_PALITRASI, MATO_GURUHLARI } from '../../studio/data/fabrics.ts';
 import { GARMENTS, SIZE_KEYS } from '../../shared/types.ts';
 
@@ -17,12 +16,6 @@ export function Dashboard({ ochish }: { ochish: (s: "studio" | "academy" | "prof
   const studio = useStudioStore();
   const akademiya = useAcademyStore();
   const profil = useProfilStore();
-  /* Loyihalar — ommaviy ombordan, faqat o'zimizniki */
-  const barchaLoyihalar = useLoyihalarStore((st) => st.loyihalar);
-  const meningLoyihalar = meningLoyihalarim(
-    barchaLoyihalar,
-    toliqIsm(profil.ism, profil.familiya) || "Foydalanuvchi"
-  );
 
   const total = totalUnits(studio.sizes);
   const sertifikat = akademiya.xp >= CERT_THRESHOLD;
@@ -297,9 +290,9 @@ export function Dashboard({ ochish }: { ochish: (s: "studio" | "academy" | "prof
           
           className="lg:col-span-7"
           pad="p-0"
-          right={<Badge>{meningLoyihalar.length}</Badge>}
+          right={<Badge>{profil.loyihalar.length}</Badge>}
         >
-          {meningLoyihalar.length === 0 ? (
+          {profil.loyihalar.length === 0 ? (
             <EmptyState
               icon="layers"
               title="Hali loyiha yo'q"
@@ -313,13 +306,13 @@ export function Dashboard({ ochish }: { ochish: (s: "studio" | "academy" | "prof
             />
           ) : (
             <ul className="divide-y divide-line">
-              {meningLoyihalar.slice(0, 5).map((l) => (
+              {profil.loyihalar.slice(0, 5).map((l) => (
                 <li key={l.id} className="flex items-center gap-3 px-4 py-2.5 smooth hover:bg-surface">
                   <span className="h-8 w-8 shrink-0 rounded-md border border-line" style={{ background: l.matoRangHex }} />
                   <div className="min-w-0 flex-1">
                     <div className="idx truncate text-[11.5px] font-semibold text-ink">{l.nom}</div>
                     <div className="text-[10px] text-mute">
-                      {l.kiyimTuri} · {l.bolaklarSoni} bo'lak · {sanaFormat(l.yaratilgan)}
+                      {l.kiyimTuri} · {l.bo_laklarSoni} bo'lak · {sanaFormat(l.yaratilgan)}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
