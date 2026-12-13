@@ -1,0 +1,33 @@
+# ATELIER.OS — Kod egalari
+# Har bir modul alohida jamoa tomonidan boshqariladi.
+# Boshqa jamoalarning GitHub username ini o'z qatoriga qo'shing.
+
+# ─────────── Core Studio (bizning hudud) ───────────
+/src/studio/                        @MllyCore
+/src/shared/                        @MllyCore
+/src/app/                           @MllyCore
+
+# ─────────── Boshqa jamoalar ───────────
+# Quyidagi qatorlarga jamoa username ini qo'shing:
+
+/src/modules/academy/               @MllyCore
+/src/modules/profile/               @MllyCore
+/src/modules/dashboard/             @MllyCore
+/src/modules/design-system/         @MllyCore
+
+# ─────────── Umumiy nuqtalar (kelishilgan o'zgarish) ───────────
+/src/modules/registry.ts            @MllyCore
+/src/modules/Modullar.tsx           @MllyCore
+
+# ─────────── Deploy va konfiguratsiya ───────────
+/vercel.json                        @MllyCore
+/vite.config.ts                     @MllyCore
+/package.json                       @MllyCore
+/package-lock.json                  @MllyCore
+
+# ─────────── Hujjatlar ───────────
+/docs/                              @MllyCore
+/docs/INTEGRATION_REPORT.md         @MllyCore
+/docs/openapi.yaml                  @MllyCore
+/CONTRIBUTING.md                    @MllyCore
+/README.md                          @MllyCore

@@ -1,0 +1,6 @@
+# ATELIER.OS — kiyim dizayni platformasi
+User-agent: *
+Allow: /
+
+# Qidiruv tizimlariga ruxsat
+Sitemap: https://atelier-os.vercel.app/sitemap.xml
