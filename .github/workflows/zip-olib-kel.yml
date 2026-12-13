@@ -10,6 +10,10 @@ name: Uchinchi 3D ZIP ni olish
 # ichidagi model fayli (FBX/GLTF) + bColor tekstura. Keyin uni bir necha
 # bo'lakka bo'lib artifact sifatida qoldiradi — agent ularni yuklab olib
 # birlashtiradi.
+#
+# MUHIM: barcha qadamlar `continue-on-error` bilan ishlaydi va natijani
+# artifact qilib qoldiradi. Sabab — agent loglarni o'qiy olmaydi (GitHub
+# log himoyasi), shuning uchun xato MATNI ham artifact bo'lib qaytishi kerak.
 
 on:
   workflow_dispatch:
@@ -31,89 +35,101 @@ jobs:
 
     steps:
       - name: ZIP ni yuklab olish
+        continue-on-error: true
         run: |
-          set -euo pipefail
+          set +e
           ID="${{ inputs.fayl_id }}"
-          echo "Yuklanmoqda: $ID"
+          mkdir -p hisobot
+          {
+            echo "=== yuklash hisoboti ==="
+            echo "ID: $ID"
+            echo "sana: $(date -u)"
+            echo
+          } > hisobot/yuklash.txt
 
-          # Drive katta fayllarda ogohlantirish sahifasi beradi. U sahifa
-          # `confirm` tokenini talab qiladi. Uch xil usulni ketma-ket sinaymiz.
-          yukla() {
-            curl -sSL --retry 3 --retry-delay 2 -o toplam.zip "$1" || return 1
-            MAGIC=$(head -c 4 toplam.zip | od -An -tx1 | tr -d ' \n')
-            [ "$MAGIC" = "504b0304" ] && return 0 || return 1
+          urinish() {
+            local nom="$1" url="$2"
+            echo "--- $nom" >> hisobot/yuklash.txt
+            echo "URL: $url" >> hisobot/yuklash.txt
+            local kod
+            kod=$(curl -sSL --retry 2 --retry-delay 2 -w "%{http_code}" \
+                   -o "toplam-$nom.zip" "$url" 2>>hisobot/yuklash.txt)
+            local hajm=$(stat -c%s "toplam-$nom.zip" 2>/dev/null || echo 0)
+            local magic=$(head -c 4 "toplam-$nom.zip" 2>/dev/null | od -An -tx1 | tr -d ' \n')
+            echo "http: $kod | hajm: $hajm | magic: $magic" >> hisobot/yuklash.txt
+            if [ "$magic" = "504b0304" ]; then
+              echo "NATIJA: MUVAFFAQIYA" >> hisobot/yuklash.txt
+              cp "toplam-$nom.zip" toplam.zip
+              return 0
+            fi
+            # xato matni (HTML sahifa bo'lsa — birinchi qatorlar)
+            strings "toplam-$nom.zip" 2>/dev/null | head -8 >> hisobot/yuklash.txt
+            echo >> hisobot/yuklash.txt
+            rm -f "toplam-$nom.zip"
+            return 1
           }
 
-          if yukla "https://drive.usercontent.google.com/download?id=${ID}&export=download&confirm=t"; then
-            echo "✅ usul 1 (usercontent + confirm)"
-          elif yukla "https://drive.google.com/uc?export=download&id=${ID}&confirm=t"; then
-            echo "✅ usul 2 (uc + confirm)"
-          elif yukla "https://drive.usercontent.google.com/download?id=${ID}&export=download"; then
-            echo "✅ usul 3 (usercontent, confirmsiz)"
+          ok=1
+          urinish "usercontent" "https://drive.usercontent.google.com/download?id=${ID}&export=download&confirm=t" && ok=0
+          urinish "uc"          "https://drive.google.com/uc?export=download&id=${ID}&confirm=t" && ok=0
+          urinish "usercontent2" "https://drive.usercontent.google.com/download?id=${ID}&export=download" && ok=0
+
+          if [ "$ok" = "0" ] && [ -f toplam.zip ]; then
+            echo "YAKUNIY: ZIP tayyor" >> hisobot/yuklash.txt
+            ls -la toplam.zip >> hisobot/yuklash.txt
           else
-            echo "❌ Uch usul ham ishlamadi"
-            head -c 800 toplam.zip | strings | head -30
-            exit 1
+            echo "YAKUNIY: barcha usullar yiqildi" >> hisobot/yuklash.txt
           fi
-          ls -la toplam.zip
-          echo "Hajm: $(stat -c%s toplam.zip) bayt"
+          cat hisobot/yuklash.txt
+          exit 0
 
-      - name: Fayl turini tekshirish
+      - name: Ichini ko'rish va ajratish
+        continue-on-error: true
         run: |
-          set -euo pipefail
-          MAGIC=$(head -c 4 toplam.zip | od -An -tx1 | tr -d ' \n')
-          echo "Magic: $MAGIC"
-          if [ "$MAGIC" != "504b0304" ]; then
-            echo "❌ ZIP emas — Google Drive ogohlantirish sahifasi bo'lishi mumkin"
-            head -c 600 toplam.zip | strings | head -20
-            exit 1
-          fi
-          echo "✅ ZIP tasdiqlandi"
+          set +e
+          [ -f toplam.zip ] || { echo "ZIP yo'q — o'tkazib yuborildi"; exit 0; }
+          unzip -l toplam.zip > hisobot/royxat.txt 2>&1
+          cat hisobot/royxat.txt
 
-      - name: Ichini ko'rish
-        run: |
-          unzip -l toplam.zip | tee royxat.txt
-          echo "### ZIP ichi" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          cat royxat.txt >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-
-      - name: Faqat model va teksturani ajratish
-        run: |
-          set -euo pipefail
           mkdir -p kerakli
-          # Model fayllari — geometriya manbai
-          unzip -j -o toplam.zip '*.fbx' '*.glb' '*.gltf' '*.bin' -d kerakli/ 2>/dev/null || true
-          # Teksturalar — bColor (yoki base/png/jpg). Normal/rough og'ir, kerak emas.
-          unzip -j -o toplam.zip '*bcolor*' '*baseColor*' '*base_color*' '*albedo*' '*.jpg' '*.jpeg' -d kerakli/ 2>/dev/null || true
-          # Hech narsa topilmasa — barcha png larni olib ko'ramiz
-          if ! ls kerakli/*.fbx kerakli/*.glb kerakli/*.gltf >/dev/null 2>&1; then
-            echo "⚠️ Model fayli topilmadi — barcha png larni olamiz"
-            unzip -j -o toplam.zip '*.png' -d kerakli/ 2>/dev/null || true
-          fi
-          echo "Ajratilgan fayllar:"
-          ls -la kerakli/ || true
+          unzip -j -o toplam.zip '*.fbx' '*.glb' '*.gltf' '*.bin' -d kerakli/ > /dev/null 2>&1
+          unzip -j -o toplam.zip '*bcolor*' '*baseColor*' '*base_color*' '*albedo*' -d kerakli/ > /dev/null 2>&1
+          unzip -j -o toplam.zip '*.jpg' '*.jpeg' -d kerakli/ > /dev/null 2>&1
 
-      - name: Hajmni tekshirish va bo'laklarga ajratish
+          # Model topilmasa — barcha png larni olamiz
+          if ! ls kerakli/*.fbx kerakli/*.glb kerakli/*.gltf > /dev/null 2>&1; then
+            echo "model fayli topilmadi — png lar olinadi" >> hisobot/ajratish.txt
+            unzip -j -o toplam.zip '*.png' -d kerakli/ > /dev/null 2>&1
+          fi
+
+          ls -la kerakli/ > hisobot/ajratilgan.txt 2>&1
+          du -sb kerakli >> hisobot/ajratilgan.txt 2>&1
+          cat hisobot/ajratilgan.txt
+          exit 0
+
+      - name: Bo'laklarga ajratish
+        continue-on-error: true
         run: |
-          set -euo pipefail
-          JAMI=$(du -sb kerakli | cut -f1)
-          echo "Ajratilgan hajm: $JAMI bayt"
-          echo "### Ajratilgan" >> $GITHUB_STEP_SUMMARY
-          echo "${JAMI} bayt" >> $GITHUB_STEP_SUMMARY
+          set +e
           mkdir -p bolaklar
-          if [ "$JAMI" -eq 0 ]; then
-            echo "❌ Hech narsa ajratilmadi"
-            exit 1
+          if [ -d kerakli ] && [ -n "$(ls -A kerakli 2>/dev/null)" ]; then
+            tar -cf - kerakli | split -b 85M - bolaklar/bolak-
+            echo "bo'laklar: $(ls -1 bolaklar | wc -l)" >> hisobot/bolaklar.txt
+          else
+            echo "ajratilgan fayl yo'q" >> hisobot/bolaklar.txt
           fi
-          # 90 MB dan bo'laklar — agent yuklay oladigan o'lcham
-          tar -cf - kerakli | split -b 85M - bolaklar/bolak-
-          ls -la bolaklar/
-          echo "Bo'laklar: $(ls -1 bolaklar | wc -l)"
+          ls -la bolaklar/ >> hisobot/bolaklar.txt 2>&1
+          # hisobot har doim bo'lak sifatida qaytadi
+          tar -cf - hisobot | split -b 80M - bolaklar/hisobot-
+          ls -la bolaklar/ | tee -a hisobot/bolaklar.txt
+          exit 0
 
-      - name: Bo'laklarni saqlash
+      - name: Har narsani saqlash
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.nom }}-model-bolaklari
-          path: bolaklar/
+          name: ${{ inputs.nom }}-natija
+          path: |
+            bolaklar/
+            hisobot/
           retention-days: 7
+          if-no-files-found: warn
