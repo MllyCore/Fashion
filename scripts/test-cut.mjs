@@ -4,6 +4,7 @@
  * DXF R12 · HPGL/PLT · Ish varaqasi (job sheet) · Ish paketi
  */
 import { dxfYasash, hpglYasash, duzlashtir } from '../src/studio/lib/cut.ts';
+import { markerHisobla } from '../src/studio/lib/marker.ts';
 import {
   jobSheetYasash, paketYasash, paketNomlari, previewSvg,
 } from '../src/studio/lib/jobSheet.ts';
@@ -112,6 +113,18 @@ t('Nomlar: job JSON', nomlar.job === 'TX-2501-job.json');
 t('Nomlar: source AI', nomlar.source === 'TX-2501-source.ai');
 t('Nomlar: sanitizatsiya', paketNomlari('TX/25 01!', null).cut.startsWith('TX-25-01'));
 
+/* ── Marker (bottom-left joylashtirish) ── */
+const marker = markerHisobla(pieces, 8, 1500);
+t('Marker: uzunlik > 0', marker.uzunlikMm > 0, `(${marker.uzunlikMm.toFixed(0)} mm)`);
+t('Marker: 8 nusxa (1 yopiq bo\'lak × 8 to\'plam)', marker.joylashuv.length === 8, `(${marker.joylashuv.length})`);
+t('Marker: eni ichida', marker.joylashuv.every((j) => j.x + j.w <= 1500.5));
+t('Marker: bandlik 0..1', marker.bandlik > 0 && marker.bandlik < 1, `(${(marker.bandlik * 100).toFixed(0)}%)`);
+t('Marker: sigmagan yo\'q', marker.sigmagan === 0);
+const tor = markerHisobla(pieces, 1, 50);
+t('Marker: tor mato → sigmagan > 0', tor.sigmagan > 0);
+const kop = markerHisobla(pieces, 16, 1500);
+t('Marker: ko\'p to\'plam → uzunlik ortadi', kop.uzunlikMm > marker.uzunlikMm);
+
 /* ── Ish paketi ── */
 const paket = paketYasash(kiritish, pieces, opsiya, { plt: true, thumb: null, manba: 'eps' });
 const paketNomlar = paket.map((f) => f.nom);
@@ -131,6 +144,8 @@ t('Paket: source nomi mos', ichkiVaraq.files.source === 'TX-2501-source.eps');
 const pdfFayl = paket.find((f) => f.nom.endsWith('-preview.pdf'));
 const pdfMatn = new TextDecoder('latin1').decode(pdfFayl.mazmun);
 t('Paket: preview — haqiqiy PDF', pdfMatn.startsWith('%PDF-1.7'));
+t('Paket: tech-pack blok (dizayn kodi)', pdfMatn.includes('TX-2501'));
+t('Paket: tech-pack blok (mato)', pdfMatn.includes('Oxford cotton'));
 const dxfFayl = paket.find((f) => f.nom.endsWith('-marker.dxf'));
 t('Paket: cut — haqiqiy DXF', dxfFayl.mazmun.includes('AC1009'));
 

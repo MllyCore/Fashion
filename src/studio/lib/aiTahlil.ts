@@ -14,6 +14,7 @@
 import type { PatternPiece, SizeMap } from "../../shared/types.ts";
 import { yolYasash } from "./export.ts";
 import { duzlashtir } from "./cut.ts";
+import { markerHisobla } from "./marker.ts";
 import { polygonArea } from "./geometry.ts";
 
 /* ═══════════ Turlar ═══════════ */
@@ -35,8 +36,10 @@ export interface TahlilNatija {
   topilmalar: Topilma[];
   /** Geometriyadan hisoblangan sarf (m/dona) */
   hisoblanganSarf: number;
-  /** Geometriyadan hisoblangan marker uzunligi (m) */
+  /** Marker joylashtirishdan hisoblangan uzunlik (m) */
   hisoblanganMarker: number;
+  /** Marker bandlik foizi (0..1) */
+  hisoblanganBandlik: number;
 }
 
 export interface TahlilKiritish {
@@ -171,16 +174,19 @@ export function aiTahlil(k: TahlilKiritish): TahlilNatija {
         izoh: `Geometriya ≈ ${hisoblanganSarf.toFixed(2)} m/dona, e'londa ${elonSarf} m/dona (farq ${(farq * 100).toFixed(0)}%)`,
         tavsiya: "E'lon qilingan sarfni tekshiring — mato sarfi noto'g'ri bo'lsa tannarx ham noto'g'ri" });
 
-  /* 8. Marker uzunligi */
+  /* 8. Marker uzunligi — bottom-left joylashtirish (haqiqiy hisob) */
   const donaSikl = nisbatDonalari(k.marker.ratio);
-  const hisoblanganMarker = donaSikl > 0 ? hisoblanganSarf * donaSikl : 0;
+  const markerNatija = markerHisobla(k.pieces, donaSikl || 1, matoEniMm);
+  const hisoblanganMarker = markerNatija.uzunlikMm / 1000;
+  const hisoblanganBandlik = markerNatija.bandlik;
   const markerFarq = k.marker.lengthMeters > 0 && hisoblanganMarker > 0
     ? Math.abs(hisoblanganMarker - k.marker.lengthMeters) / k.marker.lengthMeters : 1;
+  const bandlikMatni = `mato bandligi ${(hisoblanganBandlik * 100).toFixed(0)}%`;
   topilmalar.push(markerFarq <= 0.25
     ? { id: "marker", sarlavha: "Marker uzunligi", holat: "ok",
-        izoh: `${k.marker.ratio} sikli ≈ ${hisoblanganMarker.toFixed(1)} m — e'lon bilan mos` }
+        izoh: `${k.marker.ratio} sikli ≈ ${hisoblanganMarker.toFixed(1)} m (${bandlikMatni}) — e'lon bilan mos` }
     : { id: "marker", sarlavha: "Marker uzunligi", holat: "warn",
-        izoh: `Hisob ≈ ${hisoblanganMarker.toFixed(1)} m, e'londa ${k.marker.lengthMeters} m`,
+        izoh: `Joylashtirish hisobi ≈ ${hisoblanganMarker.toFixed(1)} m (${bandlikMatni}), e'londa ${k.marker.lengthMeters} m`,
         tavsiya: "Marker uzunligini qayta hisoblang yoki nisbatni tekshiring" });
 
   /* ═══ Ball ═══ */
@@ -196,5 +202,5 @@ export function aiTahlil(k: TahlilKiritish): TahlilNatija {
     : topilmalar.some((t) => t.holat === "warn") ? "ko'rib chiqish"
     : "tayyor";
 
-  return { ball, xulosa, topilmalar, hisoblanganSarf, hisoblanganMarker };
+  return { ball, xulosa, topilmalar, hisoblanganSarf, hisoblanganMarker, hisoblanganBandlik };
 }

@@ -362,7 +362,9 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
                 })}
               </div>
               <div className="idx mt-2 border-t border-cad-line pt-2 text-[9px] text-cad-faint">
-                Geometriya bo'yicha: sarf ≈ {tahlil.hisoblanganSarf.toFixed(2)} m/dona · marker sikli ≈ {tahlil.hisoblanganMarker.toFixed(1)} m
+                Geometriya bo'yicha: sarf ≈ {tahlil.hisoblanganSarf.toFixed(2)} m/dona ·
+                marker ≈ {tahlil.hisoblanganMarker.toFixed(1)} m ·
+                bandlik {(tahlil.hisoblanganBandlik * 100).toFixed(0)}%
               </div>
             </div>
           )}

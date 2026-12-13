@@ -59,6 +59,7 @@ t('Yaxshi: chiqindi ok',
   yaxshi.topilmalar.find((f) => f.id === 'waste')?.holat === 'ok');
 t('Yaxshi: hisoblangan sarf > 0', yaxshi.hisoblanganSarf > 0, `(${yaxshi.hisoblanganSarf.toFixed(2)} m)`);
 t('Yaxshi: marker hisobi > 0', yaxshi.hisoblanganMarker > 0, `(${yaxshi.hisoblanganMarker.toFixed(1)} m)`);
+t('Yaxshi: bandlik 0..1', yaxshi.hisoblanganBandlik > 0 && yaxshi.hisoblanganBandlik < 1, `(${(yaxshi.hisoblanganBandlik * 100).toFixed(0)}%)`);
 
 /* ── Muammoli ish — past ball ── */
 const yomon = aiTahlil({

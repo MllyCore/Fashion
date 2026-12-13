@@ -40,6 +40,13 @@ export interface EksportOpsiya {
   sarlavha: string;
   /** Kiyim turi (meta uchun) */
   kiyimTuri?: string;
+  /** Tech-pack sarlavha bloki (preview PDF uchun) */
+  blok?: {
+    designCode?: string;
+    name?: string;
+    fabric?: string;
+    sizes?: string;
+  };
 }
 
 export const STANDART_OPSIYA: EksportOpsiya = {
@@ -356,6 +363,22 @@ export function pdfYasash(pieces: PatternPiece[], o: EksportOpsiya): Uint8Array 
   const meta = `${o.sarlavha} · ATELIER.OS · ${koRinadigan.length} contours`;
   const ascii = meta.replace(/[^\x20-\x7E]/g, "");
   ops.push("q", "0.45 0.45 0.45 rg", "BT", "/F1 8 Tf", `14 ${n(H - 16)} Td`, `(${ascii}) Tj`, "ET", "Q");
+
+  /* Tech-pack sarlavha bloki (preview — yakuniy hujjat) */
+  if (o.blok) {
+    const t = (s: string | undefined) => (s ?? "").replace(/[^\x20-\x7E]/g, "");
+    const kod = t(o.blok.designCode);
+    const nom = t(o.blok.name);
+    const mato = t(o.blok.fabric);
+    const razmer = t(o.blok.sizes);
+    ops.push("q", "0.93 0.93 0.91 rg", `0 0 ${n(W)} 46 re`, "f", "Q");
+    ops.push("q", "0.55 0.55 0.55 RG", "0.6 w", `0 46 m ${n(W)} 46 l`, "S", "Q");
+    ops.push("q", "0.10 0.10 0.10 rg", "BT", "/F1 11 Tf", `16 30 Td`, `(${kod ? kod + " · " : ""}${nom}) Tj`, "ET", "Q");
+    ops.push("q", "0.35 0.35 0.35 rg", "BT", "/F1 7.5 Tf", `16 17 Td`,
+      `(Fabric: ${mato}${razmer ? "  |  Sizes: " + razmer : ""}  |  Seam allowance in notes  |  ATELIER.OS tech pack) Tj`, "ET", "Q");
+    ops.push("q", "0.35 0.35 0.35 rg", "BT", "/F1 7.5 Tf", `16 6 Td`,
+      `(Cut: exact size DXF  |  Notches and seam lines included  |  ${koRinadigan.length} pieces) Tj`, "ET", "Q");
+  }
 
   const content = ops.join("\n");
 

@@ -126,3 +126,73 @@ export async function ishFayliYuklab(jobId: string, nom: string): Promise<void> 
 
 /** Backend ulanganmi */
 export const ishBackendUlangan = (): boolean => SERVER_URL.length > 0;
+
+/* ─────────────────── Demo ish — bir bosishda end-to-end ─────────────────── */
+
+/**
+ * «Demo ish yuborish» — haqiqiy generatorlar bilan to'liq paket yasab,
+ * API ga POST qiladi (backend bo'lmasa — lokal demo ish qo'shiladi).
+ * Hakaton demo'si: bir tugma = butun yo'l (paket → API → Workspace).
+ */
+export async function demoIshYuborish(): Promise<{ ok: boolean; xabar: string; yangiIsh?: Ish }> {
+  const { pdfYasash } = await import("../../studio/lib/export.ts");
+  const { dxfYasash } = await import("../../studio/lib/cut.ts");
+  const { jobSheetYasash } = await import("../../studio/lib/jobSheet.ts");
+  const { defaultPieces } = await import("../../studio/data/pieces.ts");
+
+  const pieces = defaultPieces("shirt");
+  const opsiya = {
+    w: 1800, h: 1100, miqyos: 1, fon: true, chokPaylayi: true,
+    sarlavha: "TX-2501", kiyimTuri: "shirt",
+  };
+  const k = {
+    designCode: "TX-2501",
+    name: "Oxford shirt",
+    version: 3,
+    designer: "Dilnoza",
+    garmentType: "shirt",
+    sizes: { XS: 0, S: 40, M: 80, L: 90, XL: 50, XXL: 20 },
+    fabric: { type: "Oxford cotton", colorName: "White", colorHex: "#f1f5f9", widthCm: 150 },
+    consumption: { metersPerUnit: 1.85, wastePercent: 7.4 },
+    marker: { ratio: "1:2:3:1:1", lengthMeters: 12.4 },
+    notes: "Seam allowance 10 mm; notches on armhole.",
+  };
+  const varaq = jobSheetYasash(k, { preview: "design.pdf", cut: "marker.dxf", source: "" });
+  const jobJson = JSON.stringify(varaq, null, 2);
+  const pdf = pdfYasash(pieces, { ...opsiya, blok: { designCode: k.designCode, name: k.name, fabric: `${k.fabric.type} · ${k.fabric.colorName}`, sizes: "S:40  M:80  L:90  XL:50  XXL:20" } });
+  const dxf = dxfYasash(pieces, opsiya);
+
+  if (!SERVER_URL) {
+    const yangiIsh: Ish = {
+      id: `demo-${Date.now().toString(36)}`,
+      ...k,
+      files: [
+        { nom: "job.json", tur: "job", hajm: jobJson.length },
+        { nom: "design.pdf", tur: "preview", hajm: pdf.byteLength },
+        { nom: "marker.dxf", tur: "cut", hajm: dxf.length },
+      ],
+      qabul: new Date().toISOString(),
+      holat: "yangi",
+      ogohlantirish: [],
+    };
+    return { ok: true, xabar: "Demo ish qo'shildi (mock rejim — API ulanmagan)", yangiIsh };
+  }
+
+  try {
+    const form = new FormData();
+    form.append("job", new Blob([jobJson], { type: "application/json" }), "job.json");
+    form.append("preview", new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), "design.pdf");
+    form.append("cut", new Blob([dxf], { type: "application/dxf" }), "marker.dxf");
+
+    const javob = await fetchWithTimeout(`${SERVER_URL}/api/v1/jobs`, {
+      method: "POST",
+      body: form,
+      headers: API_KEY ? { "X-API-Key": API_KEY } : {},
+    });
+    if (!javob.ok) throw new Error(`API xatosi: ${javob.status}`);
+    const malumot = await javob.json();
+    return { ok: true, xabar: `Demo ish API ga yuborildi (id: ${malumot.id})` };
+  } catch (err) {
+    return { ok: false, xabar: `Yuborilmadi: ${(err as Error).message}` };
+  }
+}

@@ -11,7 +11,7 @@
 import { useEffect, useState } from "react";
 import { Card, Badge, Btn, EmptyState, Alert, StatusDot, Icon } from "../../shared/ui.tsx";
 import {
-  ishlarRoyxati, ishFayliYuklab, ishBackendUlangan,
+  ishlarRoyxati, ishFayliYuklab, ishBackendUlangan, demoIshYuborish,
   type Ish, type IshFayl,
 } from "./api.ts";
 
@@ -44,6 +44,8 @@ export function Workspace() {
   const [tanlangan, setTanlangan] = useState<Ish | null>(null);
   const [yuklanmoqda, setYuklanmoqda] = useState(true);
   const [xato, setXato] = useState<string | null>(null);
+  const [xabar, setXabar] = useState<string | null>(null);
+  const [demoBand, setDemoBand] = useState(false);
 
   useEffect(() => {
     let faol = true;
@@ -67,6 +69,27 @@ export function Workspace() {
     }
   };
 
+  const demoYubor = async () => {
+    setDemoBand(true);
+    setXabar(null);
+    try {
+      const natija = await demoIshYuborish();
+      setXabar(natija.xabar);
+      if (natija.ok && natija.yangiIsh) {
+        setIshlar((lar) => [natija.yangiIsh!, ...lar]);
+        setTanlangan(natija.yangiIsh);
+      } else if (natija.ok) {
+        const yangi = await ishlarRoyxati();
+        setIshlar(yangi);
+        setTanlangan(yangi[0] ?? null);
+      }
+    } catch (e) {
+      setXato((e as Error).message);
+    } finally {
+      setDemoBand(false);
+    }
+  };
+
   const previewBor = (i: Ish) => i.files.some((f) => f.tur === "preview");
   const cutBor = (i: Ish) => i.files.some((f) => f.tur === "cut");
 
@@ -82,7 +105,12 @@ export function Workspace() {
 
       {/* Jarayondagi o'rni + kim birinchi bosadi */}
       <div className="grid gap-3 lg:grid-cols-[1fr_380px]">
-        <Card idx="Jarayon" title="Ishlab chiqarish zanjiridagi o'rni" pad="p-4">
+        <Card idx="Jarayon" title="Ishlab chiqarish zanjiridagi o'rni" pad="p-4"
+          right={
+            <Btn size="sm" variant="dark" onClick={demoYubor} disabled={demoBand} title="To'liq yo'lni jonli ko'rsatish: paket → API → Workspace">
+              {demoBand ? "Yaratilmoqda…" : "▶ Demo ish yuborish"}
+            </Btn>
+          }>
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { nom: "Ideya", biz: false },
@@ -109,6 +137,21 @@ export function Workspace() {
             ishlaydi: konstruktor kundalik lekalo chizadi, tayyor dizaynni ish paketi sifatida
             topshiradi — texnolog shu yerda qabul qiladi va plotterga yuboradi.
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line/70 bg-surface px-3 py-2 text-[10px] text-mute">
+            <span className="font-semibold text-ink">Kundalik oqim:</span>
+            <span>09:00 konstruktor lekaloni ochadi</span>
+            <span>→</span>
+            <span>14:00 AI tahlil (sarf/norma/marker)</span>
+            <span>→</span>
+            <span>17:00 ish paketi yuboriladi</span>
+            <span>→</span>
+            <span>ertasiga 08:00 sex preview ni tekshirib, cut ni plotterga beradi</span>
+          </div>
+          {xabar && (
+            <div className="mt-2 rounded-lg border border-ok/25 bg-ok-soft px-3 py-2 text-[11px] text-ok">
+              {xabar}
+            </div>
+          )}
         </Card>
 
         <Card idx="Kim" title="Kim birinchi bosadi?" pad="p-4">

@@ -108,11 +108,22 @@ export function paketYasash(
   const nomlar = paketNomlari(k.designCode, sozlama.manba ?? null);
   const fayllar: PaketFayl[] = [];
 
+  /* Tech-pack sarlavha bloki — preview yakuniy hujjat bo'lishi uchun */
+  const opsiyaBlok: EksportOpsiya = {
+    ...o,
+    blok: {
+      designCode: k.designCode,
+      name: k.name,
+      fabric: `${k.fabric.type || "fabric"} · ${k.fabric.colorName} · ${k.fabric.widthCm}cm`,
+      sizes: Object.entries(k.sizes).filter(([, v]) => Number(v) > 0).map(([s, v]) => `${s}:${v}`).join("  "),
+    },
+  };
+
   /* 1. PREVIEW — PDF (majburiy, yakuniy ko'rinish) */
   fayllar.push({
     nom: nomlar.preview,
     mime: "application/pdf",
-    mazmun: pdfYasash(pieces, o),
+    mazmun: pdfYasash(pieces, opsiyaBlok),
     majburiy: true,
     izoh: "Preview — ishchilar tekshiradigan yakuniy hujjat",
   });
