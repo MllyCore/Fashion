@@ -45,6 +45,24 @@ export const GLB_MODELLAR: Partial<Record<GarmentType, string>> = {
   puffer_jacket: "/models/puffer_jacket.glb",
 };
 
+/**
+ * Model turi — tana bilan birga kelganmi?
+ *
+ * Bu MUHIM: `v_neck_sweater` — faqat kiyim (yeng + tana), ostiga manequin
+ * qo'yish kerak. `puffer_jacket` esa Drive'dagi fayldan **to'liq tana**
+ * (bosh, qo'l, oyoq) bilan keladi — unga manequin qo'shsak, ikki tana
+ * ustma-ust tushadi va ko'rinish buziladi.
+ */
+export const TOLIQ_TANA: Partial<Record<GarmentType, boolean>> = {
+  puffer_jacket: true,
+};
+
+/** Kiyim balandligi (m). To'liq tana modellari uchun — inson bo'yi. */
+const NISHON_BALANDLIK: Partial<Record<GarmentType, number>> = {
+  v_neck_sweater: 1.18,
+  puffer_jacket: 1.74,
+};
+
 /* ─────────────────────── Yuklagich ─────────────────────── */
 
 const yuklagich = new GLTFLoader();
@@ -86,6 +104,16 @@ export function glbYukla(url: string): Promise<THREE.Group | null> {
 /** Kiyim turi uchun GLB manzili (bo'lmasa `null`) */
 export function glbManzil(tur: GarmentType): string | null {
   return GLB_MODELLAR[tur] ?? null;
+}
+
+/** Model to'liq tana bilan kelganmi (manequin kerak emas) */
+export function glbToliqTana(tur: GarmentType): boolean {
+  return TOLIQ_TANA[tur] === true;
+}
+
+/** Shu kiyim uchun nishon balandlik (m) */
+export function glbBalandlik(tur: GarmentType): number {
+  return NISHON_BALANDLIK[tur] ?? 1.18;
 }
 
 /** Keshdagi model bormi (sinxron tekshiruv — UI uchun) */

@@ -23,7 +23,7 @@ import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
 import { kiyimYasa, KIYIMLAR, ASOSIY_KIYIMLAR, type KiyimTuri } from './lib/kiyimlar.ts';
 import { andozadan3D, manequinQur } from './lib/kiyim2d.ts';
 import { ModelLab } from './components/ModelLab.tsx';
-import { glbYukla, glbManzil, glbTayyorla } from './lib/glb.ts';
+import { glbYukla, glbManzil, glbTayyorla, glbToliqTana, glbBalandlik } from './lib/glb.ts';
 
 /**
  * 3D kiyimni qurish.
@@ -182,8 +182,12 @@ function Scene3D({
             else mat?.dispose();
           });
         }
-        const tayyor = glbTayyorla(model, color);
-        tayyor.group.add(manequinQur(Math.max(0.2, tayyor.kokrak * 0.42)));
+        const tayyor = glbTayyorla(model, color, glbBalandlik(garment));
+        /* Manequin — faqat kiyim-only model uchun. To'liq tana modelida
+           (puffer) tana allaqachon ichida; qo'shsak ikki tana bo'ladi. */
+        if (!glbToliqTana(garment)) {
+          tayyor.group.add(manequinQur(Math.max(0.2, tayyor.kokrak * 0.42)));
+        }
         s.grp = new THREE.Group();
         s.grp.add(tayyor.group);
         s.sc.add(s.grp);

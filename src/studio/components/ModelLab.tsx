@@ -24,7 +24,7 @@ import type { GarmentType, PatternPiece } from "../../shared/types.ts";
 import { GARMENTS } from "../../shared/types.ts";
 import { Icon } from "../../shared/ui.tsx";
 import { andozadan3D, manequinQur } from "../lib/kiyim2d.ts";
-import { glbYukla, glbManzil, glbTayyorla } from "../lib/glb.ts";
+import { glbYukla, glbManzil, glbTayyorla, glbToliqTana, glbBalandlik } from "../lib/glb.ts";
 
 /* ─────────────────────── Ko'rinish presetlari ─────────────────────── */
 
@@ -203,8 +203,11 @@ export function ModelLab({
           else mat?.dispose();
         });
 
-        const tayyor = glbTayyorla(model, rang);
-        tayyor.group.add(manequinQur(Math.max(0.2, tayyor.kokrak * 0.42)));
+        const tayyor = glbTayyorla(model, rang, glbBalandlik(garment));
+        /* Manequin faqat kiyim-only modelda kerak (puffer — to'liq tana) */
+        if (!glbToliqTana(garment)) {
+          tayyor.group.add(manequinQur(Math.max(0.2, tayyor.kokrak * 0.42)));
+        }
 
         /* Yangi guruh — render halqasi `g` ni aylantiradi, shuning uchun
            uning ichiga qo'yamiz. */
