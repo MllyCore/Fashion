@@ -14,7 +14,6 @@ import { useProfilStore, boshHarflar } from "../../modules/profile/store.ts";
 import { aiTahlil } from "../lib/aiTahlil.ts";
 import {
   pechatgaYubor, pechatBackendUlangan,
-  tashqiSozlamaOqi, tashqiSozlamaSaqla,
   STANDART_MANZIL, type PechatNatija, type Manzil,
 } from "../lib/pechat.ts";
 import type { EksportOpsiya } from "../lib/export.ts";
@@ -43,11 +42,8 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
   const [natija, setNatija] = useState<PechatNatija | null>(null);
   const [muhrlangan, setMuhrlangan] = useState(false);
 
-  /* Yo'nalish — tashqi «Tikuv / materiallar bo'limi» sozlamalari */
+  /* Yo'nalish — tashqi «Tikuv / materiallar bo'limi» (Factory Ops) */
   const [manzilTuri, setManzilTuri] = useState<Manzil["tur"]>(STANDART_MANZIL.tur);
-  const boshSozlama = tashqiSozlamaOqi();
-  const [tashqiUrl, setTashqiUrl] = useState(boshSozlama.url);
-  const [tashqiToken, setTashqiToken] = useState(boshSozlama.token);
 
   const korinadigan = pieces.filter((p) => !p.hidden);
   const jami = Object.values(sizes).reduce((s, n) => s + (Number(n) || 0), 0);
@@ -71,25 +67,7 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
   const yubor = async () => {
     setBand(true);
     setNatija(null);
-    const manzil: Manzil = manzilTuri === "tashqi"
-      ? { tur: "tashqi", bolim: "tikuv-materiallar", url: tashqiUrl.trim(), token: tashqiToken.trim() }
-      : { tur: "ichki", bolim: "tikuv-materiallar" };
-    if (manzilTuri === "tashqi") tashqiSozlamaSaqla(tashqiUrl, tashqiToken);
-
-    /* Tashqi rejimda API kaliti majburiy — aniq ko'rsatma bilan */
-    if (manzil.tur === "tashqi" && !manzil.token) {
-      setNatija({
-        ok: false,
-        xabar: "API kaliti kiritilmagan — Factory Ops bergan atk_… kalitini «API kaliti» maydoniga yozing. Bir marta kiritilsa, shu qurilmada saqlanadi.",
-      });
-      setBand(false);
-      return;
-    }
-    if (manzil.tur === "tashqi" && !manzil.url) {
-      setNatija({ ok: false, xabar: "Endpoint manzili kiritilmagan (standart: /fapi/v1/jobs)." });
-      setBand(false);
-      return;
-    }
+    const manzil: Manzil = { tur: manzilTuri, bolim: "tikuv-materiallar" };
     try {
       const nat = await pechatgaYubor(
         {
@@ -192,24 +170,14 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
             </div>
 
             {manzilTuri === "tashqi" && (
-              <div className="mt-2 space-y-2 rounded-lg border border-cad-line bg-cad-surface/60 p-2.5">
-                <label className="flex items-center gap-2">
-                  <span className="idx w-16 shrink-0 text-[9px] text-cad-mute">Endpoint</span>
-                  <input value={tashqiUrl} onChange={(e) => setTashqiUrl(e.target.value)}
-                    placeholder="https://…/api/ish"
-                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
-                </label>
-                <label className="flex items-center gap-2">
-                  <span className="idx w-16 shrink-0 text-[9px] text-cad-mute">API kaliti</span>
-                  <input value={tashqiToken} onChange={(e) => setTashqiToken(e.target.value)}
-                    type="password" placeholder="atk_… — shu yerga yozing"
-                    className={`idx h-8 min-w-0 flex-1 rounded-md border bg-cad-deep px-2.5 text-[10px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50 ${
-                      !tashqiToken.trim() ? "border-amber-400/60" : "border-cad-line"
-                    }`} />
-                </label>
-                <div className="idx text-[8.5px] text-cad-faint">
-                  Factory Ops machine API · POST multipart (job + preview + cut) · X-API-Key ·
-                  X-Designer-Id · X-Department: tikuv-materiallar · designCode+version idempotent
+              <div className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] p-2.5">
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-300">
+                  <Icon name="lock" className="h-3 w-3" />
+                  API kaliti serverda himoyalangan
+                </div>
+                <div className="idx mt-1 text-[8.5px] text-cad-faint">
+                  POST /api/uzat (server proxy) → Factory Ops · kalit brauzerda saqlanmaydi
+                  va hech qachon ko'rinmaydi · faqat ruxsat etilgan domenlardan qabul qilinadi
                 </div>
               </div>
             )}
@@ -282,7 +250,7 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
               className="smooth h-9 rounded-full border border-cad-line px-4 text-[11px] font-semibold text-cad-mute hover:bg-cad-hover hover:text-cad-text">
               {muhrlangan ? "Yopish" : "Bekor qilish"}
             </button>
-            <button onClick={yubor} disabled={band || jami === 0 || (manzilTuri === "tashqi" && !tashqiUrl.trim())}
+            <button onClick={yubor} disabled={band || jami === 0}
               className="smooth flex h-9 min-w-[190px] items-center justify-center gap-2 rounded-full bg-accent-bright px-4 text-[11.5px] font-bold text-cad-deep hover:bg-[#84dbe8] disabled:opacity-50">
               {band ? (
                 <><span className="h-3 w-3 animate-spin rounded-full border-2 border-cad-deep/30 border-t-cad-deep" /> Yuborilmoqda…</>

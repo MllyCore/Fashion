@@ -33,45 +33,17 @@ export interface Manzil {
   tur: "ichki" | "tashqi";
   /** Qabul qiluvchi bo'lim */
   bolim: "tikuv-materiallar";
-  /** Tashqi tizim endpoint manzili (tashqi uchun) */
-  url?: string;
-  /** Tashqi tizim API kaliti (atk_…, X-API-Key) */
-  token?: string;
 }
 
 /**
  * ATELIER.OS Factory Ops — machine API (intake).
- * Shartnoma: POST /api/v1/jobs · X-API-Key · multipart (job+preview+cut).
- * Brauzer CORS'siz yubora olmaydi — Vercel rewrite (/fapi/*) orqali proxy.
+ * Frontend → POST /api/uzat (server proxy) → Factory Ops POST /api/v1/jobs.
+ * API kaliti faqat serverda (FACTORY_API_KEY) — bundle'da ko'rinmaydi.
  * Manba: https://54-206-19-175.sslip.io/openapi.yaml
  */
-export const FACTORY_OPS_URL = "/fapi/v1/jobs";
+export const FACTORY_OPS_URL = "/api/uzat";
 
-export const STANDART_MANZIL: Manzil = { tur: "tashqi", bolim: "tikuv-materiallar", url: FACTORY_OPS_URL };
-
-/** Tashqi yo'nalish sozlamalari (localStorage) */
-const TASHQI_URL_KALIT = "atelier:tashqi-manzil";
-const TASHQI_TOKEN_KALIT = "atelier:tashqi-token";
-
-export function tashqiSozlamaOqi(): { url: string; token: string } {
-  try {
-    return {
-      url: localStorage.getItem(TASHQI_URL_KALIT) ?? (import.meta.env.VITE_PRODUCTION_URL as string | undefined) ?? FACTORY_OPS_URL,
-      token: localStorage.getItem(TASHQI_TOKEN_KALIT) ?? (import.meta.env.VITE_PRODUCTION_TOKEN as string | undefined) ?? "",
-    };
-  } catch {
-    return { url: FACTORY_OPS_URL, token: "" };
-  }
-}
-
-export function tashqiSozlamaSaqla(url: string, token: string) {
-  try {
-    localStorage.setItem(TASHQI_URL_KALIT, url.trim());
-    localStorage.setItem(TASHQI_TOKEN_KALIT, token.trim());
-  } catch /* jim */ {
-    /* jim o'tamiz */
-  }
-}
+export const STANDART_MANZIL: Manzil = { tur: "tashqi", bolim: "tikuv-materiallar" };
 
 export interface PechatNatija {
   ok: boolean;
@@ -125,17 +97,16 @@ export async function pechatgaYubor(
     return form;
   };
 
-  /* ── Tashqi yo'nalish: Factory Ops machine API (Tikuv / materiallar bo'limi) ── */
-  if (manzil.tur === "tashqi" && manzil.url) {
+  /* ── Tashqi yo'nalish: Factory Ops (Tikuv / materiallar bo'limi) ──
+     Server proxy orqali: /api/uzat → Factory Ops. API kaliti serverda. */
+  if (manzil.tur === "tashqi") {
     try {
-      /* Shartnoma: X-API-Key · multipart (job+preview+cut) · fayl qismlari birinchi job */
       const sarlavhalar: Record<string, string> = {
         "X-Designer-Id": idKarta.dizaynerId,
         "X-Department": "tikuv-materiallar",
       };
-      if (manzil.token) sarlavhalar["X-API-Key"] = manzil.token;
 
-      const javob = await fetch(manzil.url.trim(), {
+      const javob = await fetch(FACTORY_OPS_URL, {
         method: "POST",
         body: formYasash(),
         headers: sarlavhalar,

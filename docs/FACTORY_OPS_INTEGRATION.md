@@ -43,20 +43,35 @@ yaratilmaydi, mavjud qaytadi (200).
 rad etiladi. `sizes` da olti kalit ham majburiy (kamida bittasi > 0).
 `designCode`: `^[A-Za-z0-9._-]+$`, ≤ 40 belgi. `designer` ≤ 80 belgi.
 
+## Xavfsiz arxitektura — API kalit serverda
+
+```
+Brauzer (dizayner)  →  POST /api/uzat  →  Server proxy  →  Factory Ops /api/v1/jobs
+                      (kalitsiz)         (X-API-Key       (atk_… tekshiradi)
+                                          serverdan)
+```
+
+- **API kaliti (`FACTORY_API_KEY`) faqat serverda** — Vercel → Settings →
+  Environment Variables (bundle'ga tushmaydi, brauzerda ko'rinmaydi,
+  localStorage saqlanmaydi, git'ga yozilmaydi)
+- **Server proxy** (`api/uzat.js` — Vercel Function; lokal dev uchun vite middleware):
+  · faqat POST
+  · faqat ruxsat etilgan domenlar (Origin tekshiruvi: osatelier.vercel.app, localhost)
+  · maqsad qat'iy — foydalanuvchi URL kiritolmaydi (SSRF yo'q)
+  · javobda kalit hech qachon qaytmaydi
+- Lokal ishlab chiqish: `.env` ga `FACTORY_API_KEY=atk_…` (gitga kirmaydi)
+
 ## Brauzer → Factory Ops (CORS yo'q)
 
 Serverda `Access-Control-Allow-Origin` yo'q — brauzer to'g'ridan-to'g'ri
-yubora olmaydi. Yechim: **Vercel rewrite proxy** (bir xil origin):
-
-- `vercel.json`: `/fapi/:path*` → `https://54-206-19-175.sslip.io/api/:path*`
-- `vite.config.ts`: lokal dev proxy (`/fapi` → factory)
-- Frontend `/fapi/v1/jobs` ga yuboradi — `X-API-Key` uzatiladi
+yubora olmaydi. Yechim: server proxy (yuqorida) — bir xil origin, CORS muammosi yo'q.
 
 ## Bizning yuborish (PechatOynasi → «Tikuv / materiallar bo'limi»)
 
 - Paket: `job.json` (ID karta muhri bilan `designer`) + `preview.pdf` (tech-pack)
   + `marker.dxf` (aniq mm, notch + chok)
-- Sarlavhalar: `X-API-Key` · `X-Designer-Id` · `X-Department: tikuv-materiallar`
+- Brauzer → `/api/uzat` (server proxy). Sarlavhalar: `X-Designer-Id` ·
+  `X-Department: tikuv-materiallar` — `X-API-Key` ni server qo'shadi
 - Javobdan `id` va `holat` ko'rsatiladi
 
 ## Plotter qismi (bridge uchun — alohida kalit, hozircha bizniki emas)
