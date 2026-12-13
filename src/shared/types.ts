@@ -7,7 +7,7 @@
 
 /* ─────────────────── KIYIM ─────────────────── */
 
-export type GarmentType = "tshirt" | "shirt" | "jacket" | "puffer_jacket" | "v_neck_sweater";
+export type GarmentType = "tshirt" | "shirt" | "jacket" | "puffer_jacket" | "v_neck_sweater" | "shorts_chain";
 
 export interface GarmentMeta {
   key: GarmentType;
@@ -40,6 +40,11 @@ export const GARMENTS: Record<GarmentType, GarmentMeta> = {
     key: "puffer_jacket", label: "Puffer Jacket", labelUz: "Puffer jaket",
     fabricBase: 2.1, wasteBase: 11.0, laborCost: 12800, fabricPrice: 78000,
     pieces: ["Old panel", "Orqa panel", "Chap yeng", "O'ng yeng", "Yoqa", "Etak bog'ichi", "Zamok"],
+  },
+  shorts_chain: {
+    key: "shorts_chain", label: "Chain Shorts", labelUz: "Short + zanjir",
+    fabricBase: 0.72, wasteBase: 3.6, laborCost: 5400, fabricPrice: 46000,
+    pieces: ["Old panel", "Orqa panel", "Belbog'", "Chap cho'ntak", "O'ng cho'ntak", "Zanjir x2"],
   },
   v_neck_sweater: {
     key: "v_neck_sweater", label: "V-Neck Sweater", labelUz: "V-bo'yin sviter",
