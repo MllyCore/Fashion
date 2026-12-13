@@ -19,6 +19,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { PatternPiece, FreeStroke, GarmentType } from "../../shared/types.ts";
 import { GARMENTS } from "../../shared/types.ts";
+import { defaultPieces } from "../../studio/data/pieces.ts";
 
 /* ─────────────────────────── Turlar ─────────────────────────── */
 
@@ -163,13 +164,21 @@ export function sahnaYaroqli(sahna: unknown): sahna is SahnaHolati {
 /*
  * Birinchi ochilishda ombor bo'sh bo'lsa — uchta namuna loyiha qo'shiladi.
  * Bu ommaviy bo'limning darhol mazmunli ko'rinishi uchun.
- * `sahna` maydoni bo'sh massivlar bilan — foydalanuvchi "Nusxalash" bosganda
- * standart lekalo bo'laklari bilan to'ldiriladi.
+ *
+ * ⚠ Avval `pieces: []` edi. Natijada:
+ *   - ombor migratsiyasida `sahnaYaroqli` o'tardi, lekin karta hech
+ *     narsa ko'rsatmasdi;
+ *   - loyiha ochilganda `standartBolaklar` bilan to'ldirilardi, ya'ni
+ *     saqlangan sahna bilan ekrandagi holat mos kelmasdi;
+ *   - uchala namuna bir xil ko'rinardi.
+ *
+ * Endi har bir namuna o'z kiyimining **haqiqiy bloklari** bilan
+ * saqlanadi — ochilganda aynan saqlangandek chiqadi.
  */
 
 function namunaSahna(garmentType: GarmentType, hex: string, nom: string): SahnaHolati {
   return {
-    pieces: [],
+    pieces: defaultPieces(garmentType),
     strokes: [],
     sizes: { S: 1, M: 2, L: 1 },
     garmentType,
@@ -178,7 +187,38 @@ function namunaSahna(garmentType: GarmentType, hex: string, nom: string): SahnaH
   };
 }
 
-const NAMUNALAR: OmmaviyLoyiha[] = [
+/**
+ * ESKI (xato) andixalarning barmoq izi — bo'lak id'lari tartibi bilan.
+ * v1 da puffer, sviter va short ham futbolka panelini ishlatgan, shortga
+ * hatto yoqa qo'yilgan edi. Bu ro'yxatlar aynan o'sha eski
+ * `defaultPieces()` chiqargan to'plamlar.
+ *
+ * Migratsiyada faqat **aynan mos keladigan** sahnalar almashtiriladi:
+ * foydalanuvchi bo'lak qo'shsa/o'chirsa yoki tahrirlasa — mos kelmaydi
+ * va tegilmaydi.
+ */
+const ESKI_ANDIXA: Record<string, string[]> = {
+  tshirt: ["front", "back", "sleeve_l", "sleeve_r", "collar"],
+  shirt: ["front", "back", "sleeve_l", "sleeve_r", "collar", "cuff_l", "cuff_r"],
+  jacket: ["front_l", "front_r", "back", "sleeve_l", "sleeve_r", "lining", "collar"],
+  /* v1 da puffer ham aynan futbolka to'plamini olgan */
+  puffer_jacket: ["front", "back", "sleeve_l", "sleeve_r", "collar"],
+  /* ...va short ham (yoqa bilan!) */
+  shorts_chain: ["front", "back", "collar"],
+  v_neck_sweater: ["front", "back", "sleeve_l", "sleeve_r", "collar"],
+};
+
+/** Sahna eski standart andixadan iboratmi (o'zgartirilmagan)? */
+function eskiStandartMi(sahna: SahnaHolati): boolean {
+  const kutilgan = ESKI_ANDIXA[sahna.garmentType];
+  if (!kutilgan) return false;
+  if (sahna.pieces.length !== kutilgan.length) return false;
+  return sahna.pieces.every((p, i) => p.id === kutilgan[i]);
+}
+
+/** Namunalar har safar yangi obyekt sifatida — umumiy havola bo'lmasin */
+function namunalarYasa(): OmmaviyLoyiha[] {
+  return [
   {
     id: "namuna-1",
     nom: "Oversize futbolka · FW26",
@@ -207,7 +247,7 @@ const NAMUNALAR: OmmaviyLoyiha[] = [
     matoRangNomi: "Grafit",
     matoRangHex: "#2c2c2c",
     jami: 180,
-    bolaklarSoni: 7,
+    bolaklarSoni: 9,
     ommaviy: true,
     nusxaSoni: 8,
     korishSoni: 96,
@@ -233,7 +273,53 @@ const NAMUNALAR: OmmaviyLoyiha[] = [
     ozgartirilgan: Date.parse("2026-10-30"),
     sahna: namunaSahna("v_neck_sweater", "#e7d8bf", "Krem"),
   },
-];
+  ];
+}
+
+const NAMUNALAR = namunalarYasa();
+
+/**
+ * v1 → v2 → v3 migratsiyasi (eksport — test qilinadi).
+ *
+ * Muammolar:
+ *   • v1 da `defaultPieces()` puffer/sviter/short uchun ham **futbolka**
+ *     panelini qaytarardi — shu sabab "hamma loyihada bitta andixa" edi;
+ *   • namunalar `pieces: []` bilan saqlangan, ya'ni ochilganda standart
+ *     bloklar bilan to'ldirilardi va saqlangandan farq qilardi.
+ *
+ * v3:
+ *   1. Namunaning bo'laklari bo'sh bo'lsa — o'sha kiyimning haqiqiy bloklari.
+ *   2. Eski standart andixa bilan **aynan** mos keladigan loyiha
+ *      (ya'ni o'zgartirilmagan) — yangi bloklar bilan almashtiriladi.
+ *   3. Qo'lda tahrirlangan loyihalar TEGILMAYDI.
+ */
+export function migratsiyaV3(holat: any): { loyihalar: OmmaviyLoyiha[] } {
+  if (!holat || !Array.isArray(holat.loyihalar)) {
+    return { loyihalar: namunalarYasa() };
+  }
+
+  const yangi = holat.loyihalar
+    .filter((l: any) => l && l.sahna && sahnaYaroqli(l.sahna))
+    .map((l: any) => {
+      const sahna = l.sahna as SahnaHolati;
+
+      const ozgartirilmagan =
+        String(l.id).startsWith("namuna")
+          ? sahna.pieces.length === 0
+          : eskiStandartMi(sahna);
+
+      if (!ozgartirilmagan) return l;
+
+      const bloklar = defaultPieces(sahna.garmentType);
+      return {
+        ...l,
+        bolaklarSoni: bloklar.length,
+        sahna: { ...sahna, pieces: bloklar },
+      };
+    });
+
+  return { loyihalar: yangi.length > 0 ? yangi : namunalarYasa() };
+}
 
 /* ─────────────────────── Store ─────────────────────── */
 
@@ -356,17 +442,8 @@ export const useLoyihalarStore = create<LoyihalarHolat>()(
     }),
     {
       name: "atelier-os-loyihalar",
-      version: 1,
-      /* Eski formatdagi `loyihalar: []` (faqat metadata) bo'lsa — yangilaymiz */
-      migrate: (holat: any) => {
-        if (holat && Array.isArray(holat.loyihalar)) {
-          const yaroqliLar = holat.loyihalar.filter(
-            (l: any) => l && l.sahna && sahnaYaroqli(l.sahna)
-          );
-          if (yaroqliLar.length > 0) return { loyihalar: yaroqliLar };
-        }
-        return { loyihalar: NAMUNALAR };
-      },
+      version: 3,
+      migrate: (holat: any) => migratsiyaV3(holat),
     }
   )
 );

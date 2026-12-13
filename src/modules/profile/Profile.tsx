@@ -21,10 +21,14 @@ type Bolim = "umumiy" | "konikmalar" | "tajriba" | "loyihalar" | "sozlamalar";
 export function Profil({
   loyihaOchish,
   loyihaTahrirlash,
+  loyihaJoyida,
   loyihalarOchish,
 }: {
   loyihaOchish?: (l: OmmaviyLoyiha) => void;
+  /** Nusxa yaratib tahrirlash */
   loyihaTahrirlash?: (l: OmmaviyLoyiha) => void;
+  /** O'z loyihasini joyida tahrirlash (nusxasiz) */
+  loyihaJoyida?: (l: OmmaviyLoyiha) => void;
   loyihalarOchish?: () => void;
 } = {}) {
   const profil = useProfilStore();
@@ -623,15 +627,24 @@ export function Profil({
 
                     <div className="mt-2 flex gap-1">
                       <button
-                        onClick={() => loyihaTahrirlash?.(l)}
+                        onClick={() => (loyihaJoyida ?? loyihaTahrirlash)?.(l)}
                         className="smooth flex flex-1 items-center justify-center gap-1 rounded bg-accent px-1.5 py-1 text-[9.5px] font-semibold text-white hover:bg-accent-2"
+                        title="Shu loyihani joyida tahrirlash — saqlash uni yangilaydi"
                       >
                         <Icon name="edit" className="h-2.5 w-2.5" />
                         Tahrirlash
                       </button>
                       <button
+                        onClick={() => loyihaTahrirlash?.(l)}
+                        className="smooth flex items-center justify-center gap-1 rounded border border-line bg-white px-1.5 py-1 text-[9.5px] font-semibold text-mute hover:text-ink"
+                        title="Nusxa yaratib tahrirlash"
+                      >
+                        <Icon name="copy" className="h-2.5 w-2.5" />
+                      </button>
+                      <button
                         onClick={() => loyihaOchish?.(l)}
                         className="smooth flex items-center justify-center gap-1 rounded border border-line bg-white px-1.5 py-1 text-[9.5px] font-semibold text-mute hover:text-ink"
+                        title="Faqat ko'rish"
                       >
                         <Icon name="eye" className="h-2.5 w-2.5" />
                       </button>

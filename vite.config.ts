@@ -28,6 +28,9 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    /* Preview sandbox proksisidan (https://<port>-<id>.e2b.app) ochilganda
+       Vite host tekshiruvi 403 qaytarmasligi uchun. */
+    allowedHosts: true,
   },
   preview: {
     port: 4173,
