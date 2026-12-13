@@ -108,14 +108,19 @@ function pufferJaket(
   /* ── Gorizontal chok chiziqlari (tikuv) ──
      Har pufak chegarasida ingichka torus — bu jaketga "tikilgan" ko'rinish. */
   const choklar = [0.14, 0.30, 0.46, 0.62, 0.78];
-  const chokGeo = new THREE.TorusGeometry(1, 0.006, 6, 96);
+  /* MUHIM: torus XY tekisligida tug'iladi. Gorizontal chok bo'lishi uchun
+     geometriyani X o'qi atrofida 90° aylantiramiz — aks holda halqalar
+     tik turadi va pastrog'i pol ostidan chiqadi. */
+  const chokGeo = new THREE.TorusGeometry(1, 0.010, 6, 96);
+  chokGeo.rotateX(Math.PI / 2);
   choklar.forEach((t) => {
     // shu balandlikdagi radiusni topamiz
     const idx = tana.reduce((eng, n, i) => (Math.abs(n.t - t) < Math.abs(tana[eng].t - t) ? i : eng), 0);
     const r = tana[idx].r + 0.002;
     const mesh = new THREE.Mesh(chokGeo, detalMat);
     mesh.position.set(0, t * H, 0);
-    mesh.scale.set(r, r, r * 0.62);
+    /* x = old-orqa radius, z = yon radius (tana 0.62 ga siqilgan), y = chok qalinligi */
+    mesh.scale.set(r, 1, r * 0.62);
     g.add(mesh);
   });
 
