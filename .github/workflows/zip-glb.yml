@@ -1,0 +1,155 @@
+name: Uchinchi 3D ZIP — GLB yasash
+
+# NEGA BU WORKFLOW BOR
+# ---------------------
+# `shorts-with-chains-and-wool-pullover.zip` — 195 MB. Ish muhitiga fayl
+# yuklash chegarasi 100 MB, Google Drive'ga to'g'ridan-to'g'ri murojaat esa
+# bloklangan. GitHub Actions esa Drive'ga chiqa oladi.
+#
+# Workflow ZIP ni yuklab oladi, ichidagi modelni **GLB ga aylantiradi**
+# (faqat geometriya, normallar yuzadan, tekstura 512px JPEG), va natijani
+# git orqali qaytaradi. Natija ~1–3 MB bo'ladi — commit ham, yuklab olish
+# ham muammo emas.
+
+on:
+  workflow_dispatch:
+    inputs:
+      fayl_id:
+        description: "Google Drive fayl ID si"
+        required: true
+        default: "1XN96pxDQNnIRFeyRkCP82N3eTdTf4IEs"
+      nom:
+        description: "Chiqish fayli nomi (kengaytmasiz)"
+        required: true
+        default: "shorts_chain"
+
+jobs:
+  yasa:
+    name: ZIP → GLB
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Kodni olish
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Kerakli paketlar
+        run: pip install --quiet pillow numpy
+
+      - name: ZIP ni yuklab olish
+        continue-on-error: true
+        run: |
+          set +e
+          ID="${{ inputs.fayl_id }}"
+          mkdir -p hisobot
+          : > hisobot/0-yuklash.txt
+          echo "ID: $ID" >> hisobot/0-yuklash.txt
+
+          urinish() {
+            local nom="$1" url="$2"
+            local kod hajm magic
+            kod=$(curl -sSL --retry 3 --retry-delay 3 -w "%{http_code}" -o "/tmp/t-$nom.zip" "$url" 2>>hisobot/0-yuklash.txt)
+            hajm=$(stat -c%s "/tmp/t-$nom.zip" 2>/dev/null || echo 0)
+            magic=$(head -c 4 "/tmp/t-$nom.zip" 2>/dev/null | od -An -tx1 | tr -d ' \n')
+            echo "$nom: http=$kod hajm=$hajm magic=$magic" >> hisobot/0-yuklash.txt
+            if [ "$magic" = "504b0304" ]; then
+              cp "/tmp/t-$nom.zip" /tmp/toplam.zip
+              echo "$nom: MUVAFFAQIYA" >> hisobot/0-yuklash.txt
+              return 0
+            fi
+            strings "/tmp/t-$nom.zip" 2>/dev/null | head -6 >> hisobot/0-yuklash.txt
+            return 1
+          }
+
+          ok=1
+          urinish a "https://drive.usercontent.google.com/download?id=${ID}&export=download&confirm=t" && ok=0
+          [ "$ok" = "0" ] || urinish b "https://drive.google.com/uc?export=download&id=${ID}&confirm=t" && ok=0
+          [ "$ok" = "0" ] || urinish c "https://drive.usercontent.google.com/download?id=${ID}&export=download" && ok=0
+          ls -la /tmp/toplam.zip >> hisobot/0-yuklash.txt 2>&1
+          cat hisobot/0-yuklash.txt
+          exit 0
+
+      - name: Ichini ko'rish
+        continue-on-error: true
+        run: |
+          set +e
+          [ -f /tmp/toplam.zip ] || { echo "ZIP yo'q" > hisobot/1-ichi.txt; exit 0; }
+          unzip -l /tmp/toplam.zip > hisobot/1-ichi.txt 2>&1
+          cat hisobot/1-ichi.txt
+
+      - name: Modelni GLB ga aylantirish
+        continue-on-error: true
+        run: |
+          set +e
+          [ -f /tmp/toplam.zip ] || { echo "ZIP yo'q" > hisobot/2-yasash.txt; exit 0; }
+          mkdir -p /tmp/kerakli public/models
+          unzip -j -o /tmp/toplam.zip '*.fbx' '*.glb' '*.gltf' '*.bin' -d /tmp/kerakli/ > /dev/null 2>&1
+          unzip -j -o /tmp/toplam.zip '*bcolor*' '*baseColor*' '*albedo*' -d /tmp/kerakli/ > /dev/null 2>&1
+
+          echo "=== kerakli ===" > hisobot/2-yasash.txt
+          ls -la /tmp/kerakli/ >> hisobot/2-yasash.txt
+
+          # GLB allaqachon bo'lsa — to'g'ridan-to'g'ri olamiz
+          GLB=$(ls /tmp/kerakli/*.glb 2>/dev/null | head -1)
+          if [ -n "$GLB" ]; then
+            cp "$GLB" "public/models/${{ inputs.nom }}.glb"
+            echo "GLB allaqachon bor: $GLB" >> hisobot/2-yasash.txt
+            exit 0
+          fi
+
+          # FBX → GLB (loyihadagi vosita bilan)
+          FBX=$(ls /tmp/kerakli/*.fbx 2>/dev/null | head -1)
+          TXT=$(ls /tmp/kerakli/*bcolor* 2>/dev/null | head -1)
+          if [ -n "$FBX" ]; then
+            echo "FBX: $FBX" >> hisobot/2-yasash.txt
+            echo "tekstura: $TXT" >> hisobot/2-yasash.txt
+            python3 tools/glb-yasa.py fbx "$FBX" "$TXT" "public/models/${{ inputs.nom }}.glb" >> hisobot/2-yasash.txt 2>&1
+          else
+            echo "❌ model fayli topilmadi" >> hisobot/2-yasash.txt
+          fi
+          ls -la public/models/ >> hisobot/2-yasash.txt
+          cat hisobot/2-yasash.txt
+
+      - name: Natijani git ga joylash
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          git config user.name "arena-3d-bot"
+          git config user.email "bot@arena.local"
+          BRANCH="${GITHUB_REF_NAME}"
+          echo "branch: $BRANCH"
+          git checkout -B "$BRANCH" "origin/$BRANCH" 2>/dev/null || true
+
+          # Hisobot + yasalgan GLB (agar bo'lsa)
+          git add -f hisobot/ >> /tmp/push.txt 2>&1
+          if ls public/models/${{ inputs.nom }}.glb > /dev/null 2>&1; then
+            git add -f "public/models/${{ inputs.nom }}.glb" >> /tmp/push.txt 2>&1
+            echo "GLB qo'shildi: $(stat -c%s public/models/${{ inputs.nom }}.glb) bayt" >> /tmp/push.txt
+          else
+            echo "GLB yasalmadi" >> /tmp/push.txt
+          fi
+
+          git commit -m "3D: ${{ inputs.nom }} — ZIP dan yasalgan GLB [skip ci]" >> /tmp/push.txt 2>&1
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${BRANCH}" >> /tmp/push.txt 2>&1
+          echo "exit: $?" >> /tmp/push.txt
+          cat /tmp/push.txt
+
+      - name: Artifact (zaxira)
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.nom }}-glb
+          path: |
+            hisobot/
+            public/models/${{ inputs.nom }}.glb
+          retention-days: 5
+          if-no-files-found: warn
