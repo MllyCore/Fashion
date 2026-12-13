@@ -321,6 +321,141 @@ function vNeckSviter(
 /* ────────────────────────────────────────────────────────────────
    T-SHIRT / KO'YLAK / JAKET — mavjud (qayta ishlangan)
    ──────────────────────────────────────────────────────────────── */
+/* ────────────────────────────────────────────────────────────────
+   SHORTS + ZANJIRLAR — 0.40 m, belbog' va metall zanjir detallari
+   Drive'dagi "shorts-with-chains-and-wool-pullover" to'plamidan.
+   ──────────────────────────────────────────────────────────────── */
+function shortsZanjirli(
+  mat: THREE.Material,
+  detalMat: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+  const H = 0.42;          // beldan etakka
+  const belR = 0.29;       // bel radiusi
+  const sonR = 0.315;      // son qismi eng keng
+
+  /* ── Tana: beldan pastga kengayadi, ikki oyoq teshigi ──
+     Lathe bilan to'liq silindr, keyin pastdan kesilgan ko'rinish. */
+  const tana: ProfilNuqta[] = [
+    { t: 0.0, r: sonR },        // etak (eng keng)
+    { t: 0.18, r: sonR - 0.004 },
+    { t: 0.42, r: belR + 0.012 },
+    { t: 0.72, r: belR },       // bel
+    { t: 0.90, r: belR + 0.003 },
+    { t: 1.0, r: belR - 0.006 },// bel bog'ichi
+  ];
+  const tanaGeo = ovalLathe(profil(tana, H, 0, 96), 0.66, 72);
+  const tanaMesh = new THREE.Mesh(tanaGeo, mat);
+  tanaMesh.castShadow = true;
+  tanaMesh.receiveShadow = true;
+  g.add(tanaMesh);
+
+  /* ── Oyoq ajratgich (crotch seam) — old va orqa markazda ──
+     Ikki ingichka chuqurcha: shortning eng taniqli belgisi. */
+  [-1, 1].forEach((tom) => {
+    const chok = new THREE.Mesh(
+      new THREE.BoxGeometry(0.010, H * 0.42, 0.010),
+      detalMat
+    );
+    chok.position.set(0, H * 0.21, tom * sonR * 0.66);
+    g.add(chok);
+  });
+
+  /* ── Yon choklar ── */
+  [-1, 1].forEach((yon) => {
+    const chok = new THREE.Mesh(
+      new THREE.BoxGeometry(0.008, H * 0.90, 0.008),
+      detalMat
+    );
+    chok.position.set(yon * (sonR * 0.86), H * 0.45, 0);
+    g.add(chok);
+  });
+
+  /* ── Bel bog'ichi (waistband) — qalin, alohida material ── */
+  const belbog = new THREE.Mesh(
+    new THREE.CylinderGeometry(belR + 0.006, belR + 0.004, 0.055, 72, 1, true),
+    detalMat
+  );
+  belbog.position.set(0, H * 0.945, 0);
+  belbog.scale.set(1, 1, 0.66);
+  g.add(belbog);
+
+  /* ── Belbog' usti chizig'i (topstitch) ── */
+  const ustChok = new THREE.Mesh(
+    new THREE.TorusGeometry(belR + 0.007, 0.0028, 6, 80),
+    detalMat
+  );
+  ustChok.position.set(0, H * 0.972, 0);
+  ustChok.rotation.x = Math.PI / 2;
+  ustChok.scale.set(1, 1, 0.66);
+  g.add(ustChok);
+
+  /* ── Old tugma (jeans button) ── */
+  const tugmaMat = new THREE.MeshStandardMaterial({
+    color: "#b8bcc2", roughness: 0.34, metalness: 0.88,
+  });
+  const tugma = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.014, 0.014, 0.006, 24),
+    tugmaMat
+  );
+  tugma.position.set(0, H * 0.945, sonR * 0.53);
+  tugma.rotation.x = Math.PI / 2;
+  g.add(tugma);
+
+  /* ── Zanjirlar: ikki yon tomonda, belbog'dan osilgan ──
+     Har bir zanjir — 7 ta halqa (torus), zigzag holatda. */
+  [-1, 1].forEach((yon) => {
+    const halqaMat = new THREE.MeshStandardMaterial({
+      color: "#c9ced6", roughness: 0.26, metalness: 0.95,
+    });
+    const halqaGeo = new THREE.TorusGeometry(0.011, 0.0032, 6, 20);
+    const halqalar = 8;
+    for (let i = 0; i < halqalar; i++) {
+      const halqa = new THREE.Mesh(halqaGeo, halqaMat);
+      const t = i / (halqalar - 1);
+      /* Zanjir belbog'dan pastga osiladi, yengil yoy bilan */
+      const y = H * 0.90 - t * 0.115;
+      const x = yon * (belR * 0.88 + Math.sin(t * Math.PI) * 0.022);
+      const z = sonR * 0.44 + Math.sin(t * Math.PI) * 0.014;
+      halqa.position.set(x, y, z);
+      /* Halqalar navbat bilan 90° buriladi — haqiqiy zanjir ko'rinishi */
+      halqa.rotation.y = i % 2 === 0 ? 0 : Math.PI / 2;
+      halqa.rotation.x = Math.PI * 0.08;
+      g.add(halqa);
+    }
+
+    /* Qisqich (clasp) — zanjirning belbog'ga ulanish nuqtasi */
+    const qisqich = new THREE.Mesh(
+      new THREE.BoxGeometry(0.014, 0.024, 0.008),
+      halqaMat
+    );
+    qisqich.position.set(yon * belR * 0.86, H * 0.905, sonR * 0.44);
+    g.add(qisqich);
+  });
+
+  /* ── Old cho'ntaklar (slant pockets) ── */
+  [-1, 1].forEach((yon) => {
+    const cho = new THREE.Mesh(
+      new THREE.BoxGeometry(0.004, 0.085, 0.006),
+      detalMat
+    );
+    cho.position.set(yon * 0.115, H * 0.70, sonR * 0.50);
+    cho.rotation.z = yon * 0.34;
+    g.add(cho);
+  });
+
+  /* ── Etak qaytirmasi (hem turn-up) ── */
+  const etak = new THREE.Mesh(
+    new THREE.CylinderGeometry(sonR + 0.004, sonR + 0.002, 0.022, 72, 1, true),
+    detalMat
+  );
+  etak.position.set(0, 0.014, 0);
+  etak.scale.set(1, 1, 0.66);
+  g.add(etak);
+
+  return g;
+}
+
 function sodaKiyim(
   mat: THREE.Material,
   detalMat: THREE.Material,
@@ -398,7 +533,7 @@ function sodaKiyim(
 /* ────────────────────────────────────────────────────────────────
    ASOSIY KIRISH
    ──────────────────────────────────────────────────────────────── */
-export type KiyimTuri = "tshirt" | "shirt" | "jacket" | "puffer_jacket" | "v_neck_sweater";
+export type KiyimTuri = "tshirt" | "shirt" | "jacket" | "puffer_jacket" | "v_neck_sweater" | "shorts_chain";
 
 export const KIYIMLAR: { id: KiyimTuri; nom: string; nomEn: string; tavsif: string }[] = [
   { id: "tshirt", nom: "Futbolka", nomEn: "T-Shirt", tavsif: "Klassik qisqa yeng, yumshoq mato" },
@@ -406,6 +541,7 @@ export const KIYIMLAR: { id: KiyimTuri; nom: string; nomEn: string; tavsif: stri
   { id: "jacket", nom: "Jaket", nomEn: "Jacket", tavsif: "Zamokli, sport-uslub" },
   { id: "puffer_jacket", nom: "Puffer jaket", nomEn: "Puffer Jacket", tavsif: "Hajmli, issiq, pufakli choklar" },
   { id: "v_neck_sweater", nom: "V-bo'yin sviter", nomEn: "V-Neck Sweater", tavsif: "Trikotaj, V kesim, jun" },
+  { id: "shorts_chain", nom: "Short + zanjir", nomEn: "Chain Shorts", tavsif: "Belbog'li, metall zanjirlar, yon cho'ntaklar" },
 ];
 
 /**
@@ -425,7 +561,7 @@ export function kiyimYasa(
   const mat = new THREE.MeshStandardMaterial({
     map: tex ?? null,
     color: asosiy.clone().multiplyScalar(1.02),
-    roughness: tur === "v_neck_sweater" ? 0.98 : 0.86,
+    roughness: tur === "v_neck_sweater" ? 0.98 : tur === "shorts_chain" ? 0.94 : 0.86,
     metalness: 0.02,
     side: THREE.DoubleSide,
   });
@@ -443,6 +579,8 @@ export function kiyimYasa(
       return pufferJaket(mat, detalMat);
     case "v_neck_sweater":
       return vNeckSviter(mat, detalMat);
+    case "shorts_chain":
+      return shortsZanjirli(mat, detalMat);
     default:
       return sodaKiyim(mat, detalMat, tur);
   }
