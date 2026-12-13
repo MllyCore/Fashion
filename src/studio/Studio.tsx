@@ -23,6 +23,7 @@ import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
 import { kiyimYasa, KIYIMLAR, ASOSIY_KIYIMLAR, type KiyimTuri } from './lib/kiyimlar.ts';
 import { andozadan3D, manequinQur } from './lib/kiyim2d.ts';
 import { ModelLab } from './components/ModelLab.tsx';
+import { glbYukla, glbManzil, glbTayyorla } from './lib/glb.ts';
 
 /**
  * 3D kiyimni qurish.
@@ -46,11 +47,12 @@ function build3D(
   const andoza = pieces && pieces.length > 0 ? andozadan3D(pieces, color, tex) : null;
 
   if (andoza) {
-    /* Chizilgan andoza — haqiqiy 3D qobiq */
+    /* 1-ustuvorlik: foydalanuvchi 2D da chizgan andoza — u ANIQ manba */
     g = andoza.group;
     kokrak = andoza.olcham.kokrak;
   } else {
-    /* Zaxira — procedural model (chizma yo'q) */
+    /* 2-ustuvorlik: chizma yo'q — procedural model (keyin GLB bilan
+       almashtiriladi, pastdagi effektga qarang) */
     g = kiyimYasa(type as KiyimTuri, color, tex);
   }
 
@@ -160,6 +162,35 @@ function Scene3D({
 
     s.grp = build3D(garment, color, s.tex, pieces);
     s.sc.add(s.grp);
+
+    /* GLB — haqiqiy model (Drive ZIP'laridan optimallashtirilgan).
+       Faqat chizma bo'lmaganda ishlatiladi: foydalanuvchi o'z andozasini
+       chizgan bo'lsa, u ustuvor. Model keshdan keladi, qayta yuklanmaydi. */
+    const manzil = pieces && pieces.length > 0 ? null : glbManzil(garment);
+    let bekor = false;
+    if (manzil) {
+      glbYukla(manzil).then((model) => {
+        if (bekor || !model || !s.sc) return;
+        /* Zaxira modelni olib tashlaymiz, haqiqiy modelni qo'yamiz */
+        if (s.grp) {
+          s.sc.remove(s.grp);
+          s.grp.traverse((o) => {
+            const m = o as THREE.Mesh;
+            m.geometry?.dispose();
+            const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+            if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+            else mat?.dispose();
+          });
+        }
+        const tayyor = glbTayyorla(model, color);
+        tayyor.group.add(manequinQur(Math.max(0.2, tayyor.kokrak * 0.42)));
+        s.grp = new THREE.Group();
+        s.grp.add(tayyor.group);
+        s.sc.add(s.grp);
+      });
+    }
+
+    return () => { bekor = true; };
   }, [garment, color, sahnaKalit, pieces]);
   /* WebGL ishlamasa — chiroyli fallback (sahifa oq bo'lib qolmaydi) */
   /* Ko'rinish presetlari (old / yon / orqa) */

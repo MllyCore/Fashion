@@ -27,3 +27,10 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+
+# Manba 3D fayllar — public/models/ dagi optimallashtirilgan GLB lar
+# commit qilinadi, lekin xom ZIP/FBX manbalar emas.
+.tmp-models/
+google_drive/
+*.fbx
+*.zip
