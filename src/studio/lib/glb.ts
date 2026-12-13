@@ -1,0 +1,140 @@
+/**
+ * ATELIER.OS — haqiqiy 3D modellar (GLB)
+ * ======================================
+ *
+ * NEGA BU FAYL BOR
+ * ----------------
+ * Avval 3D manequin faqat procedural geometriyadan qurilardi — ya'ni
+ * matematik formulalar bilan "yasama" kiyim. Foydalanuvchi Drive'dan
+ * yuklagan **haqiqiy Sketchfab modellari** ishlatilmasdi.
+ *
+ * Endi ilova ikkala manbani ham biladi, ustuvorlik tartibi bilan:
+ *
+ *   1. **GLB model** (`public/models/*.glb`) — haqiqiy, tayyor model.
+ *      Drive ZIP'laridan optimallashtirilgan:
+ *        • v_neck_sweater.glb   1,1 MB · 26 439 uchburchak · 7 panelli
+ *        • puffer_jacket.glb   175 kB · 6 798 uchburchak
+ *   2. **Chizilgan andoza** (`andozadan3D`) — foydalanuvchi 2D da
+ *      chizgan konturdan qurilgan qobiq.
+ *   3. **Procedural** (`kiyimYasa`) — zaxira, hech narsa bo'lmasa.
+ *
+ * GLB bir marta yuklanadi va keshlanadi (`Map`) — qayta-qayta yuklab
+ * trafik sarflanmaydi.
+ */
+
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { GarmentType } from "../../shared/types.ts";
+
+/* ─────────────────────── Model reyestri ─────────────────────── */
+
+/**
+ * Qaysi kiyimda qaysi GLB bor.
+ *
+ * `v_neck_sweater` — Drive'dan `v_neck_sweater_gltf.zip` (18 MB) →
+ *   9 ta ortiqcha TEXCOORD to'plami olib tashlandi, normal map tashlandi,
+ *   baseColor 512px JPEG ga kichraytirildi → **1,1 MB**.
+ *
+ * `puffer_jacket` — Drive'dan `puffer_jacket.zip` (92 MB, FBX) →
+ *   4K teksturalardan faqat 512px bColor qoldi → **175 kB**.
+ *   Eslatma: eski hujjatda "FBX geometriyasi buzilgan" deb yozilgan edi,
+ *   lekin bu fayl **butun** — 3 418 nuqta, 6 798 uchburchak.
+ */
+export const GLB_MODELLAR: Partial<Record<GarmentType, string>> = {
+  v_neck_sweater: "/models/v_neck_sweater.glb",
+  puffer_jacket: "/models/puffer_jacket.glb",
+};
+
+/* ─────────────────────── Yuklagich ─────────────────────── */
+
+const yuklagich = new GLTFLoader();
+const kesh = new Map<string, THREE.Group>();
+const kutayotgan = new Map<string, Promise<THREE.Group | null>>();
+
+/**
+ * GLB modelni yuklaydi (kesh bilan).
+ *
+ * Xato bo'lsa `null` qaytaradi — chaqiruvchi zaxira modelga o'tadi.
+ * Sahna hech qachon "bo'sh" qolmaydi.
+ */
+export function glbYukla(url: string): Promise<THREE.Group | null> {
+  const bor = kesh.get(url);
+  if (bor) return Promise.resolve(bor.clone(true));
+
+  const kutilmoqda = kutayotgan.get(url);
+  if (kutilmoqda) {
+    return kutilmoqda.then((g) => (g ? (g.clone(true) as THREE.Group) : null));
+  }
+
+  const vada = new Promise<THREE.Group | null>((hal) => {
+    yuklagich.load(
+      url,
+      (gltf) => {
+        kesh.set(url, gltf.scene);
+        hal(gltf.scene.clone(true));
+      },
+      undefined,
+      () => hal(null)
+    );
+  });
+
+  kutayotgan.set(url, vada);
+  vada.finally(() => kutayotgan.delete(url));
+  return vada;
+}
+
+/** Kiyim turi uchun GLB manzili (bo'lmasa `null`) */
+export function glbManzil(tur: GarmentType): string | null {
+  return GLB_MODELLAR[tur] ?? null;
+}
+
+/** Keshdagi model bormi (sinxron tekshiruv — UI uchun) */
+export function glbTayyormi(url: string): boolean {
+  return kesh.has(url);
+}
+
+/* ─────────────────────── Tayyorlash ─────────────────────── */
+
+/**
+ * Yuklangan GLB ni sahnaga tayyorlaydi:
+ *   • markazga va polga tekislaydi (model pastdan Y=0 da turishi kerak);
+ *   • standart o'lchamga keltiradi (kiyim balandligi ~1.15 m);
+ *   • soyalarni yoqadi;
+ *   • rangni qo'llaydi (matoni bo'yash uchun).
+ */
+export function glbTayyorla(
+  g: THREE.Group,
+  rang: string,
+  nishonBalandlik = 1.15
+): { group: THREE.Group; kokrak: number } {
+  const quti = new THREE.Box3().setFromObject(g);
+  const olcham = quti.getSize(new THREE.Vector3());
+  const markaz = quti.getCenter(new THREE.Vector3());
+
+  /* O'lchov: balandlikni nishonga keltiramiz */
+  const k = olcham.y > 0.001 ? nishonBalandlik / olcham.y : 1;
+  g.scale.setScalar(k);
+  g.position.set(-markaz.x * k, -quti.min.y * k, -markaz.z * k);
+
+  /* Materiallar: rang + soya */
+  const asosiy = new THREE.Color(rang);
+  const yorqin = asosiy.clone().multiplyScalar(1.05);
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.castShadow = true;
+    m.receiveShadow = true;
+
+    const mat = m.material as THREE.MeshStandardMaterial;
+    if (!mat) return;
+    /* Tekstura bo'lsa — uni rang bilan ko'paytiramiz (o'z rangini saqlaydi),
+       bo'lmasa — to'g'ridan-to'g'ri rang beramiz. */
+    mat.color = mat.map ? mat.color.clone().lerp(yorqin, 0.55) : yorqin;
+    mat.roughness = Math.max(0.55, mat.roughness ?? 0.8);
+    mat.metalness = 0.02;
+    mat.side = THREE.DoubleSide;
+    mat.needsUpdate = true;
+  });
+
+  return { group: g, kokrak: olcham.x * k };
+}

@@ -24,6 +24,7 @@ import type { GarmentType, PatternPiece } from "../../shared/types.ts";
 import { GARMENTS } from "../../shared/types.ts";
 import { Icon } from "../../shared/ui.tsx";
 import { andozadan3D, manequinQur } from "../lib/kiyim2d.ts";
+import { glbYukla, glbManzil, glbTayyorla } from "../lib/glb.ts";
 
 /* ─────────────────────── Ko'rinish presetlari ─────────────────────── */
 
@@ -146,7 +147,7 @@ export function ModelLab({
     sc.add(grid);
 
     /* ═══════════ MODEL ═══════════
-       Asosiy manba — chizilgan andoza. Bo'sh bo'lsa procedural zaxira. */
+       Ustuvorlik: chizilgan andoza → GLB haqiqiy model → procedural zaxira. */
     /* Tekstura berilmasa — 1×1 neytral, model baribir ko'rinadi */
     let tekstura = tex;
     if (!tekstura) {
@@ -185,6 +186,55 @@ export function ModelLab({
     }
 
     sc.add(g);
+
+    /* ── GLB: haqiqiy model (chizma bo'lmasa) ── */
+    const glbUrl = pieces.length === 0 ? glbManzil(garment) : null;
+    let bekor = false;
+    if (glbUrl) {
+      glbYukla(glbUrl).then((model) => {
+        if (bekor || !model) return;
+        /* Zaxirani olib tashlaymiz */
+        sc.remove(g);
+        g.traverse((o) => {
+          const m = o as THREE.Mesh;
+          m.geometry?.dispose();
+          const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+          if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+          else mat?.dispose();
+        });
+
+        const tayyor = glbTayyorla(model, rang);
+        tayyor.group.add(manequinQur(Math.max(0.2, tayyor.kokrak * 0.42)));
+
+        /* Yangi guruh — render halqasi `g` ni aylantiradi, shuning uchun
+           uning ichiga qo'yamiz. */
+        g.clear();
+        g.add(tayyor.group);
+        sc.add(g);
+
+        /* Materiallarni sim uchun yangilaymiz */
+        materiallarRef.current = [];
+        g.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh) {
+            const mat = m.material as THREE.MeshStandardMaterial;
+            if (mat && mat.wireframe !== undefined) {
+              mat.wireframe = simRef.current;
+              materiallarRef.current.push(mat);
+            }
+          }
+        });
+
+        const quti = new THREE.Box3().setFromObject(tayyor.group);
+        const olcham = quti.getSize(new THREE.Vector3());
+        setStat({
+          panellar: 1,
+          kokrak: Math.round(olcham.x * 100),
+          uzunlik: Math.round(olcham.y * 100),
+          manba: "glb",
+        });
+      });
+    }
 
     /* ── Mesh materiallarini sim (wireframe) uchun saqlaymiz ── */
     const materiallar: THREE.MeshStandardMaterial[] = [];
@@ -287,6 +337,7 @@ export function ModelLab({
 
     /* ── Tozalash ── */
     return () => {
+      bekor = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
       dom.removeEventListener("pointerdown", bos);
@@ -408,14 +459,18 @@ export function ModelLab({
         {/* Chap pastki: ma'lumot */}
         <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-1.5">
           <div className="pointer-events-auto flex items-center gap-2 rounded-lg border border-white/10 bg-black/55 px-2.5 py-1.5 backdrop-blur">
-            <span className={`h-1.5 w-1.5 rounded-full ${stat?.manba === "andoza" ? "bg-emerald-400" : "bg-amber-400"}`} />
+            <span className={`h-1.5 w-1.5 rounded-full ${
+              stat?.manba === "andoza" ? "bg-emerald-400" : stat?.manba === "glb" ? "bg-sky-400" : "bg-amber-400"
+            }`} />
             <span className="text-[9.5px] font-semibold text-white/80">
               {stat?.manba === "andoza"
                 ? `Chizilgan andoza · ${stat.panellar} panel`
-                : "Andoza yo'q — zaxira model"}
+                : stat?.manba === "glb"
+                  ? "Haqiqiy 3D model (GLB)"
+                  : "Andoza yo'q — zaxira model"}
             </span>
           </div>
-          {stat && stat.manba === "andoza" && (
+          {stat && stat.manba !== "zaxira" && (
             <div className="pointer-events-auto flex gap-3 rounded-lg border border-white/10 bg-black/55 px-2.5 py-1.5 backdrop-blur">
               <span className="idx text-[9px] text-white/60">
                 Qamrov <b className="text-white/90">{stat.kokrak} sm</b>
