@@ -158,6 +158,37 @@ def test_dizayner_id_karta(client):
     assert tafsilot2["designerId"] == ""
 
 
+def test_bulut_loyiha_saqlash_va_ochish(client):
+    """Bulut loyihalari: saqlash → ro'yxat → ochish."""
+    loyiha = {
+        "nom": "Ko'ylak · TX-2501",
+        "kiyimTuri": "shirt",
+        "matoRangNomi": "Ecru",
+        "matoRangHex": "#e8e0d2",
+        "jami": 280,
+        "bo_laklarSoni": 7,
+        "malumot": {"versiya": 1, "bo_laklar": [{"id": "front", "nom": "OLD PANEL"}]},
+    }
+    javob = client.post("/api/v1/projects", json=loyiha, headers={**HEADERS, "X-Designer-Id": "ATL-DES-1"})
+    assert javob.status_code == 201, javob.text
+    job_id = javob.json()["id"]
+
+    royxat = client.get("/api/v1/projects", headers=HEADERS).json()
+    topilgan = [p for p in royxat if p["id"] == job_id]
+    assert topilgan and topilgan[0]["nom"] == "Ko'ylak · TX-2501"
+    assert topilgan[0]["designerId"] == "ATL-DES-1"
+
+    tafsilot = client.get(f"/api/v1/projects/{job_id}", headers=HEADERS).json()
+    assert tafsilot["malumot"]["versiya"] == 1
+    assert tafsilot["jami"] == 280
+
+
+def test_bulut_loyiha_keysiz(client):
+    javob = client.post("/api/v1/projects", json={"nom": "x", "kiyimTuri": "shirt", "matoRangNomi": "w",
+                                                  "matoRangHex": "#ffffff", "jami": 1, "bo_laklarSoni": 1})
+    assert javob.status_code == 401
+
+
 def test_fayl_yuklab_olish(client):
     javob = client.post("/api/v1/jobs", files=toliq_sorov(), headers=HEADERS)
     job_id = javob.json()["id"]

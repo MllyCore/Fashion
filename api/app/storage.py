@@ -109,3 +109,47 @@ def ish_saqla(
     }
     manifest_yoz(job_id, manifest)
     return manifest
+
+
+# ═══════════ Bulut loyihalar ═══════════
+
+def loyihalar_papkasi() -> Path:
+    return storage_papkasi() / "projects"
+
+
+def loyiha_fayli(job_id: str) -> Path:
+    return loyihalar_papkasi() / f"{xavfsiz_nomi(job_id)}.json"
+
+
+def loyiha_yoz(data: dict) -> str:
+    """Loyihani disklarga yozadi, id qaytaradi."""
+    job_id = yangi_id()
+    p = loyihalar_papkasi()
+    p.mkdir(parents=True, exist_ok=True)
+    loyiha_fayli(job_id).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return job_id
+
+
+def loyiha_ochi(job_id: str) -> dict | None:
+    f = loyiha_fayli(job_id)
+    if not f.is_file():
+        return None
+    return json.loads(f.read_text(encoding="utf-8"))
+
+
+def loyihalar_royxati() -> list[dict]:
+    p = loyihalar_papkasi()
+    if not p.is_dir():
+        return []
+    natija = []
+    for f in p.glob("*.json"):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+            natija.append({k: d.get(k, v) for k, v in {
+                "id": f.stem, "nom": "", "kiyimTuri": "", "matoRangNomi": "", "matoRangHex": "#000000",
+                "jami": 0, "bo_laklarSoni": 0, "yaratilgan": 0, "designerId": "",
+            }.items()})
+        except (json.JSONDecodeError, OSError):
+            continue
+    natija.sort(key=lambda d: d.get("yaratilgan", 0), reverse=True)
+    return natija

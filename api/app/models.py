@@ -83,3 +83,34 @@ class JobResponse(BaseModel):
     qabul: str
     files: list[JobFile]
     ogohlantirish: list[str] = Field(default_factory=list)
+
+
+# ═══════════ Bulut loyihalar ═══════════
+
+class LoyihaInput(BaseModel):
+    """Bulutga saqlanadigan loyiha."""
+
+    nom: str = Field(min_length=1)
+    kiyimTuri: str
+    matoRangNomi: str
+    matoRangHex: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    jami: int = Field(ge=0)
+    bo_laklarSoni: int = Field(ge=0)
+    yaratilgan: int = Field(default=0, description="Unix timestamp (ms)")
+    malumot: dict = Field(default_factory=dict, description="To'liq loyiha JSON (bo'laklar, o'lchamlar)")
+
+
+class LoyihaMeta(BaseModel):
+    id: str
+    nom: str
+    kiyimTuri: str
+    matoRangNomi: str
+    matoRangHex: str
+    jami: int
+    bo_laklarSoni: int
+    yaratilgan: int
+    designerId: str = ""
+
+
+class Loyiha(LoyihaMeta):
+    malumot: dict = Field(default_factory=dict)

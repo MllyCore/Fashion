@@ -261,14 +261,13 @@ paths:
   /api/v1/projects:
     get:
       tags: [System]
-      summary: Foydalanuvchi loyihalari (Phase 2)
+      summary: Bulutdagi loyihalar ro'yxati (Bosh sahifa)
       operationId: listProjects
-      deprecated: true
       security:
-        - bearerAuth: []
+        - apiKey: []
       responses:
         "200":
-          description: Loyihalar ro'yxati
+          description: Loyihalar ro'yxati (meta)
           content:
             application/json:
               schema:
@@ -279,11 +278,14 @@ paths:
           $ref: "#/components/responses/Unauthorized"
     post:
       tags: [System]
-      summary: Yangi loyiha saqlash (Phase 2)
+      summary: Loyihani bulutga saqlash
+      description: |
+        Studio «Loyihani saqlash» bosganida to'liq loyiha JSON (bo'laklar,
+        o'lchamlar) bilan yuboriladi. Dizayner ID kartasi `X-Designer-Id`
+        sarlavhasi orqali muhrlanadi.
       operationId: createProject
-      deprecated: true
       security:
-        - bearerAuth: []
+        - apiKey: []
       requestBody:
         required: true
         content:
@@ -292,15 +294,49 @@ paths:
               $ref: "#/components/schemas/ProjectInput"
       responses:
         "201":
-          description: Loyiha yaratildi
+          description: Loyiha saqlandi
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Project"
+                type: object
+                required: [id, holat]
+                properties:
+                  id:
+                    type: string
+                  holat:
+                    type: string
+                    example: saqlandi
         "401":
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/ValidationError"
+
+  /api/v1/projects/{loyihaId}:
+    get:
+      tags: [System]
+      summary: To'liq loyiha (ochish uchun)
+      operationId: getProject
+      security:
+        - apiKey: []
+      parameters:
+        - name: loyihaId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Loyiha ma'lumotlari (malumot ichida to'liq JSON)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "404":
+          description: Loyiha topilmadi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
 components:
   securitySchemes:
@@ -718,17 +754,23 @@ components:
           type: integer
           minimum: 0
           example: 7
+        yaratilgan:
+          type: integer
+          description: Unix timestamp (ms)
+        malumot:
+          type: object
+          description: To'liq loyiha JSON (bo'laklar, o'lchamlar, razmerlar)
 
     Project:
       allOf:
         - $ref: "#/components/schemas/ProjectInput"
         - type: object
-          required: [id, yaratilgan]
+          required: [id]
           properties:
             id:
               type: string
               example: a1b2c3d4
-            yaratilgan:
-              type: integer
-              description: Unix timestamp (ms)
-              example: 1767225600000
+            designerId:
+              type: string
+              description: Dizayner ID kartasi raqami
+              example: ATL-DES-7K2M

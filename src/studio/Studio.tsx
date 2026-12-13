@@ -20,6 +20,9 @@ import { ImportOynasi } from './components/ImportOynasi.tsx';
 import { ExportOynasi } from './components/ExportOynasi.tsx';
 import { PechatOynasi } from './components/PechatOynasi.tsx';
 import { svgYasash, yuklabOl } from './lib/export.ts';
+import { loyihaYasash } from './lib/loyiha.ts';
+import { bulutgaSaqla } from '../shared/cloud.ts';
+import { useProfilStore } from '../modules/profile/store.ts';
 import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
 
 function build3D(type: GarmentType, color: string, tex: THREE.CanvasTexture): THREE.Group {
@@ -1111,6 +1114,26 @@ export function Studio({
       bo_laklarSoni: store.pieces.length,
     });
     ui.toast("Loyiha saqlandi", "Profilda ko'rish mumkin", "ok");
+
+    /* Bulutga saqlash — Bosh sahifada ko'rinadi */
+    const dizaynerId = useProfilStore.getState().dizaynerId;
+    const malumot = loyihaYasash(kod, store.garmentType,
+      { nom: store.fabricColorName, hex: store.fabricColorHex },
+      store.sizes, store.pieces, CW, CH);
+    bulutgaSaqla({
+      meta: {
+        nom: `${GARMENTS[store.garmentType].labelUz} · ${kod}`,
+        kiyimTuri: GARMENTS[store.garmentType].labelUz,
+        matoRangNomi: store.fabricColorName,
+        matoRangHex: store.fabricColorHex,
+        jami: total,
+        bo_laklarSoni: store.pieces.length,
+      },
+      malumot,
+      designerId: dizaynerId,
+    }).then((javob) => {
+      if (!javob.ok) ui.toast("Bulutga saqlanmadi", javob.xabar, "warn");
+    });
   };
 
 

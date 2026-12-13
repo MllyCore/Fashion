@@ -6,5 +6,14 @@ import App from './App.tsx';
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
-  </StrictMode>
+  </StrictMode>,
 );
+
+/* PWA — service worker (dastur sifatida o'rnatish uchun) */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      /* SW ro'yxatdan o'tmasa — ilova oddiy rejimda ishlayveradi */
+    });
+  });
+}

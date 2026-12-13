@@ -5,9 +5,8 @@
  */
 import { dxfYasash, hpglYasash, duzlashtir } from '../src/studio/lib/cut.ts';
 import { markerHisobla } from '../src/studio/lib/marker.ts';
-import {
-  jobSheetYasash, paketYasash, paketNomlari, previewSvg,
-} from '../src/studio/lib/jobSheet.ts';
+import { jobSheetYasash, paketYasash, paketNomlari, previewSvg } from '../src/studio/lib/jobSheet.ts';
+import { loyihaYasash, loyihaOchish } from '../src/studio/lib/loyiha.ts';
 import { yolYasash } from '../src/studio/lib/export.ts';
 
 let ok = 0, fail = 0;
@@ -156,6 +155,19 @@ t('Paket: manbasiz 3 ta majburiy', paket2.length === 3 && paket2.every((f) => f.
 const svgPrev = previewSvg('TX-2501', pieces, opsiya);
 t('SVG preview: nom va tur', svgPrev.nom === 'TX-2501-preview.svg' && svgPrev.mime === 'image/svg+xml');
 t('SVG preview: mazmun SVG', svgPrev.mazmun.startsWith('<?xml'));
+
+/* ── Loyiha JSON (bulut) — yasash/ochish sikli ── */
+const loyiha = loyihaYasash('TX-2501', 'shirt', { nom: 'Ecru', hex: '#e8e0d2' },
+  { XS: 0, S: 40, M: 80, L: 90, XL: 50, XXL: 20 }, pieces, 1800, 1100);
+t('Loyiha: platforma/kod', loyiha.platforma === 'ATELIER.OS AI Studio' && loyiha.kod === 'TX-2501');
+t('Loyiha: bo_laklar/nuqtalar', Array.isArray(loyiha.bo_laklar) && Array.isArray(loyiha.bo_laklar[0].nuqtalar));
+const ochilgan = loyihaOchish(JSON.parse(JSON.stringify(loyiha)));
+t('Loyiha: sikl — 2 bo\'lak', ochilgan.pieces.length === 2, `(${ochilgan.pieces.length})`);
+t('Loyiha: sikl — nuqtalar saqlandi', ochilgan.pieces[0].anchors.length === pieces[0].anchors.length);
+t('Loyiha: sikl — notch saqlandi', ochilgan.pieces[0].anchors.some((a) => a.notch));
+t('Loyiha: sikl — chokPaylayi saqlandi', ochilgan.pieces[0].seamAllowance === 10);
+t('Loyiha: sikl — kiyimTuri/mato', ochilgan.kiyimTuri === 'shirt' && ochilgan.mato.hex === '#e8e0d2');
+t('Loyiha: sikl — sizes', ochilgan.sizes.L === 90);
 
 console.log(`\n${ok} o'tdi, ${fail} xato`);
 process.exit(fail > 0 ? 1 : 0);

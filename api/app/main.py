@@ -25,12 +25,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
 from .auth import talab_qilinadigan_api_key
-from .models import JobFile, JobResponse, JobSheet
+from .models import JobFile, JobResponse, JobSheet, LoyihaInput
 from .storage import (
     MAX_FILE_MB,
     ish_papkasi,
     ish_saqla,
     ishlar_royxati,
+    loyiha_ochi,
+    loyiha_yoz,
+    loyihalar_royxati,
     manifest_oqi,
     xavfsiz_nomi,
 )
@@ -236,3 +239,37 @@ async def ish_fayli(
         media_type=MEDIA_TUR.get(fayl.suffix.lower(), "application/octet-stream"),
         filename=xavfsiz,
     )
+
+
+# ═══════════ Bulut loyihalar ═══════════
+
+@app.get("/api/v1/projects")
+async def loyihalar_royxati_api(_: str = Depends(talab_qilinadigan_api_key)) -> list[dict]:
+    """Bulutdagi loyihalar ro'yxati (meta) — Bosh sahifa uchun."""
+    return loyihalar_royxati()
+
+
+@app.post("/api/v1/projects", status_code=status.HTTP_201_CREATED)
+async def loyiha_saqla(
+    loyiha: LoyihaInput,
+    x_designer_id: str = Header(default="", alias="X-Designer-Id"),
+    _: str = Depends(talab_qilinadigan_api_key),
+) -> dict:
+    """Loyihani bulutga saqlash (to'liq JSON bilan)."""
+    data = loyiha.model_dump()
+    data["designerId"] = x_designer_id
+    if not data.get("yaratilgan"):
+        import time
+        data["yaratilgan"] = int(time.time() * 1000)
+    job_id = loyiha_yoz(data)
+    return {"id": job_id, "holat": "saqlandi"}
+
+
+@app.get("/api/v1/projects/{loyiha_id}")
+async def loyiha_tafsilot(loyiha_id: str, _: str = Depends(talab_qilinadigan_api_key)) -> dict:
+    """To'liq loyiha (ochish uchun)."""
+    d = loyiha_ochi(loyiha_id)
+    if not d:
+        raise HTTPException(status_code=404, detail="Loyiha topilmadi")
+    d["id"] = loyiha_id
+    return d

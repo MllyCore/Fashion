@@ -19,6 +19,7 @@ import { Dashboard } from "../modules/dashboard/Dashboard.tsx";
 import { Library } from "../modules/design-system/Library.tsx";
 import { Modullar } from "../modules/Modullar.tsx";
 import { Workspace } from "../modules/workspace/Workspace.tsx";
+import { BoshSahifa } from "./BoshSahifa.tsx";
 import { useAcademyStore, CERT_THRESHOLD } from "../modules/academy/store.ts";
 import { useProfilStore, boshHarflar } from "../modules/profile/store.ts";
 import { useUIStore } from "../shared/uiStore.ts";
@@ -28,7 +29,7 @@ import { isBackendConnected } from "../shared/api.ts";
    SAHIFALAR
    ═══════════════════════════════════════════════════════════════ */
 
-type Sahifa = "studio" | "dashboard" | "academy" | "profil" | "tizim" | "modullar" | "workspace";
+export type Sahifa = "home" | "studio" | "dashboard" | "academy" | "profil" | "tizim" | "modullar" | "workspace";
 
 const NAV: { id: Sahifa; nom: string; ikon: string; bizniki?: boolean }[] = [
   { id: "studio",    nom: "Studio",    ikon: "palette", bizniki: true },
@@ -40,11 +41,16 @@ const NAV: { id: Sahifa; nom: string; ikon: string; bizniki?: boolean }[] = [
 
 /** Ikkilamchi sahifalar — "Ko'proq" menyusida */
 const IKINCHI_NAV: { id: Sahifa; nom: string; ikon: string; tavsif: string }[] = [
+  { id: "home", nom: "Bosh sahifa", ikon: "grid", tavsif: "Loyihalar · yangi loyiha · bulut" },
   { id: "tizim", nom: "Dizayn tizimi", ikon: "settings", tavsif: "Tokenlar va komponentlar" },
   { id: "modullar", nom: "Modullar", ikon: "layers", tavsif: "Jamoa taqsimoti" },
 ];
 
 const SAHIFA_META: Record<Sahifa, { nom: string; tavsif: string }> = {
+  home: {
+    nom: "Bosh sahifa",
+    tavsif: "Loyihalar (bulut), yangi loyiha yaratish va ochish — dastur boshlanishi.",
+  },
   studio: {
     nom: "AI Studio",
     tavsif: "Vektor muharrir: qatlamlar, Bezier konturlar, o'lchov asboblari va real vaqtda 3D fitting.",
@@ -80,7 +86,7 @@ const SAHIFA_META: Record<Sahifa, { nom: string; tavsif: string }> = {
    ═══════════════════════════════════════════════════════════════ */
 
 export default function App() {
-  const [sahifa, setSahifa] = useState<Sahifa>("studio");
+  const [sahifa, setSahifa] = useState<Sahifa>("home");
   const [mobilYopildi, setMobilYopildi] = useState(false);
   const [koproqOchiq, setKoproqOchiq] = useState(false);
 
@@ -96,7 +102,7 @@ export default function App() {
   const boshlar = boshHarflar(profilIsm, profilFamiliya);
   const meta = SAHIFA_META[sahifa];
 
-  /* Klaviatura: 1–7 */
+  /* Klaviatura: 1–8 */
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -122,7 +128,7 @@ export default function App() {
           sahifa === "studio" ? "h-12" : "h-14"
         }`}>
 
-          <button onClick={() => setSahifa("studio")} className="flex shrink-0 items-center gap-2.5">
+          <button onClick={() => setSahifa("home")} className="flex shrink-0 items-center gap-2.5">
             <Logo size={28} />
             <span className="text-[15px] font-bold tracking-[-0.03em] text-ink">
               ATELIER<span className="text-faint">.OS</span>
@@ -236,12 +242,12 @@ export default function App() {
           </div>
         )}
 
-        {/* Sahifa sarlavhasi (studio va modullar o'zi ko'rsatadi) */}
-        {sahifa !== "studio" && sahifa !== "modullar" && (
+        {/* Sahifa sarlavhasi (studio, home va modullar o'zi ko'rsatadi) */}
+        {sahifa !== "studio" && sahifa !== "modullar" && sahifa !== "home" && (
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
               <div className="idx flex items-center gap-2 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-faint">
-                <button onClick={() => setSahifa("studio")} className="smooth hover:text-accent">
+                <button onClick={() => setSahifa("home")} className="smooth hover:text-accent">
                   ATELIER.OS
                 </button>
                 <Icon name="chevronRight" className="h-2.5 w-2.5" />
@@ -258,6 +264,9 @@ export default function App() {
         )}
 
         <XatolikChegarasi nom={meta.nom} key={sahifa} saqlanganHolatniTozala={sahifa === "studio"}>
+          {sahifa === "home" && (
+            <BoshSahifa sahifaOchish={setSahifa} xabarKor={xabarKor} />
+          )}
           {sahifa === "studio" && (
             <Studio
               loyihaSaqlash={(loyiha) => {
@@ -296,9 +305,9 @@ export default function App() {
             <span className="text-[10px] text-faint">— {meta.nom}</span>
           </div>
           <div className="idx flex flex-wrap items-center gap-x-3 gap-y-1 text-[9.5px] text-faint">
-            <span>v1.0 · 7 sahifa</span>
+            <span>v1.0 · 8 sahifa</span>
             <span className="hidden h-2.5 w-px bg-line sm:block" />
-            <span>Klaviatura 1–7</span>
+            <span>Klaviatura 1–8</span>
             <span className="hidden h-2.5 w-px bg-line sm:block" />
             <span className="idx flex items-center gap-1.5">
               <StatusDot tone={isBackendConnected() ? "ok" : "warn"} />
