@@ -37,6 +37,8 @@ interface StudioState {
 
   /* ── CAD lekalo bo'laklari ── */
   pieces: PatternPiece[];          // Lekalo bo'laklari
+  /** Foydalanuvchi o'zi chizdimi? `false` — shablon andoza (GLB ustuvor) */
+  ozChizgan: boolean;
   selectedPieceId: string | null;  // Tanlangan bo'lak ID
   selectedAnchorIdx: number;       // Tanlangan nuqta indeksi
 
@@ -59,6 +61,8 @@ interface StudioState {
   setSizes: (yangilar: Partial<SizeMap>) => void;
 
   setPieces: (bo_laklar: PatternPiece[]) => void;
+  /** Foydalanuvchi o'zi chizganini belgilash (shablondan ajratish) */
+  belgilaChizilgan: () => void;
   updatePiece: (id: string, ozgarish: Partial<PatternPiece>) => void;
   updateAnchor: (bo_lakId: string, idx: number, ozgarish: Partial<AnchorPoint>) => void;
   addAnchor: (bo_lakId: string, nuqta: AnchorPoint) => void;
@@ -88,6 +92,10 @@ export const useStudioStore = create<StudioState>((set) => ({
   fabricColorName: "Raw Cotton",
   sizes: { ...STANDART_RAZMERLAR },
   pieces: defaultPieces("tshirt"),
+  /* Foydalanuvchi o'zi chizganmi? `defaultPieces` — shablon, u GLB modelni
+     bloklamasligi kerak. Faqat DASTLABKI generatsiya — foydalanuvchi
+     hech narsa chizmagan. */
+  ozChizgan: false,
   selectedPieceId: "front",
   selectedAnchorIdx: -1,
   strokes: [],
@@ -102,6 +110,7 @@ export const useStudioStore = create<StudioState>((set) => ({
   setGarmentType: (tur) => set({
     garmentType: tur,
     pieces: defaultPieces(tur),
+    ozChizgan: false,
     selectedPieceId: "front",
     selectedAnchorIdx: -1,
   }),
@@ -115,6 +124,9 @@ export const useStudioStore = create<StudioState>((set) => ({
   })),
 
   setPieces: (bo_laklar) => set({ pieces: bo_laklar }),
+
+  /* Foydalanuvchi chizgan — endi andoza shablon emas, o'z ishi */
+  belgilaChizilgan: () => set({ ozChizgan: true }),
 
   /* Bo'lak xususiyatlarini yangilash */
   updatePiece: (id, ozgarish) => set((h) => ({

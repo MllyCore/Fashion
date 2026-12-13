@@ -49,11 +49,13 @@ interface Holat {
 }
 
 export function ModelLab({
-  ochiq, yopish, pieces, garment, rang, matoNomi, tex,
+  ochiq, yopish, pieces, ozChizgan, garment, rang, matoNomi, tex,
 }: {
   ochiq: boolean;
   yopish: () => void;
   pieces: PatternPiece[];
+  /** Foydalanuvchi o'zi chizdimi? `false` — GLB model ustuvor */
+  ozChizgan: boolean;
   garment: GarmentType;
   rang: string;
   matoNomi: string;
@@ -160,7 +162,9 @@ export function ModelLab({
     }
 
     const g = new THREE.Group();
-    const andoza = pieces.length > 0 ? andozadan3D(pieces, rang, tekstura) : null;
+    /* Andoza FAQAT o'z chizganida — shablon `defaultPieces` bilan 3D
+       qurish "hamma joyda bir xil shakl" muammosini beradi. */
+    const andoza = ozChizgan && pieces.length > 0 ? andozadan3D(pieces, rang, tekstura) : null;
 
     if (andoza) {
       g.add(andoza.group);
@@ -188,7 +192,8 @@ export function ModelLab({
     sc.add(g);
 
     /* ── GLB: haqiqiy model (chizma bo'lmasa) ── */
-    const glbUrl = pieces.length === 0 ? glbManzil(garment) : null;
+    /* GLB — foydalanuvchi chizmagan bo'lsa (shablon andoza bloklamasin) */
+    const glbUrl = ozChizgan ? null : glbManzil(garment);
     let bekor = false;
     if (glbUrl) {
       glbYukla(glbUrl).then((model) => {
@@ -362,7 +367,7 @@ export function ModelLab({
     };
     /* `tor`/`sim` ataylab yo'q — ular alohida effektlarda. */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ochiq, pieces, rang, garment, tex, yopish]);
+  }, [ochiq, pieces, ozChizgan, rang, garment, tex, yopish]);
 
   /* Sim / to'r — alohida effekt, scena qayta qurilmaydi */
   useEffect(() => {
