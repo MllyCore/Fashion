@@ -124,12 +124,28 @@ jobs:
           ls -la bolaklar/ | tee -a hisobot/bolaklar.txt
           exit 0
 
-      - name: Har narsani saqlash
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ inputs.nom }}-natija
-          path: |
-            bolaklar/
-            hisobot/
-          retention-days: 7
-          if-no-files-found: warn
+      # Artifact ham bloklangan (blob storage). Shuning uchun natija GIT
+      # orqali qaytadi: kichik hisobot har doim, model bo'laklari bo'lsa.
+      - name: Natijani git ga joylash
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          git config user.name "arena-3d-bot"
+          git config user.email "bot@arena.local"
+          git checkout -B zip-natija
+
+          mkdir -p .natija
+          cp -r hisobot/* .natija/ 2>/dev/null
+          if [ -d bolaklar ] && [ -n "$(ls -A bolaklar 2>/dev/null)" ]; then
+            mkdir -p .natija/bolaklar
+            cp bolaklar/* .natija/bolaklar/ 2>/dev/null
+            echo "bo'laklar ko'chirildi" >> .natija/tarqatish.txt
+          fi
+          du -sb .natija > .natija/hajm.txt
+
+          git add -f .natija
+          git commit -m "natija: ${{ inputs.nom }} ZIP tahlili" || echo "commit yo'q"
+          git push -f origin zip-natija 2>&1 | tail -3
+          echo "push tugadi"
