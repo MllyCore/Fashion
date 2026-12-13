@@ -134,7 +134,13 @@ jobs:
           set +e
           git config user.name "arena-3d-bot"
           git config user.email "bot@arena.local"
-          git checkout -B zip-natija
+          # Yangi branch yarata olmaymiz (token huquqi) — mavjud branch
+          # ustiga yozamiz. Bir nechta urinish: pull_request uchun manba,
+          # push uchun esa ishga tushgan branch.
+          BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          echo "branch: $BRANCH"
+          git fetch origin "$BRANCH" --depth=1 || true
+          git checkout -B "$BRANCH" "origin/$BRANCH" 2>/dev/null || git checkout -B "$BRANCH"
 
           mkdir -p .natija
           cp -r hisobot/* .natija/ 2>/dev/null
@@ -146,6 +152,6 @@ jobs:
           du -sb .natija > .natija/hajm.txt
 
           git add -f .natija
-          git commit -m "natija: ${{ inputs.nom }} ZIP tahlili" || echo "commit yo'q"
-          git push -f origin zip-natija 2>&1 | tail -3
+          git commit -m "natija: ${{ inputs.nom }} ZIP tahlili [skip ci]" || echo "commit yo'q"
+          git push origin "HEAD:$BRANCH" 2>&1 | tail -5
           echo "push tugadi"
