@@ -34,3 +34,4 @@ pnpm-debug.log*
 google_drive/
 *.fbx
 *.zip
+__pycache__/
