@@ -22,6 +22,7 @@ import { PechatOynasi } from './components/PechatOynasi.tsx';
 import { svgYasash, yuklabOl } from './lib/export.ts';
 import { loyihaYasash } from './lib/loyiha.ts';
 import { bulutgaSaqla } from '../shared/cloud.ts';
+import { faoliyatQosh } from '../shared/faoliyat.ts';
 import { useProfilStore } from '../modules/profile/store.ts';
 import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
 
@@ -1114,6 +1115,7 @@ export function Studio({
       bo_laklarSoni: store.pieces.length,
     });
     ui.toast("Loyiha saqlandi", "Profilda ko'rish mumkin", "ok");
+    faoliyatQosh("saqlash", `Loyiha saqlandi: ${GARMENTS[store.garmentType].labelUz} · ${kod}`);
 
     /* Bulutga saqlash — Bosh sahifada ko'rinadi */
     const dizaynerId = useProfilStore.getState().dizaynerId;

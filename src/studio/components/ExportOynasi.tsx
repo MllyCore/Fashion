@@ -15,6 +15,7 @@ import {
 } from "../lib/export.ts";
 import { dxfYasash, hpglYasash } from "../lib/cut.ts";
 import { aiTahlil, type TopilmaHolat } from "../lib/aiTahlil.ts";
+import { faoliyatQosh } from "../../shared/faoliyat.ts";
 import {
   paketYasash, jobSheetYasash, paketNomlari, type ManbaFormat, type IshVaraqasiKiritish,
 } from "../lib/jobSheet.ts";
@@ -216,6 +217,7 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
           await new Promise((r) => setTimeout(r, 300));
         }
         setNatija({ fayl: `${k.designCode} · ${fayllar.length} ta fayl`, hajm: hajmMatni(jami), format, royxat });
+        faoliyatQosh("eksport", `Ish paketi yaratildi: ${k.designCode} (${fayllar.length} fayl)`);
       } else if (format === "cdr") {
         /* CDR yaratilmaydi — tavsiya beriladi */
         setBand(false);

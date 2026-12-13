@@ -14,6 +14,10 @@ import { useProfilStore } from "../modules/profile/store.ts";
 import { useStudioStore } from "../studio/store.ts";
 import { loyihaOchish } from "../studio/lib/loyiha.ts";
 import { bulutLoyihalari, bulutUlangan, type BulutMeta } from "../shared/cloud.ts";
+import {
+  faoliyatRoyxati, faoliyatQosh, faoliyatTozala,
+  oxirgiOchilganlar, ochilganQosh, vaqtMatni, type Faoliyat,
+} from "../shared/faoliyat.ts";
 import type { Sahifa } from "./App.tsx";
 
 interface Props {
@@ -22,7 +26,7 @@ interface Props {
 }
 
 type Tab = "ish" | "organish";
-type Saralash = "yaratilgan" | "nom";
+type Saralash = "ochilgan" | "yaratilgan" | "nom";
 
 /** PWA o'rnatish hodisasi (браузер maxsus tipi) */
 interface InstallPrompt extends Event {
@@ -34,8 +38,9 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
   const [tab, setTab] = useState<Tab>("ish");
   const [loyihalar, setLoyihalar] = useState<BulutMeta[]>([]);
   const [yuklanmoqda, setYuklanmoqda] = useState(true);
-  const [saralash, setSaralash] = useState<Saralash>("yaratilgan");
+  const [saralash, setSaralash] = useState<Saralash>("ochilgan");
   const [filter, setFilter] = useState("");
+  const [faoliyat, setFaoliyat] = useState<Faoliyat[]>(faoliyatRoyxati());
   const [install, setInstall] = useState<InstallPrompt | null>(null);
   const faylRef = useRef<HTMLInputElement>(null);
 
@@ -77,9 +82,15 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
       ? loyihalar.filter((l) =>
           l.nom.toLowerCase().includes(q) || l.kiyimTuri.toLowerCase().includes(q) || l.id.toLowerCase().includes(q))
       : loyihalar;
-    return [...tozalangan].sort((a, b) =>
-      saralash === "nom" ? a.nom.localeCompare(b.nom) : b.yaratilgan - a.yaratilgan);
-  }, [loyihalar, filter, saralash]);
+    const ochilganlar = oxirgiOchilganlar();
+    return [...tozalangan].sort((a, b) => {
+      if (saralash === "nom") return a.nom.localeCompare(b.nom);
+      if (saralash === "ochilgan") {
+        return (ochilganlar[b.id] ?? b.yaratilgan) - (ochilganlar[a.id] ?? a.yaratilgan);
+      }
+      return b.yaratilgan - a.yaratilgan;
+    });
+  }, [loyihalar, filter, saralash, faoliyat]);
 
   /* Yangi loyiha */
   const yangiLoyiha = () => {
@@ -105,6 +116,9 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
       }
       if (ochilgan.mato) store.setFabricColor(ochilgan.mato.hex, ochilgan.mato.nom);
       if (ochilgan.sizes) store.setSizes(ochilgan.sizes);
+      ochilganQosh(l.id);
+      faoliyatQosh("ochish", `Loyiha ochildi: ${l.nom}`);
+      setFaoliyat(faoliyatRoyxati());
       sahifaOchish("studio");
       xabarKor("Loyiha ochildi", l.nom, "ok");
     } catch (e) {
@@ -126,6 +140,8 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
       if (ochilgan.kiyimTuri && ["tshirt", "shirt", "jacket"].includes(ochilgan.kiyimTuri)) {
         store.setGarmentType(ochilgan.kiyimTuri as "tshirt" | "shirt" | "jacket");
       }
+      faoliyatQosh("ochish", `Fayl ochildi: ${fayl.name}`);
+      setFaoliyat(faoliyatRoyxati());
       sahifaOchish("studio");
       xabarKor("Fayl ochildi", fayl.name, "ok");
     } catch (e) {
@@ -204,6 +220,45 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
                 Offline ishlaydi (app shell kesh)
               </div>
             </Card>
+
+            {/* So'nggi faollik */}
+            <Card pad="p-4" title="So'nggi faollik"
+              right={
+                faoliyat.length > 0 ? (
+                  <button onClick={() => { faoliyatTozala(); setFaoliyat([]); }}
+                    className="smooth text-[10px] font-semibold text-mute hover:text-ink">
+                    tozalash
+                  </button>
+                ) : undefined
+              }>
+              {faoliyat.length === 0 ? (
+                <p className="text-[10.5px] leading-relaxed text-mute">
+                  Hozircha yo'q. Loyiha saqlanganda, ish yuborilganda yoki
+                  fayl ochilganda shu yerda ko'rinadi.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {faoliyat.slice(0, 8).map((f) => (
+                    <div key={f.id} className="flex items-start gap-2">
+                      <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                        f.tur === "yuborish" ? "bg-accent-soft text-accent"
+                        : f.tur === "saqlash" ? "bg-ok-soft text-ok"
+                        : "bg-surface text-mute"
+                      }`}>
+                        <Icon name={
+                          f.tur === "yuborish" ? "arrow" : f.tur === "saqlash" ? "save"
+                          : f.tur === "ochish" ? "template" : f.tur === "demo" ? "play" : "download"
+                        } className="h-2.5 w-2.5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[10.5px] text-ink">{f.matn}</div>
+                        <div className="idx text-[8.5px] text-faint">{vaqtMatni(f.vaqt)}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
           </div>
 
           {/* O'ng panel — loyihalar */}
@@ -217,6 +272,7 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
                   className="h-8 w-40 rounded-full border border-line bg-surface px-3 text-[11px] text-ink outline-none smooth focus:border-accent" />
                 <select value={saralash} onChange={(e) => setSaralash(e.target.value as Saralash)}
                   className="h-8 rounded-full border border-line bg-surface px-3 text-[11px] text-ink outline-none smooth">
+                  <option value="ochilgan">Oxirgi ochilgan</option>
                   <option value="yaratilgan">Yaratilgan vaqti</option>
                   <option value="nom">Nomi bo'yicha</option>
                 </select>

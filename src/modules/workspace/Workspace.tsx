@@ -14,6 +14,7 @@ import {
   ishlarRoyxati, ishFayliYuklab, ishBackendUlangan, demoIshYuborish,
   type Ish, type IshFayl,
 } from "./api.ts";
+import { faoliyatQosh } from "../../shared/faoliyat.ts";
 
 const TUR_NOMI: Record<IshFayl["tur"], string> = {
   job: "Ish varaqasi",
@@ -75,6 +76,7 @@ export function Workspace() {
     try {
       const natija = await demoIshYuborish();
       setXabar(natija.xabar);
+      if (natija.ok) faoliyatQosh("demo", `Demo ish yuborildi: TX-2501 · ${natija.xabar.slice(0, 60)}`);
       if (natija.ok && natija.yangiIsh) {
         setIshlar((lar) => [natija.yangiIsh!, ...lar]);
         setTanlangan(natija.yangiIsh);

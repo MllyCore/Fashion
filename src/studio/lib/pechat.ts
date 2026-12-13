@@ -11,6 +11,7 @@
  */
 
 import type { PatternPiece } from "../../shared/types.ts";
+import { faoliyatQosh } from "../../shared/faoliyat.ts";
 import type { EksportOpsiya } from "./export.ts";
 import { pdfYasash, yuklabOl } from "./export.ts";
 import { dxfYasash } from "./cut.ts";
@@ -155,6 +156,7 @@ export async function pechatgaYubor(
       const holat = data?.holat ? String(data.holat) : "yangi";
       const ogohl = Array.isArray(data?.ogohlantirish) && data.ogohlantirish.length
         ? ` · ${data.ogohlantirish.join("; ")}` : "";
+      faoliyatQosh("yuborish", `Yuborildi: ${k.designCode} → Tikuv / materiallar bo'limi (#${id ?? "?"})`);
       return {
         ok: true,
         jobId: id,
@@ -187,6 +189,7 @@ export async function pechatgaYubor(
       const malumot = await javob.json();
       const ogohl = Array.isArray(malumot.ogohlantirish) && malumot.ogohlantirish.length
         ? ` · ogohlantirish: ${malumot.ogohlantirish.join("; ")}` : "";
+      faoliyatQosh("yuborish", `Yuborildi: ${k.designCode} → ish maydoni (#${malumot.id})`);
       return {
         ok: true,
         jobId: malumot.id,
@@ -208,6 +211,7 @@ export async function pechatgaYubor(
   yuklabOl(jobJson, nomlar.job, "application/json");
   fayllar.push(nomlar.job);
 
+  faoliyatQosh("eksport", `Paket yuklab olindi: ${k.designCode} (3 fayl)`);
   return {
     ok: true,
     fayllar,
