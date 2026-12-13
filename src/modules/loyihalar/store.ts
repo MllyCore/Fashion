@@ -234,23 +234,102 @@ function eskiStandartMi(sahna: SahnaHolati): boolean {
  * qayta hisoblanadi. `kiyimTuri` matni ham faqat u mavjud bo'lmasa
  * yoki eski qiymat bilan ziddiyatda bo'lsa yangilanadi.
  */
-export function korsatishMaydonlari(l: any): Partial<OmmaviyLoyiha> {
-  const sahna = l?.sahna as SahnaHolati | undefined;
-  if (!sahna || !sahnaYaroqli(sahna)) return {};
+/* ── Zaxira qiymatlar ────────────────────────────────────────────────
+ * Sahnadan umuman hech narsa olib bo'lmasa ham, karta **ajralib turishi
+ * shart**. Shuning uchun rang loyiha `id` sidan deterministik olinadi:
+ * bir xil loyiha doim bir xil rangda, turli loyihalar — turli rangda.
+ * Bu «hamma karta bir xil» holatining oxirgi to'siq bilan yopilishi. */
+const ZAXIRA_RANGLAR = [
+  "#2c2c2c", "#7c3aed", "#0369a1", "#15803d",
+  "#be123c", "#b45309", "#0f4c5c", "#6d28d9",
+] as const;
 
-  const kod = sahna.garmentType as GarmentType;
+/** Matnni barqaror songa aylantirish (hash) — `id` → palitra indeksi */
+function barqarorIndeks(matn: string, uzunlik: number): number {
+  let h = 0;
+  for (let i = 0; i < matn.length; i++) h = (h * 31 + matn.charCodeAt(i)) >>> 0;
+  return h % uzunlik;
+}
+
+/** Yaroqli kiym turi kodimi? */
+function kiyimKodiBormi(x: unknown): x is GarmentType {
+  return typeof x === "string" && x in GARMENTS;
+}
+
+/** Yaroqli hex rangmi? (boshida # bo'lishi shart emas) */
+function hexNormallash(x: unknown): string | null {
+  if (typeof x !== "string") return null;
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(x.trim());
+  return m ? `#${m[1].toLowerCase()}` : null;
+}
+
+/**
+ * Loyihaning KO'RSATISH maydonlarini aniqlaydi.
+ *
+ * MUHIM: bu funksiya **hech qachon bo'sh obyekt qaytarmaydi**.
+ * Avvalgi versiya `sahnaYaroqli()` dan o'tmagan sahnada `{}` qaytarardi,
+ * ya'ni bitta buzuq maydon (`strokes`, `sizes`, `garmentType`...) butun
+ * normallashtirishni JIMGINA o'chirib qo'yardi — kartalar yana bir xil
+ * bo'lardi. Endi har bir maydon **alohida** tiklanadi:
+ *
+ *   1. `sahna` dan (haqiqat manbai);
+ *   2. bo'lmasa — yozuvning o'z maydonidan (`kiyimTuriKodi` va h.k.);
+ *   3. bo'lmasa — `kiyimTuri` matnidan (v1 dagi erkin matn);
+ *   4. bo'lmasa — `id` dan deterministik zaxira.
+ */
+export function korsatishMaydonlari(l: any): Partial<OmmaviyLoyiha> {
+  const sahna = (l?.sahna ?? {}) as Partial<SahnaHolati>;
+  const id = String(l?.id ?? l?.nom ?? "loyiha");
+
+  /* ── 1. Kiyim turi kodi ── */
+  let kod: GarmentType | null = kiyimKodiBormi(sahna.garmentType)
+    ? sahna.garmentType
+    : kiyimKodiBormi(l?.kiyimTuriKodi)
+      ? l.kiyimTuriKodi
+      : null;
+
+  /* 2) v1 dagi erkin matndan tiklash ("Futbolka", "Puffer jaket", ...) */
+  if (!kod && typeof l?.kiyimTuri === "string") {
+    const matn = l.kiyimTuri.toLowerCase();
+    for (const k of Object.keys(GARMENTS) as GarmentType[]) {
+      if (matn.includes(k) || matn.includes(GARMENTS[k].labelUz.toLowerCase())) {
+        kod = k;
+        break;
+      }
+    }
+  }
+
+  /* 3) Oxirgi to'siq — hech bo'lmasa barqaror tanlov */
+  if (!kod) {
+    const kalitlar = Object.keys(GARMENTS) as GarmentType[];
+    kod = kalitlar[barqarorIndeks(id, kalitlar.length)];
+  }
+
+  /* ── Rang ── */
+  const hex =
+    hexNormallash(sahna.fabricColorHex) ??
+    hexNormallash(l?.matoRangHex) ??
+    ZAXIRA_RANGLAR[barqarorIndeks(id + "rang", ZAXIRA_RANGLAR.length)];
+
   const meta = GARMENTS[kod];
-  const hex = /^#[0-9a-fA-F]{6}$/.test(sahna.fabricColorHex)
-    ? sahna.fabricColorHex
-    : "#8b9dc3";
+
+  /* ── Soni va dona ── */
+  const bolaklarSoni = Array.isArray(sahna.pieces)
+    ? sahna.pieces.length
+    : Number.isFinite(l?.bolaklarSoni) ? Number(l.bolaklarSoni) : 0;
+
+  const jami =
+    sahna.sizes && typeof sahna.sizes === "object"
+      ? jamiDona(sahna.sizes as Record<string, number>)
+      : Number.isFinite(l?.jami) ? Number(l.jami) : 0;
 
   return {
     kiyimTuriKodi: kod,
-    kiyimTuri: meta?.labelUz ?? kod,
+    kiyimTuri: meta?.labelUz ?? String(l?.kiyimTuri ?? kod),
     matoRangHex: hex,
-    matoRangNomi: sahna.fabricColorName || "Mato",
-    bolaklarSoni: sahna.pieces.length,
-    jami: jamiDona(sahna.sizes),
+    matoRangNomi: sahna.fabricColorName || l?.matoRangNomi || "Mato",
+    bolaklarSoni,
+    jami,
   };
 }
 
@@ -336,9 +415,20 @@ export function migratsiyaV3(holat: any): { loyihalar: OmmaviyLoyiha[] } {
     return { loyihalar: namunalarYasa() };
   }
 
+  /* MUHIM: avval `.filter(sahnaYaroqli)` bor edi — bitta buzuq maydon
+     (`strokes`, `sizes`, `garmentType`) butun loyihani ro'yxatdan
+     O'CHIRIB yuborardi va u normallashtirilmasdan qolardi. Endi hech bir
+     yozuv tashlanmaydi: yaroqli sahna to'liq tiklanadi, yaroqsizi esa
+     ko'rsatish maydonlarini baribir oladi (kartada ko'rinadi). */
   const yangi = holat.loyihalar
-    .filter((l: any) => l && l.sahna && sahnaYaroqli(l.sahna))
+    .filter((l: any) => l && typeof l === "object")
     .map((l: any) => {
+      const sahnaYaxshi = !!l.sahna && sahnaYaroqli(l.sahna);
+
+      /* Yaroqsiz sahna — ko'rsatish maydonlari baribir hisoblanadi,
+         sahna tegilmaydi (foydalanuvchi ma'lumoti yo'qolmasin). */
+      if (!sahnaYaxshi) return { ...l, ...korsatishMaydonlari(l) };
+
       const sahna = l.sahna as SahnaHolati;
       /* KO'RSATISH maydonlari HAR DOIM sahnadan qayta hisoblanadi —
          eski loyihalarda ular umuman yo'q edi. Bu qadam loyihalar

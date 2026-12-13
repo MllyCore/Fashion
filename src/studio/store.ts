@@ -17,7 +17,13 @@ import type {
 import { SIZE_KEYS } from '../shared/types.ts';
 import { defaultPieces } from './data/pieces.ts';
 
+/** Yangi loyiha qaysi holatdan boshlanadi */
+export const BOSHLANGICH_TUR: GarmentType = "tshirt";
+export const BOSHLANGICH_RANG = "#ece8df";
+export const BOSHLANGICH_RANG_NOMI = "Raw Cotton";
+
 /** Standart razmer matritsasi */
+
 const STANDART_RAZMERLAR: SizeMap = {
   XS: 0, S: 40, M: 80, L: 90, XL: 50, XXL: 20,
 };
@@ -180,9 +186,23 @@ export const useStudioStore = create<StudioState>((set) => ({
   toggleGrid:    () => set(h => ({ showGrid: !h.showGrid })),
   toggleMeasure: () => set(h => ({ showMeasurements: !h.showMeasurements })),
 
-  /* Loyihani boshlang'ich holatga qaytarish */
-  resetProject: () => set((h) => ({
-    pieces: defaultPieces(h.garmentType),
+  /**
+   * Loyihani BOSHLANG'ICH holatga qaytarish.
+   *
+   * ILGARI faqat `pieces` ni `h.garmentType` bo'yicha tiklaydi, ya'ni
+   * kiyim turi va mato rangi O'ZGARMAYDI. Natijada «Yangi loyiha»
+   * bosilganda oldingi loyihaning kiyimi (masalan puffer) qolib ketardi
+   * va yangi loyiha ham puffer bo'lib saqlanardi — barcha loyihalar
+   * bir xil ko'rinishining asosiy sababi.
+   *
+   * Endi to'liq tozalanadi: tur, rang, razmerlar, bo'laklar, chiziqlar.
+   */
+  resetProject: () => set(() => ({
+    garmentType: BOSHLANGICH_TUR,
+    fabricColorHex: BOSHLANGICH_RANG,
+    fabricColorName: BOSHLANGICH_RANG_NOMI,
+    sizes: { ...STANDART_RAZMERLAR },
+    pieces: defaultPieces(BOSHLANGICH_TUR),
     strokes: [],
     selectedPieceId: "front",
     selectedAnchorIdx: -1,
