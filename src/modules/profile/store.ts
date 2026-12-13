@@ -14,17 +14,6 @@ import { persist } from "zustand/middleware";
 
 export type FoydalanuvchiRoli = "dizayner" | "operator" | "talaba" | "admin";
 
-export interface SaqlanganLoyiha {
-  id: string;
-  nom: string;
-  kiyimTuri: string;
-  matoRangNomi: string;
-  matoRangHex: string;
-  jami: number;
-  bo_laklarSoni: number;
-  yaratilgan: number;
-}
-
 export interface Konikma {
   nom: string;
   foiz: number;     // 0..100
@@ -80,19 +69,12 @@ interface ProfilHolat {
   tajribalar: Tajriba[];
   sertifikatlar: Sertifikat[];
 
-  /* ── Loyihalar ── */
-  loyihalar: SaqlanganLoyiha[];
-
   /* ── Sozlamalar ── */
   sozlamalar: ProfilSozlamalari;
 
   /* ── Amallar ── */
   profilYangila: (ozgarish: Partial<Pick<ProfilHolat,
     "ism" | "familiya" | "email" | "rol" | "kompaniya" | "bio" | "shahar" | "avatarRang">>) => void;
-
-  loyihaQosh: (loyiha: Omit<SaqlanganLoyiha, "id" | "yaratilgan">) => SaqlanganLoyiha;
-  loyihaOchir: (id: string) => void;
-  loyihalarniTozala: () => void;
 
   konikmaYangila: (nom: string, foiz: number) => void;
   konikmaQosh: (konikma: Konikma) => void;
@@ -190,25 +172,9 @@ export const useProfilStore = create<ProfilHolat>()(
         },
       ],
 
-      loyihalar: [],
       sozlamalar: { ...STANDART_SOZLAMALAR },
 
       profilYangila: (ozgarish) => set(ozgarish),
-
-      loyihaQosh: (loyiha) => {
-        const yangi: SaqlanganLoyiha = {
-          ...loyiha,
-          id: uid(),
-          yaratilgan: Date.now(),
-        };
-        set((h) => ({ loyihalar: [yangi, ...h.loyihalar].slice(0, 50) }));
-        return yangi;
-      },
-
-      loyihaOchir: (id) =>
-        set((h) => ({ loyihalar: h.loyihalar.filter((l) => l.id !== id) })),
-
-      loyihalarniTozala: () => set({ loyihalar: [] }),
 
       konikmaYangila: (nom, foiz) =>
         set((h) => ({

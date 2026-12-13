@@ -1,0 +1,392 @@
+/**
+ * ATELIER.OS — Ommaviy loyihalar ombori
+ * =====================================
+ * Muammo: avvalgi arxitekturada loyihalar faqat foydalanuvchining o'z
+ * brauzerida (`localStorage`) yashar, sahna esa bitta global kalitda
+ * saqlanardi. Natijada:
+ *
+ *   1. Loyiha "ommaviy" bo'lmaydi — boshqa odam ko'ra olmaydi.
+ *   2. Faqat bitta sahna bor — eski loyihani ochsang, yangisi yo'qoladi.
+ *   3. Profil kartasi bosilsa hech narsa ochilmaydi (metadata xolos).
+ *
+ * Yechim: loyiha = **o'z nomi bilan saqlangan to'liq sahna**.
+ * Har bir loyiha alohida `localStorage` kalitida yashaydi, ro'yxat esa
+ * `atelier-os-loyihalar` da. Loyihani ochish — sahnani nusxalab
+ * (clone) yuklash, asl nusxa tegilmaydi.
+ */
+
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import type { PatternPiece, FreeStroke, GarmentType } from "../../shared/types.ts";
+import { GARMENTS } from "../../shared/types.ts";
+
+/* ─────────────────────────── Turlar ─────────────────────────── */
+
+/** Sahnaning to'liq holati — loyiha nusxasi sifatida saqlanadi */
+export interface SahnaHolati {
+  pieces: PatternPiece[];
+  strokes: FreeStroke[];
+  sizes: Record<string, number>;
+  garmentType: GarmentType;
+  fabricColorHex: string;
+  fabricColorName: string;
+}
+
+/** Sahnaning bugungi versiyasi. Format o'zgarsa — oshiriladi. */
+export const SAHNA_VERSIYA = 2;
+
+/** Ommaviy loyiha — ro'yxatda ko'rinadigan yozuv */
+export interface OmmaviyLoyiha {
+  id: string;
+  nom: string;
+  /** Muallif (profil store'dan olinadi) */
+  muallif: string;
+  muallifAvatar: string;
+  kiyimTuri: string;
+  kiyimTuriKodi: GarmentType;
+  matoRangNomi: string;
+  matoRangHex: string;
+  /** Jami dona (razmerlar bo'yicha) */
+  jami: number;
+  bolaklarSoni: number;
+  /** Ommaviy ko'rish uchun ochiqmi */
+  ommaviy: boolean;
+  /** Necha marta nusxalangan (tahrirlash uchun) */
+  nusxaSoni: number;
+  /** Necha marta ko'rilgan */
+  korishSoni: number;
+  yaratilgan: number;
+  ozgartirilgan: number;
+  /** Sahnaning to'liq nusxasi */
+  sahna: SahnaHolati;
+}
+
+export type LoyihaKorinishi = "ommaviy" | "mening";
+
+interface LoyihalarHolat {
+  loyihalar: OmmaviyLoyiha[];
+
+  /** Yangi loyiha saqlash. Qaytaradi — yaratilgan loyiha. */
+  loyihaSaqlash: (loyiha: {
+    nom: string;
+    muallif: string;
+    muallifAvatar: string;
+    sahna: SahnaHolati;
+    ommaviy?: boolean;
+  }) => OmmaviyLoyiha;
+
+  /** Mavjud loyihani yangilash (tahrirdan keyin) */
+  loyihaYangilash: (id: string, sahna: SahnaHolati, nom?: string) => void;
+
+  /** Nusxa olish — mustaqil yangi loyiha */
+  loyihaNusxalash: (id: string, yangiNom: string, muallif: string, avatar: string) => OmmaviyLoyiha | null;
+
+  loyihaOchir: (id: string) => void;
+  loyihalarniTozala: () => void;
+
+  /** Ko'rishlar sonini oshirish */
+  korishBelgila: (id: string) => void;
+
+  /** Nusxalar sonini oshirish */
+  nusxaBelgila: (id: string) => void;
+
+  /** Ommaviylikni almashtirish */
+  ommaviylikAlmashtir: (id: string) => void;
+
+  /** ID bo'yicha topish */
+  topish: (id: string) => OmmaviyLoyiha | undefined;
+}
+
+/* ─────────────────────── Yordamchilar ─────────────────────── */
+
+const uid = () =>
+  `loy-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+/** Jami dona — razmerlar yig'indisi */
+export const jamiDona = (sizes: Record<string, number>): number =>
+  Object.values(sizes).reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0);
+
+/** Sana formati (qisqa) */
+export const sanaFormatLabel = (ts: number): string =>
+  new Date(ts).toLocaleDateString("uz-UZ", {
+    day: "numeric", month: "short", year: "numeric",
+  });
+
+/** Bu loyiha menikimi? */
+export const meningLoyiham = (l: OmmaviyLoyiha, muallif: string): boolean =>
+  l.muallif === muallif;
+
+/** Sahnani chuqur nusxalash — asl loyiha tegilmasligi uchun */
+export function sahnaNusxasi(sahna: SahnaHolati): SahnaHolati {
+  return {
+    pieces: JSON.parse(JSON.stringify(sahna.pieces)),
+    strokes: JSON.parse(JSON.stringify(sahna.strokes)),
+    sizes: { ...sahna.sizes },
+    garmentType: sahna.garmentType,
+    fabricColorHex: sahna.fabricColorHex,
+    fabricColorName: sahna.fabricColorName,
+  };
+}
+
+/**
+ * Sahnani qat'iy tekshirish.
+ * Bu funksiya loyiha ochilganda ishlatiladi — buzilgan ma'lumot
+ * ilovani qulatmasligi kerak.
+ */
+export function sahnaYaroqli(sahna: unknown): sahna is SahnaHolati {
+  if (!sahna || typeof sahna !== "object") return false;
+  const s = sahna as Partial<SahnaHolati>;
+
+  if (!Array.isArray(s.pieces) || !Array.isArray(s.strokes)) return false;
+  if (!s.sizes || typeof s.sizes !== "object") return false;
+  if (typeof s.garmentType !== "string") return false;
+  if (!(s.garmentType in GARMENTS)) return false;
+  if (typeof s.fabricColorHex !== "string" || !/^#[0-9a-fA-F]{6}$/.test(s.fabricColorHex)) return false;
+
+  const bolakYaroqli = (p: any): boolean =>
+    p && typeof p === "object" &&
+    typeof p.id === "string" &&
+    Array.isArray(p.anchors) && p.anchors.length >= 2 &&
+    p.anchors.every((a: any) => a && Number.isFinite(a.x) && Number.isFinite(a.y));
+
+  if (!s.pieces.every(bolakYaroqli)) return false;
+
+  const chiziqYaroqli = (c: any): boolean =>
+    c && Array.isArray(c.points) && c.points.length >= 1 &&
+    c.points.every((n: any) => Number.isFinite(n?.x) && Number.isFinite(n?.y));
+
+  return s.strokes.every(chiziqYaroqli);
+}
+
+/* ─────────────────────── Standart demo loyihalar ─────────────────────── */
+
+/*
+ * Birinchi ochilishda ombor bo'sh bo'lsa — uchta namuna loyiha qo'shiladi.
+ * Bu ommaviy bo'limning darhol mazmunli ko'rinishi uchun.
+ * `sahna` maydoni bo'sh massivlar bilan — foydalanuvchi "Nusxalash" bosganda
+ * standart lekalo bo'laklari bilan to'ldiriladi.
+ */
+
+function namunaSahna(garmentType: GarmentType, hex: string, nom: string): SahnaHolati {
+  return {
+    pieces: [],
+    strokes: [],
+    sizes: { S: 1, M: 2, L: 1 },
+    garmentType,
+    fabricColorHex: hex,
+    fabricColorName: nom,
+  };
+}
+
+const NAMUNALAR: OmmaviyLoyiha[] = [
+  {
+    id: "namuna-1",
+    nom: "Oversize futbolka · FW26",
+    muallif: "ATELIER Studio",
+    muallifAvatar: "#0f4c5c",
+    kiyimTuri: GARMENTS.tshirt.labelUz,
+    kiyimTuriKodi: "tshirt",
+    matoRangNomi: "Sut oq",
+    matoRangHex: "#f1f5f9",
+    jami: 240,
+    bolaklarSoni: 5,
+    ommaviy: true,
+    nusxaSoni: 12,
+    korishSoni: 148,
+    yaratilgan: Date.parse("2026-09-14"),
+    ozgartirilgan: Date.parse("2026-11-02"),
+    sahna: namunaSahna("tshirt", "#f1f5f9", "Sut oq"),
+  },
+  {
+    id: "namuna-2",
+    nom: "Puffer jaket · Qish kolleksiyasi",
+    muallif: "ATELIER Studio",
+    muallifAvatar: "#15803d",
+    kiyimTuri: GARMENTS.puffer_jacket.labelUz,
+    kiyimTuriKodi: "puffer_jacket",
+    matoRangNomi: "Grafit",
+    matoRangHex: "#2c2c2c",
+    jami: 180,
+    bolaklarSoni: 7,
+    ommaviy: true,
+    nusxaSoni: 8,
+    korishSoni: 96,
+    yaratilgan: Date.parse("2026-10-01"),
+    ozgartirilgan: Date.parse("2026-11-20"),
+    sahna: namunaSahna("puffer_jacket", "#2c2c2c", "Grafit"),
+  },
+  {
+    id: "namuna-3",
+    nom: "V-bo'yin sviter · Merinos",
+    muallif: "ATELIER Studio",
+    muallifAvatar: "#7f1d1d",
+    kiyimTuri: GARMENTS.v_neck_sweater.labelUz,
+    kiyimTuriKodi: "v_neck_sweater",
+    matoRangNomi: "Krem",
+    matoRangHex: "#e7d8bf",
+    jami: 320,
+    bolaklarSoni: 6,
+    ommaviy: true,
+    nusxaSoni: 21,
+    korishSoni: 254,
+    yaratilgan: Date.parse("2026-08-22"),
+    ozgartirilgan: Date.parse("2026-10-30"),
+    sahna: namunaSahna("v_neck_sweater", "#e7d8bf", "Krem"),
+  },
+];
+
+/* ─────────────────────── Store ─────────────────────── */
+
+export const useLoyihalarStore = create<LoyihalarHolat>()(
+  persist(
+    (set, get) => ({
+      loyihalar: NAMUNALAR,
+
+      loyihaSaqlash: ({ nom, muallif, muallifAvatar, sahna, ommaviy = true }) => {
+        const hozir = Date.now();
+        const yangi: OmmaviyLoyiha = {
+          id: uid(),
+          nom,
+          muallif,
+          muallifAvatar,
+          kiyimTuri: GARMENTS[sahna.garmentType]?.labelUz ?? sahna.garmentType,
+          kiyimTuriKodi: sahna.garmentType,
+          matoRangNomi: sahna.fabricColorName,
+          matoRangHex: sahna.fabricColorHex,
+          jami: jamiDona(sahna.sizes),
+          bolaklarSoni: sahna.pieces.length,
+          ommaviy,
+          nusxaSoni: 0,
+          korishSoni: 0,
+          yaratilgan: hozir,
+          ozgartirilgan: hozir,
+          sahna: sahnaNusxasi(sahna),
+        };
+        set((h) => ({ loyihalar: [yangi, ...h.loyihalar].slice(0, 200) }));
+        return yangi;
+      },
+
+      loyihaYangilash: (id, sahna, nom) =>
+        set((h) => ({
+          loyihalar: h.loyihalar.map((l) => {
+            if (l.id !== id) return l;
+            const yangiNom = nom?.trim() || l.nom;
+            return {
+              ...l,
+              nom: yangiNom,
+              kiyimTuri: GARMENTS[sahna.garmentType]?.labelUz ?? l.kiyimTuri,
+              kiyimTuriKodi: sahna.garmentType,
+              matoRangNomi: sahna.fabricColorName,
+              matoRangHex: sahna.fabricColorHex,
+              jami: jamiDona(sahna.sizes),
+              bolaklarSoni: sahna.pieces.length,
+              ozgartirilgan: Date.now(),
+              sahna: sahnaNusxasi(sahna),
+            };
+          }),
+        })),
+
+      loyihaNusxalash: (id, yangiNom, muallif, avatar) => {
+        const asl = get().topish(id);
+        if (!asl) return null;
+
+        const hozir = Date.now();
+        const nusxa: OmmaviyLoyiha = {
+          ...asl,
+          id: uid(),
+          nom: yangiNom.trim() || `${asl.nom} (nusxa)`,
+          muallif,
+          muallifAvatar: avatar,
+          ommaviy: true,
+          nusxaSoni: 0,
+          korishSoni: 0,
+          yaratilgan: hozir,
+          ozgartirilgan: hozir,
+          /* MUHIM: chuqur nusxa. Asl loyiha hech qachon o'zgarmaydi. */
+          sahna: sahnaNusxasi(asl.sahna),
+        };
+
+        set((h) => ({
+          /* Nusxa ro'yxat boshiga, asl loyihaning hisoblagichi oshadi */
+          loyihalar: [nusxa, ...h.loyihalar.map((l) =>
+            l.id === id ? { ...l, nusxaSoni: l.nusxaSoni + 1 } : l
+          )],
+        }));
+        return nusxa;
+      },
+
+      loyihaOchir: (id) =>
+        set((h) => ({ loyihalar: h.loyihalar.filter((l) => l.id !== id) })),
+
+      loyihalarniTozala: () =>
+        set((h) => {
+          /* Foydalanuvchi loyihalarini o'chiramiz, namunalar qoladi.
+             Agar namunalar ham o'chirilgan bo'lsa — qayta tiklaymiz. */
+          const foydalanuvchiniki = h.loyihalar.filter(
+            (l) => l.id.startsWith("namuna")
+          );
+          return {
+            loyihalar:
+              foydalanuvchiniki.length > 0 ? foydalanuvchiniki : NAMUNALAR,
+          };
+        }),
+
+      korishBelgila: (id) =>
+        set((h) => ({
+          loyihalar: h.loyihalar.map((l) =>
+            l.id === id ? { ...l, korishSoni: l.korishSoni + 1 } : l
+          ),
+        })),
+
+      nusxaBelgila: (id) =>
+        set((h) => ({
+          loyihalar: h.loyihalar.map((l) =>
+            l.id === id ? { ...l, nusxaSoni: l.nusxaSoni + 1 } : l
+          ),
+        })),
+
+      ommaviylikAlmashtir: (id) =>
+        set((h) => ({
+          loyihalar: h.loyihalar.map((l) =>
+            l.id === id ? { ...l, ommaviy: !l.ommaviy } : l
+          ),
+        })),
+
+      topish: (id) => get().loyihalar.find((l) => l.id === id),
+    }),
+    {
+      name: "atelier-os-loyihalar",
+      version: 1,
+      /* Eski formatdagi `loyihalar: []` (faqat metadata) bo'lsa — yangilaymiz */
+      migrate: (holat: any) => {
+        if (holat && Array.isArray(holat.loyihalar)) {
+          const yaroqliLar = holat.loyihalar.filter(
+            (l: any) => l && l.sahna && sahnaYaroqli(l.sahna)
+          );
+          if (yaroqliLar.length > 0) return { loyihalar: yaroqliLar };
+        }
+        return { loyihalar: NAMUNALAR };
+      },
+    }
+  )
+);
+
+/* ─────────────────────── Selektorlar ─────────────────────── */
+
+/** Ommaviy loyihalar (hamma ko'radigan) */
+export const ommaviyLoyihalar = (loyihalar: OmmaviyLoyiha[]): OmmaviyLoyiha[] =>
+  loyihalar.filter((l) => l.ommaviy);
+
+/** Mening loyihalarim */
+export const meningLoyihalarim = (
+  loyihalar: OmmaviyLoyiha[],
+  muallif: string
+): OmmaviyLoyiha[] => loyihalar.filter((l) => l.muallif === muallif);
+
+/** Nusxalar soni bo'yicha saralash — mashhur loyihalar */
+export const mashhurLoyihalar = (loyihalar: OmmaviyLoyiha[]): OmmaviyLoyiha[] =>
+  [...loyihalar].sort((a, b) => b.nusxaSoni - a.nusxaSoni);
+
+/** Yangilik bo'yicha saralash */
+export const yangiLoyihalar = (loyihalar: OmmaviyLoyiha[]): OmmaviyLoyiha[] =>
+  [...loyihalar].sort((a, b) => b.ozgartirilgan - a.ozgartirilgan);
