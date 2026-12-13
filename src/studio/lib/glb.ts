@@ -12,8 +12,8 @@
  *
  *   1. **GLB model** (`public/models/*.glb`) — haqiqiy, tayyor model.
  *      Drive ZIP'laridan optimallashtirilgan:
- *        • v_neck_sweater.glb   1,1 MB · 26 439 uchburchak · 7 panelli
- *        • puffer_jacket.glb   175 kB · 6 798 uchburchak
+ *        • v_neck_sweater.glb   850 kB · 26 439 uchburchak · 7 panelli
+ *        • puffer_jacket.glb    1 283 kB · 60 578 uchburchak (faqat jaket)
  *   2. **Chizilgan andoza** (`andozadan3D`) — foydalanuvchi 2D da
  *      chizgan konturdan qurilgan qobiq.
  *   3. **Procedural** (`kiyimYasa`) — zaxira, hech narsa bo'lmasa.
@@ -33,12 +33,15 @@ import type { GarmentType } from "../../shared/types.ts";
  *
  * `v_neck_sweater` — Drive'dan `v_neck_sweater_gltf.zip` (18 MB) →
  *   9 ta ortiqcha TEXCOORD to'plami olib tashlandi, normal map tashlandi,
- *   baseColor 512px JPEG ga kichraytirildi → **1,1 MB**.
+ *   baseColor 512px JPEG ga kichraytirildi → **850 kB**.
+ *   Asl model 26 439 uchburchak (7 panel) — hammasi saqlangan.
  *
- * `puffer_jacket` — Drive'dan `puffer_jacket.zip` (92 MB, FBX) →
- *   4K teksturalardan faqat 512px bColor qoldi → **175 kB**.
- *   Eslatma: eski hujjatda "FBX geometriyasi buzilgan" deb yozilgan edi,
- *   lekin bu fayl **butun** — 3 418 nuqta, 6 798 uchburchak.
+ * `puffer_jacket` — Drive'dan `puffer_jacket.zip` (92 MB, FBX).
+ *   Eslatma: eski hujjatda "FBX geometriyasi buzilgan" deb yozilgan edi —
+ *   **noto'g'ri**. Fayl butun; 64-bitli ofset parseri bilan o'qiladi.
+ *   Ichida TO'LIQ TANA (bosh, qo'l, oyoq). Faqat jaket kesib olindi
+ *   (balandlikning 53%–94%) → 60 578 uchburchak. UV yo'q, shuning uchun
+ *   tekstura ishlatilmaydi — ilova o'z rangini beradi (bo'yash mumkin).
  */
 export const GLB_MODELLAR: Partial<Record<GarmentType, string>> = {
   v_neck_sweater: "/models/v_neck_sweater.glb",
@@ -48,10 +51,10 @@ export const GLB_MODELLAR: Partial<Record<GarmentType, string>> = {
 /**
  * Model turi — tana bilan birga kelganmi?
  *
- * Bu MUHIM: `v_neck_sweater` — faqat kiyim (yeng + tana), ostiga manequin
- * qo'yish kerak. `puffer_jacket` esa Drive'dagi fayldan **to'liq tana**
- * (bosh, qo'l, oyoq) bilan keladi — unga manequin qo'shsak, ikki tana
- * ustma-ust tushadi va ko'rinish buziladi.
+ * `true` bo'lsa manequin qo'shilmaydi (model o'zi to'liq odam).
+ * Hozircha hammasi `false`: puffer FBX dan faqat jaket kesib olindi,
+ * qolgan tana tashlandi. Kelajakda to'liq tana modeli qo'shilsa — shu
+ * yerga yoziladi.
  */
 export const TOLIQ_TANA: Partial<Record<GarmentType, boolean>> = {
   /* Hozircha hammasi kiyim-only: puffer FBX dan faqat jaket kesib olindi
@@ -127,7 +130,7 @@ export function glbTayyormi(url: string): boolean {
 /**
  * Yuklangan GLB ni sahnaga tayyorlaydi:
  *   • markazga va polga tekislaydi (model pastdan Y=0 da turishi kerak);
- *   • standart o'lchamga keltiradi (kiyim balandligi ~1.15 m);
+ *   • standart o'lchamga keltiradi (`glbBalandlik()` bo'yicha);
  *   • soyalarni yoqadi;
  *   • rangni qo'llaydi (matoni bo'yash uchun).
  */
