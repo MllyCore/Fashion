@@ -790,6 +790,71 @@ Shu sabab bitta muammo ikkala joyda ham ko'rinishi mumkin: 3D bir xil
 bo'lsa — `KIYIMLAR`/`kiyimYasa` ga qarang; andixa bir xil bo'lsa —
 `defaultPieces()` ga qarang.
 
+## 13. GIT TARIXI — `main` uzilib qolsa nima qilish kerak
+
+Bu repo da `main` bir necha marta **kutilmaganda** o'zgargan. Eng
+chalkash holat — `30969c5`: u **ildiz commit** (ota-onasi yo'q), ya'ni
+git uchun butunlay alohida tarix. `git merge` shunday holatda:
+
+```
+fatal: refusing to merge unrelated histories
+```
+
+**Nima bo'lgan.** `30969c5` mazmunan `22f3d6c` (bizning chiziqdagi
+commit) + eksport/import edi. Kimdir tarixni `git checkout --orphan`
+yoki shunga o'xshash usulda qayta yozgan. Natijada:
+
+* `git merge-base` **bo'sh** qaytaradi — umumiy ajdod yo'q;
+* oddiy merge 18 ta **soxta** konflikt beradi (har fayl "add/add");
+* `git diff main...HEAD` mantiqsiz natija beradi.
+
+**To'g'ri yo'l** (takrorlamang — tekshirilgan):
+
+```bash
+# 1) main ning daraxti aslida nimadan iborat — tekshiring
+git diff --stat 22f3d6c origin/main     # faqat kutilgan fayllar chiqishi kerak
+
+# 2) yangi ishni ODDIY yo'l bilan ko'chiring (merge emas!)
+#    — modullar, komponentlar, testlar, hujjatlar
+
+# 3) tarixni bog'lang, daraxtni TEGMASDAN
+git merge -s ours --allow-unrelated-histories origin/main -m "..."
+
+# 4) daraxt o'zgarmaganini tasdiqlang
+git rev-parse HEAD^{tree}    # merge oldingi bilan AYNAN bir xil bo'lishi shart
+
+# 5) fast-forward push
+git fetch origin main
+git merge-base --is-ancestor origin/main HEAD && git push origin HEAD:main
+```
+
+`-s ours` — "tarixni birlashtir, daraxtni menikidan ol". Bu yerda to'g'ri,
+chunki kerakli yangi ish **allaqachon qo'lda ko'chirilgan** (2-qadam).
+Aks holda `-s ours` yangi ishni yo'qotardi.
+
+**⚠ `git merge --abort` dan keyin dev-server.** Agar konflikt paytida
+Vite ishlab turgan bo'lsa, u `<<<<<<< HEAD` bilan to'la `package.json`
+ni o'qib qoladi va `server restart failed` beradi. Merge bekor
+qilingandan keyin log eski xatoni ko'rsatishda davom etadi — bu
+**yangi xato emas**. Tekshirish:
+
+```bash
+grep -rn "^<<<<<<<" --include=*.ts --include=*.json . | grep -v node_modules
+```
+
+Bo'sh chiqsa — hammasi joyida, serverni qayta ishga tushiring.
+
+### 13.1 Har push dan oldin — majburiy tekshiruv
+
+```bash
+git fetch origin main
+git merge-base --is-ancestor origin/main HEAD && echo "FF mumkin" || echo "DIVERGED"
+```
+
+`DIVERGED` bo'lsa **hech qachon** `--force` ishlatmang. Avval 13-bo'lim
+tartibini bajaring.
+
+
 ---
 
 *Oxirgi yangilanish: 2026-12-13 · ATELIER.OS Core Studio jamoasi*
