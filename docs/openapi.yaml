@@ -1,0 +1,431 @@
+openapi: 3.1.0
+info:
+  title: ATELIER.OS API
+  version: 1.0.0
+  description: |
+    ATELIER.OS — kiyim dizayni platformasi uchun backend API.
+
+    Phase 1: ML hisob va akademiya baholash.
+    Phase 2 (rejalashtirilgan): loyihalar, autentifikatsiya, statistika.
+
+    Barcha raqamli qiymatlar O'zbekiston so'mida (UZS), o'lchovlar mm/sm da.
+  contact:
+    name: Core Studio jamoasi
+  license:
+    name: Proprietary
+
+servers:
+  - url: https://atelier-os-api-production.up.railway.app
+    description: Railway production
+  - url: http://localhost:8000
+    description: Lokal development
+
+tags:
+  - name: ML
+    description: Mato sarfi va chiqindi hisoblash
+  - name: Academy
+    description: Simulyatorni AI Agent orqali baholash
+  - name: System
+    description: Salomatlik va meta
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Server holati
+      operationId: health
+      responses:
+        "200":
+          description: Server ishlayapti
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  service:
+                    type: string
+                    example: atelier-os-api
+
+  /api/v1/ml/calculate:
+    post:
+      tags: [ML]
+      summary: Mato sarfi, chiqindi va tannarxni hisoblash
+      description: |
+        Studio har razmer yoki mato o'zgarishida chaqiradi (400 ms debounce).
+        Norma: chiqindi 8% dan kam bo'lishi kerak.
+      operationId: calculate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalcRequest"
+            examples:
+              shirt:
+                value:
+                  garmentType: shirt
+                  sizes: { XS: 0, S: 40, M: 80, L: 90, XL: 50, XXL: 20 }
+                  pieceCount: 7
+                  complexity: 0.35
+      responses:
+        "200":
+          description: Hisoblash natijasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalcResult"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /api/v1/academy/evaluate:
+    post:
+      tags: [Academy]
+      summary: Simulyator natijasini AI Agent orqali baholash
+      description: |
+        Marker parametrlarini baholaydi va tavsiyalar qaytaradi.
+        `pass` true bo'lsa — 60 XP, aks holda 15 XP.
+      operationId: evaluate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimRequest"
+            examples:
+              yaxshi:
+                value: { rollWidth: 150, markerDensity: 0.88, extraTolerance: 2 }
+              yomon:
+                value: { rollWidth: 120, markerDensity: 0.7, extraTolerance: 8 }
+      responses:
+        "200":
+          description: AI Agent bahosi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimResult"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /api/v1/projects:
+    get:
+      tags: [System]
+      summary: Foydalanuvchi loyihalari (Phase 2)
+      operationId: listProjects
+      deprecated: true
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Loyihalar ro'yxati
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [System]
+      summary: Yangi loyiha saqlash (Phase 2)
+      operationId: createProject
+      deprecated: true
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectInput"
+      responses:
+        "201":
+          description: Loyiha yaratildi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthorized:
+      description: Token yo'q yoki yaroqsiz
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            detail: Not authenticated
+    ValidationError:
+      description: Maydonlar validatsiyadan o'tmadi
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [detail]
+            properties:
+              detail:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    loc:
+                      type: array
+                      items: {}
+                    msg:
+                      type: string
+                    type:
+                      type: string
+          example:
+            detail:
+              - loc: [body, sizes, M]
+                msg: ensure this value is greater than or equal to 0
+                type: value_error.number.not_ge
+    ServerError:
+      description: Ichki xato
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: object
+
+    GarmentType:
+      type: string
+      enum: [tshirt, shirt, jacket]
+      description: |
+        tshirt — futbolka
+        shirt — ko'ylak
+        jacket — jaket
+
+    SizeKey:
+      type: string
+      enum: [XS, S, M, L, XL, XXL]
+
+    SizeMap:
+      type: object
+      description: Har bir razmer uchun dona soni. 0..9999.
+      required: [XS, S, M, L, XL, XXL]
+      properties:
+        XS:
+          type: integer
+          minimum: 0
+          maximum: 9999
+          default: 0
+        S:
+          type: integer
+          minimum: 0
+          maximum: 9999
+          default: 0
+        M:
+          type: integer
+          minimum: 0
+          maximum: 9999
+          default: 0
+        L:
+          type: integer
+          minimum: 0
+          maximum: 9999
+          default: 0
+        XL:
+          type: integer
+          minimum: 0
+          maximum: 9999
+          default: 0
+        XXL:
+          type: integer
+          minimum: 0
+          maximum: 9999
+          default: 0
+
+    CalcRequest:
+      type: object
+      required: [garmentType, sizes, pieceCount, complexity]
+      properties:
+        garmentType:
+          $ref: "#/components/schemas/GarmentType"
+        sizes:
+          $ref: "#/components/schemas/SizeMap"
+        pieceCount:
+          type: integer
+          minimum: 0
+          description: Lekalo bo'laklari soni
+          example: 7
+        complexity:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Eskiz murakkabligi (0 = sodda, 1 = juda murakkab)
+          example: 0.35
+
+    CalcResult:
+      type: object
+      required:
+        - units
+        - meters
+        - wastePct
+        - fabricCost
+        - laborCost
+        - totalCost
+        - perUnit
+        - isWithinNorm
+        - trace
+      properties:
+        units:
+          type: integer
+          description: Jami dona
+          example: 280
+        meters:
+          type: number
+          description: Mato sarfi (metr, 0.1 aniqlik)
+          example: 392.4
+        wastePct:
+          type: number
+          description: Chiqindi foizi
+          example: 7.3
+        fabricCost:
+          type: integer
+          description: Mato xarajati (so'm)
+          example: 16166880
+        laborCost:
+          type: integer
+          description: Mehnat xarajati (so'm)
+          example: 1568000
+        totalCost:
+          type: integer
+          description: Umumiy tannarx (so'm)
+          example: 17734880
+        perUnit:
+          type: integer
+          description: Bir dona tannarxi (so'm)
+          example: 63339
+        isWithinNorm:
+          type: boolean
+          description: Chiqindi 8% dan kam
+          example: true
+        trace:
+          type: string
+          description: Hisob izohi (UI da ko'rsatiladi)
+          example: "bo'laklar: 7 · razmerlar: 5/6 · 392.4m · norma <8%"
+
+    SimRequest:
+      type: object
+      required: [rollWidth, markerDensity, extraTolerance]
+      properties:
+        rollWidth:
+          type: number
+          minimum: 90
+          maximum: 180
+          description: Rulon eni (sm)
+          example: 150
+        markerDensity:
+          type: number
+          minimum: 0.6
+          maximum: 0.98
+          description: Lekalo zichligi (0..1)
+          example: 0.88
+        extraTolerance:
+          type: number
+          minimum: 0
+          maximum: 12
+          description: Qo'shimcha tolerans (%)
+          example: 2
+
+    Advice:
+      type: object
+      required: [tone, text]
+      properties:
+        tone:
+          type: string
+          enum: [ok, warn]
+        text:
+          type: string
+          example: "Marker norma ichida — optimallashtirish talab etilmaydi."
+
+    SimResult:
+      type: object
+      required: [wastePct, pass, advice, xpEarned]
+      properties:
+        wastePct:
+          type: number
+          example: 7.8
+        pass:
+          type: boolean
+          description: wastePct < 8 bo'lsa true
+          example: true
+        advice:
+          type: array
+          items:
+            $ref: "#/components/schemas/Advice"
+        xpEarned:
+          type: integer
+          description: 60 (pass) yoki 15 (fail)
+          enum: [15, 60]
+
+    ProjectInput:
+      type: object
+      required: [nom, kiyimTuri, matoRangNomi, matoRangHex, jami, bo_laklarSoni]
+      properties:
+        nom:
+          type: string
+          example: "Ko'ylak · TF-ABCD12"
+        kiyimTuri:
+          type: string
+          example: Ko'ylak
+        matoRangNomi:
+          type: string
+          example: Ecru
+        matoRangHex:
+          type: string
+          pattern: "^#[0-9a-fA-F]{6}$"
+          example: "#e8e0d2"
+        jami:
+          type: integer
+          minimum: 0
+          example: 280
+        bo_laklarSoni:
+          type: integer
+          minimum: 0
+          example: 7
+
+    Project:
+      allOf:
+        - $ref: "#/components/schemas/ProjectInput"
+        - type: object
+          required: [id, yaratilgan]
+          properties:
+            id:
+              type: string
+              example: a1b2c3d4
+            yaratilgan:
+              type: integer
+              description: Unix timestamp (ms)
+              example: 1767225600000

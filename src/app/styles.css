@@ -1,0 +1,211 @@
+@import "tailwindcss";
+
+/* ═══════════════════════════════════════════════════════════════
+   ATELIER.OS — Dizayn o'zgaruvchilari v2
+   Issiq neytral fon · chuqur dengiz teali aksent · amber (AI/XP)
+   Matolar — yagona rangli kontent.
+   ═══════════════════════════════════════════════════════════════ */
+
+@theme {
+  /* — Issiq neytral shkala — */
+  --color-ink: #14161a;
+  --color-ink-2: #1f2228;
+  --color-ink-3: #2e323a;
+  --color-graphite: #3d4148;
+  --color-mute: #6b7076;
+  --color-faint: #9a9ea3;
+
+  /* — Yuza — */
+  --color-line: #e9e6e0;
+  --color-line-2: #d7d3cb;
+  --color-surface: #f5f3ef;
+  --color-surface-2: #efece6;
+  --color-paper: #faf9f7;
+  --color-canvas: #12141a;
+
+  /* — Aksent: chuqur dengiz teali — */
+  --color-accent: #0f4c5c;
+  --color-accent-2: #16697a;
+  --color-accent-3: #4a9db0;
+  --color-accent-bright: #6ed0e0;
+  --color-accent-soft: #e6f1f3;
+
+  /* — Amber: AI, XP, premium — */
+  --color-gold: #b45309;
+  --color-gold-2: #d97706;
+  --color-gold-3: #f0b429;
+  --color-gold-soft: #fdf3e3;
+
+  /* — CAD muharriri (dark UI, light artboard) — */
+  --color-cad-bg: #14161b;
+  --color-cad-panel: #191c22;
+  --color-cad-surface: #1e2229;
+  --color-cad-raised: #242830;
+  --color-cad-hover: #2c313a;
+  --color-cad-active: #353b46;
+  --color-cad-deep: #0f1116;
+  --color-cad-line: #2b3038;
+  --color-cad-line-2: #3a4049;
+  --color-cad-text: #d8dbe0;
+  --color-cad-mute: #8d95a1;
+  --color-cad-faint: #666e7a;
+
+  /* — Artboard (Illustrator uslubi) — */
+  --color-board: #f8f7f4;
+  --color-board-line: #d9d5cc;
+  --color-board-ink: #14161a;
+
+  /* — Holat — */
+  --color-ok: #15803d;
+  --color-ok-soft: #eaf4ec;
+  --color-warn: #b45309;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fbeceb;
+
+  /* — Shrift — */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-display: "Inter Tight", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #faf9f7;
+    color: #14161a;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .display {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .idx {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: #0f4c5c;
+    color: #f5f3ef;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #0f4c5c;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  input[type="range"] {
+    accent-color: #0f4c5c;
+  }
+
+  .dark-panel input[type="range"] {
+    accent-color: #6ed0e0;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SCROLLBAR
+   ═══════════════════════════════════════════════════════════════ */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: #d7d3cb;
+  border-radius: 20px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: #b3aea4; background-clip: padding-box; }
+.dark-panel ::-webkit-scrollbar-thumb { background: #2e323a; background-clip: padding-box; }
+.dark-panel ::-webkit-scrollbar-thumb:hover { background: #454a54; background-clip: padding-box; }
+
+/* ═══════════════════════════════════════════════════════════════
+   ANIMATSIYALAR
+   ═══════════════════════════════════════════════════════════════ */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.toast-in { animation: toast-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fade-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes runner {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(420%); }
+}
+.runner { animation: runner 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+
+@keyframes led {
+  0%, 45%  { opacity: 1; }
+  55%, 95% { opacity: 0.25; }
+  100%     { opacity: 1; }
+}
+.led { animation: led 2.2s ease-in-out infinite; }
+
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+.spin-slow { animation: spin-slow 2.8s linear infinite; }
+
+/* ═══════════════════════════════════════════════════════════════
+   YORDAMCHI
+   ═══════════════════════════════════════════════════════════════ */
+.smooth { transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Karta soyalari — issiq ohang */
+.shadow-apple {
+  box-shadow: 0 1px 2px rgba(20, 22, 26, 0.03), 0 8px 24px -12px rgba(20, 22, 26, 0.08);
+}
+.shadow-apple-lg {
+  box-shadow: 0 2px 6px rgba(20, 22, 26, 0.04), 0 24px 48px -20px rgba(20, 22, 26, 0.14);
+}
+
+/* Aksent gradienti — hero va faol holat uchun */
+.gradient-accent {
+  background-image: linear-gradient(135deg, #0f4c5c 0%, #16697a 55%, #1d7d8c 100%);
+}
+.gradient-gold {
+  background-image: linear-gradient(135deg, #b45309 0%, #d97706 100%);
+}
+
+/* Ingichka aksent chiziq */
+.accent-underline {
+  background-image: linear-gradient(90deg, #0f4c5c, #4a9db0, transparent);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   HARAKAT KAMAYTIRISH
+   ═══════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

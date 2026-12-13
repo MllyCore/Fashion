@@ -1,0 +1,59 @@
+name: CI — build va tekshiruv
+
+# Har push va PR da ishlaydi. Boshqa jamoalar push qilganda ham
+# main ga buzilgan kod tushmasligi uchun himoya.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  tekshiruv:
+    name: TypeScript · Three.js · Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Kodni olish
+        uses: actions/checkout@v4
+
+      - name: Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Paketlarni o'rnatish
+        run: npm ci
+
+      - name: TypeScript tekshiruvi
+        run: npx tsc --noEmit
+
+      - name: Three.js readonly xavfsizlik tekshiruvi
+        run: node scripts/check-three.mjs
+
+      - name: Klaviatura buyruqlari testi
+        run: npx vite-node scripts/test-shortcuts.mjs
+
+      - name: Import parser testi (SVG · DXF)
+        run: npm run test:import
+
+      - name: Eksport formatlari testi (SVG · PDF · EPS · PSD)
+        run: npm run test:export
+
+      - name: PDF validatsiyasi (pdf-lib)
+        run: npm run test:pdf
+
+      - name: OpenAPI shartnomasi validatsiyasi
+        run: npm run validate:openapi
+
+      - name: Production build
+        run: npm run build
+
+      - name: Build hajmi
+        run: |
+          echo "### Build natijasi" >> $GITHUB_STEP_SUMMARY
+          du -h dist/index.html | awk '{print "dist/index.html: " $1}' >> $GITHUB_STEP_SUMMARY
+          ls -1 dist/ >> $GITHUB_STEP_SUMMARY
