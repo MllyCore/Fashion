@@ -87,7 +87,7 @@ def barchasi(nom, tug, nat=None):
     return nat
 
 
-def fbx_glb(fbx_yol, tekstura_yol, chiqish, nishon_balandlik=1.15):
+def fbx_glb(fbx_yol, tekstura_yol, chiqish, nishon_balandlik=1.15, kesish=None, qolni_tushir=False):
     """FBX → GLB. Bir necha Geometry bo'lishi mumkin — hammasini birlashtiradi."""
     daraxt = fbx_yukla(fbx_yol)
     geolar = barchasi("Geometry", daraxt)
@@ -173,6 +173,47 @@ def fbx_glb(fbx_yol, tekstura_yol, chiqish, nishon_balandlik=1.15):
         rasm = Image.open(tekstura_yol).convert("RGB").resize((512,512), Image.LANCZOS)
         buf = io.BytesIO(); rasm.save(buf, "JPEG", quality=82, optimize=True)
         jpeg = buf.getvalue()
+
+    # ── Qo'lni tushirish (A-pozadan tabiiy holatga) ──
+    # Model qo'llari yozilgan holda (T/A-pose). Kiyim uchun bu notabiiy
+    # ko'rinadi va 3D panelga sig'maydi. Qo'l uchlarini pastga buramiz:
+    # Y o'qiga yaqin nuqtalar (tana) tegilmaydi, uzoqlari tushadi.
+    if qolni_tushir:
+        # tana markazi X bo'yicha 0 da
+        xs = POS[0::3]
+        eng_katta = max(abs(x) for x in xs) or 1.0
+        for i in range(len(POS)//3):
+            x = POS[i*3]; y = POS[i*3+1]
+            t = min(1.0, abs(x) / (eng_katta * 0.42)) ** 1.6   # 0..1
+            if t <= 0.001: continue
+            # qo'lni pastga: Y kamayadi, X kamayadi (tanaga yaqinlashadi)
+            POS[i*3+1] = y - t * 0.30 * (max(POS[1::3]) - min(POS[1::3]))
+            POS[i*3] = x * (1.0 - t * 0.30)
+
+    # ── Ixtiyoriy kesish: faqat kerakli balandlik oralig'i ──
+    # Puffer FBX — TO'LIQ TANA (bosh, qo'l, oyoq). Bizga faqat jaket kerak.
+    # `kesish=(y_past, y_tepa)` nisbatlarda (0..1) beriladi.
+    if kesish:
+        past, tepa = kesish
+        balandlik = max(POS[1::3]) - min(POS[1::3])
+        y_past = min(POS[1::3]) + past * balandlik
+        y_tepa = min(POS[1::3]) + tepa * balandlik
+        yangi_pos, yangi_idx, yangi_map = [], [], {}
+        for tri in range(len(IDX)//3):
+            a, b, c = IDX[tri*3], IDX[tri*3+1], IDX[tri*3+2]
+            # uchburchak markazi kesim ichidami?
+            my = (POS[a*3+1] + POS[b*3+1] + POS[c*3+1]) / 3
+            if my < y_past or my > y_tepa:
+                continue
+            for v_i in (a, b, c):
+                bor = yangi_map.get(v_i)
+                if bor is None:
+                    bor = len(yangi_pos) // 3
+                    yangi_map[v_i] = bor
+                    yangi_pos.extend(POS[v_i*3:v_i*3+3])
+                yangi_idx.append(bor)
+        POS, IDX = yangi_pos, yangi_idx
+        print(f'  kesish {past:.0%}–{tepa:.0%}: {len(IDX)//3} uchburchak qoldi')
 
     return glb_yoz(POS, NRM, IDX, jpeg, chiqish, nishon_balandlik)
 
