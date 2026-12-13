@@ -72,7 +72,7 @@ function tracePath(ctx: CanvasRenderingContext2D, anchors: AnchorPoint[], closed
   if (closed && anchors.length > 2) ctx.closePath();
 }
 
-function drawPiece(ctx: CanvasRenderingContext2D, p: PatternPiece, sel: boolean, selA: number, showSA: boolean) {
+function drawPiece(ctx: CanvasRenderingContext2D, p: PatternPiece, sel: boolean, selA: number, showSA: boolean, showMeasure = false, showGrain = false) {
   ctx.save(); ctx.translate(p.ox, p.oy);
   tracePath(ctx, p.anchors, p.closed);
   ctx.fillStyle = sel ? "rgba(59, 130, 246, 0.04)" : p.fill;
@@ -102,6 +102,29 @@ function drawPiece(ctx: CanvasRenderingContext2D, p: PatternPiece, sel: boolean,
     }
   });
   const b = bbox(p); ctx.fillStyle = sel ? "#3b82f6" : "#64748b"; ctx.font = "black 10px 'Inter'"; ctx.textAlign = "center"; ctx.fillText(p.label.toUpperCase(), b.cx, b.y1 + 18);
+
+  /* Ip yo'nalishi (grainline) — bo'lak bo'ylab strelka */
+  if (showGrain && p.closed) {
+    const gy0 = b.y0 + b.h * 0.22, gy1 = b.y1 - b.h * 0.22;
+    ctx.strokeStyle = "rgba(56,189,248,0.75)"; ctx.fillStyle = "rgba(56,189,248,0.75)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(b.cx, gy0); ctx.lineTo(b.cx, gy1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.cx, gy0); ctx.lineTo(b.cx - 3.5, gy0 + 7); ctx.lineTo(b.cx + 3.5, gy0 + 7); ctx.closePath(); ctx.fill();
+  }
+
+  /* O'lchov chiziqlari — mm da */
+  if (showMeasure) {
+    const OL = "#f59e0b";
+    ctx.strokeStyle = OL; ctx.fillStyle = OL; ctx.lineWidth = 0.8; ctx.font = "600 9px 'IBM Plex Mono'";
+    const yE = b.y0 - 12;
+    ctx.beginPath(); ctx.moveTo(b.x0, yE); ctx.lineTo(b.x1, yE); ctx.stroke();
+    [[b.x0, 1], [b.x1, -1]].forEach(([x, yo]) => { ctx.beginPath(); ctx.moveTo(x, yE); ctx.lineTo(x + 4 * yo, yE + 4); ctx.lineTo(x + 4 * yo, yE - 4); ctx.closePath(); ctx.fill(); });
+    ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x0, yE + 4); ctx.moveTo(b.x1, b.y0); ctx.lineTo(b.x1, yE + 4); ctx.setLineDash([2, 2]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textAlign = "center"; ctx.fillText(`${Math.round(b.w)} mm`, b.cx, yE - 4);
+    const xB = b.x0 - 12;
+    ctx.beginPath(); ctx.moveTo(xB, b.y0); ctx.lineTo(xB, b.y1); ctx.stroke();
+    [[b.y0, 1], [b.y1, -1]].forEach(([y, yo]) => { ctx.beginPath(); ctx.moveTo(xB, y); ctx.lineTo(xB + 4, y + 4 * yo); ctx.lineTo(xB - 4, y + 4 * yo); ctx.closePath(); ctx.fill(); });
+    ctx.save(); ctx.translate(xB - 4, b.cy); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center"; ctx.fillText(`${Math.round(b.h)} mm`, 0, 0); ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -122,7 +145,7 @@ function build3D(type: GarmentType, color: string, tex: THREE.CanvasTexture): TH
   return g;
 }
 
-function Scene3D({ canvas, garment, color }: { canvas: HTMLCanvasElement; garment: GarmentType; color: string }) {
+function Scene3D({ canvas, garment, color, texRef }: { canvas: HTMLCanvasElement; garment: GarmentType; color: string; texRef?: { current: (() => void) | null } }) {
   const host = useRef<HTMLDivElement>(null);
   /* WebGL mavjud bo'lmasa — butun sahifa qulamasligi uchun holat */
   const [webglXato, setWebglXato] = useState<string | null>(null);
@@ -145,6 +168,7 @@ function Scene3D({ canvas, garment, color }: { canvas: HTMLCanvasElement; garmen
     sc.add(Object.assign(new THREE.PointLight(0xffedd5, 1.8, 15), { position: new THREE.Vector3(-10, 4, 10) }));
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = r.capabilities.getMaxAnisotropy();
     const s = S.current; s.r = r; s.sc = sc; s.cam = cam; s.tex = tex;
+    if (texRef) texRef.current = () => { if (s.tex) s.tex.needsUpdate = true; };
     const dom = r.domElement;
     const pd = (e: PointerEvent) => { s.drag = true; dom.setPointerCapture(e.pointerId); dom.style.cursor = "grabbing"; };
     const pm = (e: PointerEvent) => { if (!s.drag) return; s.ty += e.movementX * 0.006; s.tx = Math.max(-0.5, Math.min(0.5, s.tx + e.movementY * 0.004)); };
@@ -153,14 +177,14 @@ function Scene3D({ canvas, garment, color }: { canvas: HTMLCanvasElement; garmen
     dom.addEventListener("pointerdown", pd); dom.addEventListener("pointermove", pm); dom.addEventListener("pointerup", pu); dom.addEventListener("wheel", wh, { passive: false });
     const ro = new ResizeObserver(() => { r.setSize(el.clientWidth, el.clientHeight, false); cam.aspect = el.clientWidth / Math.max(el.clientHeight, 1); cam.updateProjectionMatrix(); }); ro.observe(el);
     const clk = new THREE.Clock();
-    const loop = () => { s.raf = requestAnimationFrame(loop); if (!s.drag) s.ty += clk.getDelta() * 0.1; s.ry += (s.ty - s.ry) * 0.08; s.rx += (s.tx - s.rx) * 0.08; s.zoom += (s.tz - s.zoom) * 0.08; if (s.grp) { s.grp.rotation.y = s.ry; s.grp.rotation.x = s.rx; s.grp.position.y = Math.sin(clk.getElapsedTime() * 0.6) * 0.03; } if (s.tex) s.tex.needsUpdate = true; cam.position.z = s.zoom; r.render(sc, cam); };
+    const loop = () => { s.raf = requestAnimationFrame(loop); if (!s.drag) s.ty += clk.getDelta() * 0.1; s.ry += (s.ty - s.ry) * 0.08; s.rx += (s.tx - s.rx) * 0.08; s.zoom += (s.tz - s.zoom) * 0.08; if (s.grp) { s.grp.rotation.y = s.ry; s.grp.rotation.x = s.rx; s.grp.position.y = Math.sin(clk.getElapsedTime() * 0.6) * 0.03; } cam.position.z = s.zoom; r.render(sc, cam); };
     try {
       loop();
     } catch {
       setWebglXato("3D sahna ishga tushmadi. Sahifani yangilab ko'ring.");
       return;
     }
-    return () => { cancelAnimationFrame(s.raf!); ro.disconnect(); tex.dispose(); r.dispose(); dom.remove(); };
+    return () => { cancelAnimationFrame(s.raf!); ro.disconnect(); tex.dispose(); r.dispose(); dom.remove(); if (texRef) texRef.current = null; };
   }, [canvas]);
   useEffect(() => { const s = S.current; if (!s.sc || !s.tex) return; if (s.grp) { s.sc.remove(s.grp); s.grp.traverse(o => { (o as THREE.Mesh).geometry?.dispose(); }); } s.grp = build3D(garment, color, s.tex); s.sc.add(s.grp); }, [garment, color]);
   /* WebGL ishlamasa — chiroyli fallback (sahifa oq bo'lib qolmaydi) */
@@ -188,18 +212,20 @@ export function Studio() {
   const [tool, setTool] = useState<ToolId>("pointer"); const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]); const [drawSize, setDrawSize] = useState(4); const [cursor, setCursor] = useState<Vec2>({ x: 0, y: 0 });
   const cvRef = useRef<HTMLCanvasElement>(null); const dragRef = useRef<{ kind: "piece" | "anchor" | "cpIn" | "cpOut" | "penDrag"; pieceId: string; anchorIdx: number; startMouse: Vec2; startVal: Vec2 } | null>(null); const freeRef = useRef<{ pts: Vec2[] } | null>(null); const uidRef = useRef(Date.now());
   const [sharedCanvas] = useState(() => { const c = document.createElement("canvas"); c.width = TX; c.height = TX; return c; });
+  const texYangilaRef = useRef<(() => void) | null>(null);
   const [fabricImg, setFabricImg] = useState<HTMLImageElement | null>(null);
   useEffect(() => { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => setFabricImg(img); img.src = fabricUrl; }, []);
   const bake = useCallback(() => {
     const ctx = sharedCanvas.getContext("2d")!; ctx.fillStyle = store.fabricColorHex; ctx.fillRect(0, 0, TX, TX);
     if (fabricImg) { ctx.save(); ctx.globalAlpha = 0.15; ctx.globalCompositeOperation = "multiply"; const tw = fabricImg.width * 2, th = fabricImg.height * 2; for (let x = 0; x < TX; x += tw) for (let y = 0; y < TX; y += th) ctx.drawImage(fabricImg, x, y, tw, th); ctx.restore(); }
     const cv = cvRef.current; if (cv) { ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.drawImage(cv, 0, 0, cv.width, cv.height, 0, 0, TX, TX); }
+    texYangilaRef.current?.();
   }, [sharedCanvas, store.fabricColorHex, fabricImg]);
   const repaint = useCallback(() => {
     const cv = cvRef.current; if (!cv) return; const ctx = cv.getContext("2d")!; const dpr = window.devicePixelRatio || 1; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = "#020617"; ctx.fillRect(0, 0, CW, CH);
     if (store.showGrid) { ctx.strokeStyle = "rgba(148, 163, 184, 0.03)"; ctx.lineWidth = 0.5; for (let x = 0; x <= CW; x += 20) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, CH); ctx.stroke(); } for (let y = 0; y <= CH; y += 20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CW, y); ctx.stroke(); } }
     store.strokes.forEach(s => { if (s.points.length < 2) return; ctx.save(); ctx.strokeStyle = s.color; ctx.lineWidth = s.width; ctx.globalAlpha = 1; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(s.points[0].x, s.points[0].y); s.points.forEach(p => ctx.lineTo(p.x, p.y)); ctx.stroke(); ctx.restore(); });
-    store.pieces.forEach(p => drawPiece(ctx, p, store.selectedPieceId === p.id, store.selectedPieceId === p.id ? store.selectedAnchorIdx : -1, store.showSeamAllowance));
+    store.pieces.forEach(p => drawPiece(ctx, p, store.selectedPieceId === p.id, store.selectedPieceId === p.id ? store.selectedAnchorIdx : -1, store.showSeamAllowance, store.showMeasurements, store.showGrainlines));
   }, [store]);
   useEffect(() => { repaint(); }, [repaint]); useEffect(() => { bake(); }, [bake, store.pieces, store.strokes, store.fabricColorHex]);
   const pos = (e: React.PointerEvent): Vec2 => { const r = cvRef.current!.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * CW, y: ((e.clientY - r.top) / r.height) * CH }; };
@@ -217,8 +243,20 @@ export function Studio() {
           }
         }
       }
-      for (let i = store.pieces.length - 1; i >= 0; i--) { const p = store.pieces[i]; const b = bbox(p); if (pt.x >= p.ox + b.x0 - 10 && pt.x <= p.ox + b.x1 + 10 && pt.y >= p.oy + b.y0 - 10 && pt.y <= p.oy + b.y1 + 40) { store.selectPiece(p.id); dragRef.current = { kind: "piece", pieceId: p.id, anchorIdx: 0, startMouse: pt, startVal: { x: p.ox, y: p.oy } }; return; } }
+      for (let i = store.pieces.length - 1; i >= 0; i--) { const p = store.pieces[i]; const b = bbox(p); if (pt.x >= p.ox + b.x0 - 10 && pt.x <= p.ox + b.x1 + 10 && pt.y >= p.oy + b.y0 - 10 && pt.y <= p.oy + b.y1 + 40) { store.selectPiece(p.id); if (e.pointerType !== "touch") dragRef.current = { kind: "piece", pieceId: p.id, anchorIdx: 0, startMouse: pt, startVal: { x: p.ox, y: p.oy } }; return; } }
       store.selectPiece(null); return;
+    }
+    if (tool === "notch") {
+      const sel = store.selectedPieceId; const piece = sel ? store.pieces.find(x => x.id === sel) : undefined;
+      if (!piece) { ui.toast("Notch uchun bo'lak tanlanmagan", "Avval chap maydonda lekalo bo'lagini tanlang", "warn"); return; }
+      let engYaqin = -1, masofa = 18;
+      piece.anchors.forEach((a, i) => {
+        const d = Math.hypot(a.x + piece.ox - pt.x, a.y + piece.oy - pt.y);
+        if (d < masofa) { masofa = d; engYaqin = i; }
+      });
+      if (engYaqin < 0) { ui.toast("Nuqta topilmadi", "Notch faqat mavjud anchor nuqtaga qo'yiladi", "warn"); return; }
+      store.updateAnchor(piece.id, engYaqin, { notch: !piece.anchors[engYaqin].notch });
+      return;
     }
     if (tool === "pen" || tool === "curve") {
       const sel = store.selectedPieceId; if (!sel) return; const piece = store.pieces.find(x => x.id === sel); if (!piece) return; const nx = snap(pt.x - piece.ox), ny = snap(pt.y - piece.oy);
@@ -237,6 +275,28 @@ export function Studio() {
   }, [tool, bake, store]);
   const onUp = () => { dragRef.current = null; if (freeRef.current) { freeRef.current = null; repaint(); } bake(); };
   const onDblClick = () => { if ((tool === "pen" || tool === "curve") && store.selectedPieceId) store.closePiece(store.selectedPieceId); };
+  /* Klaviatura: V P C D N E — asbob, Delete — tanlangan nuqtani o'chirish */
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const map: Record<string, ToolId> = { v: "pointer", p: "pen", c: "curve", d: "draw", n: "notch", e: "eraser" };
+      const yangi = map[e.key.toLowerCase()];
+      if (yangi) { e.preventDefault(); setTool(yangi); return; }
+      if (e.key === "Delete" || e.key === "Backspace") {
+        const pid = useStudioStore.getState().selectedPieceId;
+        const idx = useStudioStore.getState().selectedAnchorIdx;
+        if (pid !== null && idx >= 0) {
+          e.preventDefault();
+          useStudioStore.getState().deleteAnchor(pid, idx);
+          ui.toast("Nuqta o'chirildi", "Anchor nuqtasi lekalodan olib tashlandi", "info");
+        }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [ui]);
   useEffect(() => { store.setCalcResult(null, true); const t = setTimeout(() => { const area = totalPieceArea(store.pieces); calculate({ garmentType: store.garmentType, sizes: store.sizes, pieceCount: store.pieces.length, complexity: Math.min(1, area * 20 + store.strokes.length / 15) }).then(r => store.setCalcResult(r, false)); }, 400); return () => clearTimeout(t); }, [store.garmentType, store.sizes, store.pieces, store.strokes.length]);
   const { calcResult: ml, calcBusy } = store;
   const sp = store.pieces.find(p => p.id === store.selectedPieceId);
@@ -313,6 +373,7 @@ export function Studio() {
             { nom: "Chok", on: store.showSeamAllowance, fn: store.toggleSeam },
             { nom: "Ip", on: store.showGrainlines, fn: store.toggleGrain },
             { nom: "Setka", on: store.showGrid, fn: store.toggleGrid },
+            { nom: "O'lchov", on: store.showMeasurements, fn: store.toggleMeasure },
           ].map(t => (
             <button
               key={t.nom}
@@ -327,7 +388,9 @@ export function Studio() {
         </div>
 
         <button
-          onClick={store.resetProject}
+          onClick={() => {
+            if (window.confirm("Loyiha boshlang'ich holatga qaytariladi. Chizilgan sketch va o'zgarishlar o'chadi. Davom etasizmi?")) store.resetProject();
+          }}
           className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[10.5px] font-semibold text-slate-500 smooth hover:bg-red-500/10 hover:text-red-400"
           title="Loyihani boshlang'ich holatga qaytarish"
         >
@@ -423,7 +486,7 @@ export function Studio() {
 
           {/* 3D ko'rinish */}
           <div className="relative min-h-0 flex-[1.15] overflow-hidden border-b border-slate-800/80 bg-gradient-to-b from-[#0b111c] to-[#0f1a2b]">
-            <Scene3D canvas={sharedCanvas} garment={store.garmentType} color={store.fabricColorHex} />
+            <Scene3D canvas={sharedCanvas} garment={store.garmentType} color={store.fabricColorHex} texRef={texYangilaRef} />
 
             <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-md border border-slate-700/60 bg-black/50 px-2 py-1 backdrop-blur">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -621,7 +684,9 @@ export function Studio() {
                   ui.toast("Razmer tanlanmagan", "Kamida bitta razmer kiriting", "warn");
                   return;
                 }
-                ui.toast(`${generateProjectCode()} saqlandi`, `${total} dona · ${store.fabricColorName}`, "ok");
+                /* TODO (Faza 3): backend ulanganda loyiha serverga yoziladi.
+                   Hozircha kod faqat qoralama identifikatori — serverda saqlanmaydi. */
+                ui.toast(`Qoralama: ${generateProjectCode()}`, `${total} dona · ${store.fabricColorName} — server sinxroni backend ulangach`, "ok");
               }}
               disabled={!total}
             >

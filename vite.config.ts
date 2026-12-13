@@ -19,7 +19,10 @@ export default defineConfig({
   build: {
     // Vercel uchun — bitta HTML fayl, barcha assetlar inline
     outDir: "dist",
-    assetsInlineLimit: 100000000,
+    // DIQQAT: vite-plugin-singlefile baribir barcha assetni HTML ichiga inline qiladi,
+    // shuning uchun bu qiymat amalda natija bermaydi. Alohida /assets/* kerak bo'lsa —
+    // avval viteSingleFile() ni olib tashlash lozim. HTML hajmi rasmlar sifatiga bog'liq.
+    assetsInlineLimit: 4096,
     chunkSizeWarningLimit: 6000,
     sourcemap: false,
     minify: "esbuild",

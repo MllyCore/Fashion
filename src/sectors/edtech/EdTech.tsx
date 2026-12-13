@@ -163,6 +163,23 @@ export function EdTech() {
 
   const mod = MODULES[faolIdx];
   const sertifikat = akademiya.xp >= CERT_THRESHOLD;
+
+  /* Simulyator mukofoti: kuniga 3 marta, faqat normada, sertifikatgacha */
+  const SIM_KUNLIK_LIMIT = 3;
+  const [simBugun, setSimBugun] = useState<number>(() => {
+    try {
+      const saqlangan = JSON.parse(localStorage.getItem("texflow-sim-kun") || "null");
+      const bugun = new Date().toISOString().slice(0, 10);
+      return saqlangan?.sana === bugun ? Number(saqlangan.soni) || 0 : 0;
+    } catch { return 0; }
+  });
+  const simTugadi = simBugun >= SIM_KUNLIK_LIMIT;
+
+  const simKunniBelgila = () => {
+    const yangi = simBugun + 1;
+    setSimBugun(yangi);
+    try { localStorage.setItem("texflow-sim-kun", JSON.stringify({ sana: new Date().toISOString().slice(0, 10), soni: yangi })); } catch { /* localStorage yo'q */ }
+  };
   const qolganXp = Math.max(0, CERT_THRESHOLD - akademiya.xp);
   const foiz = Math.min(100, Math.round((akademiya.xp / CERT_THRESHOLD) * 100));
 
@@ -172,8 +189,11 @@ export function EdTech() {
     if (i === mod.quiz.correctIndex) {
       akademiya.completeModule(mod.id, mod.xpReward);
       ui.toast(`+${mod.xpReward} XP`, "To'g'ri javob — modul yakunlandi", "ok");
+    } else if (!akademiya.isCompleted(mod.id)) {
+      ui.toast("Noto'g'ri javob", "3 soniyadan keyin qayta urinib ko'rishingiz mumkin", "warn");
+      setTimeout(() => setTanlangan(null), 3000);
     } else {
-      ui.toast("Noto'g'ri javob", "XP berilmadi — qayta urinib ko'ring", "warn");
+      ui.toast("Noto'g'ri javob", "Bu modul allaqachon tugallangan", "warn");
     }
   };
 
@@ -186,12 +206,22 @@ export function EdTech() {
     });
     setSimNatija(natija);
     setSimBand(false);
+
+    if (!natija.pass) {
+      ui.toast("Natija: norma ichida emas", "AI tavsiyalarini ko'rib chiqing — XP berilmadi", "warn");
+      return;
+    }
+    if (sertifikat) {
+      ui.toast("Sertifikat allaqachon faol", "Natija hisobga olindi, XP qo'shilmadi", "info");
+      return;
+    }
+    if (simTugadi) {
+      ui.toast("Kunlik limit tugadi", `Simulyator XP si kuniga ${SIM_KUNLIK_LIMIT} marta beriladi`, "info");
+      return;
+    }
     akademiya.addXp(natija.xpEarned);
-    ui.toast(
-      `+${natija.xpEarned} XP`,
-      natija.pass ? "Chiqindi norma ichida" : "AI tavsiyalarini ko'rib chiqing",
-      natija.pass ? "ok" : "warn",
-    );
+    simKunniBelgila();
+    ui.toast(`+${natija.xpEarned} XP`, "Chiqindi norma ichida — XP hisobingizga qo'shildi", "ok");
   };
 
   return (
@@ -494,7 +524,9 @@ export function EdTech() {
                   </>
                 )}
               </Btn>
-              <span className="idx shrink-0 text-[10px] text-slate-400">+15 / +60 XP</span>
+              <span className="idx shrink-0 text-[10px] text-slate-400">
+                {sertifikat ? "Sertifikat faol" : simTugadi ? "Bugungi limit tugadi" : `+60 XP · bugun ${SIM_KUNLIK_LIMIT - simBugun}/${SIM_KUNLIK_LIMIT}`}
+              </span>
             </div>
           </div>
 
@@ -547,7 +579,7 @@ export function EdTech() {
 
                 <div className="mt-3 flex items-center gap-1.5 border-t border-line pt-3 text-[10.5px] text-slate-400">
                   <Icon name="info" className="h-3 w-3" />
-                  Natija mock AI modeli asosida hisoblandi
+                  Natija demo (mock) AI modeli asosida hisoblandi
                 </div>
               </div>
             ) : (

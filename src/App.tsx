@@ -128,7 +128,7 @@ export default function App() {
               <Icon name={sertifikat ? "award" : "spark"} className={`h-4 w-4 ${sertifikat ? "text-ok" : "text-gold"}`} />
               <div className="text-left leading-none">
                 <div className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-400">
-                  {sertifikat ? "Sertifikat" : "Sertifikatga"}
+                  {sertifikat ? "Sertifikat" : "Sertifikatga qadar"}
                 </div>
                 <div className={`idx mt-1 text-[11.5px] font-semibold tnum ${sertifikat ? "text-ok" : "text-ink"}`}>
                   {sertifikat ? "Tayyor" : `${xp} / ${CERT_THRESHOLD} XP`}
