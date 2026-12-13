@@ -1,4 +1,4 @@
-# TexFlow CAD — Deploy qo'llanmasi
+# ATELIER.OS — Deploy qo'llanmasi
 
 **Frontend → Vercel** · **Backend → Railway**
 
@@ -17,7 +17,7 @@
    - Install Command: `npm install`
 5. **Environment Variables** qo'shish:
    ```
-   VITE_API_URL = https://texflow-api-production.up.railway.app
+   VITE_API_URL = https://atelier-os-api-production.up.railway.app
    ```
    > Backend hali tayyor bo'lmasa — bo'sh qoldiring. Mock rejim ishlaydi.
 6. **Deploy** → 2 daqiqada tayyor
@@ -57,7 +57,7 @@ Vercel GitHub bilan bog'langan bo'lsa, har `git push` avtomatik deploy qiladi.
 4. **Settings → Networking → Generate Domain** → public URL olish
 5. Natija:
    ```
-   https://texflow-api-production.up.railway.app
+   https://atelier-os-api-production.up.railway.app
    ```
 
 ### Usul B: CLI orqali
@@ -95,7 +95,7 @@ Backend URL tayyor bo'lgach:
 **Vercel** → Settings → Environment Variables → `VITE_API_URL` ni yangilang:
 
 ```
-VITE_API_URL = https://texflow-api-production.up.railway.app
+VITE_API_URL = https://atelier-os-api-production.up.railway.app
 ```
 
 So'ng **Redeploy** qiling (yoki lokalda `vercel --prod`).
@@ -146,7 +146,7 @@ So'ng **Redeploy** qiling (yoki lokalda `vercel --prod`).
 
 ```
 Settings → Domains → Add Domain
-Masalan: texflow.uz
+Masalan: atelier-os.uz
 DNS: CNAME → cname.vercel-dns.com
 ```
 
@@ -154,7 +154,7 @@ DNS: CNAME → cname.vercel-dns.com
 
 ```
 Settings → Networking → Custom Domain
-Masalan: api.texflow.uz
+Masalan: api.atelier-os.uz
 DNS: CNAME → <railway-domain>
 ```
 

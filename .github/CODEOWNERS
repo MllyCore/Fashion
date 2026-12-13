@@ -1,28 +1,33 @@
-# TexFlow CAD — Kod egalari (CODEOWNERS)
-# ========================================
-# Har bir sektor alohida jamoa tomonidan boshqariladi.
-# PR ochilganda GitHub avtomatik review so'raydi.
+# ATELIER.OS — Kod egalari
+# Har bir modul alohida jamoa tomonidan boshqariladi.
+# Boshqa jamoalarning GitHub username ini o'z qatoriga qo'shing.
 
-# ─────────────── Bizning mas'uliyat ───────────────
-/src/sectors/studio/     @MllyCore
-/src/sectors/edtech/     @MllyCore
-/src/types/              @MllyCore
-/src/services/           @MllyCore
+# ─────────── Core Studio (bizning hudud) ───────────
+/src/studio/                        @MllyCore
+/src/shared/                        @MllyCore
+/src/app/                           @MllyCore
 
-# ─────────────── Tashqi jamoalar ───────────────
-# Quyidagi qatorlarga har bir jamoaning GitHub username ni qo'shing:
+# ─────────── Boshqa jamoalar ───────────
+# Quyidagi qatorlarga jamoa username ini qo'shing:
 
-/src/sectors/workshop/   @MllyCore
-/src/sectors/qc/         @MllyCore
-/src/sectors/warehouse/  @MllyCore
+/src/modules/academy/               @MllyCore
+/src/modules/profile/               @MllyCore
+/src/modules/dashboard/             @MllyCore
+/src/modules/design-system/         @MllyCore
 
-# ─────────────── Umumiy fayllar (kelishilgan o'zgarish) ───────────────
-/src/sectors/registry.ts @MllyCore
-/src/App.tsx             @MllyCore
-/src/components/ui.tsx   @MllyCore
-/src/store/              @MllyCore
+# ─────────── Umumiy nuqtalar (kelishilgan o'zgarish) ───────────
+/src/modules/registry.ts            @MllyCore
+/src/modules/Modullar.tsx           @MllyCore
 
-# Deploy konfiguratsiyasi
-/vercel.json             @MllyCore
-/vite.config.ts          @MllyCore
-/package.json            @MllyCore
+# ─────────── Deploy va konfiguratsiya ───────────
+/vercel.json                        @MllyCore
+/vite.config.ts                     @MllyCore
+/package.json                       @MllyCore
+/package-lock.json                  @MllyCore
+
+# ─────────── Hujjatlar ───────────
+/docs/                              @MllyCore
+/docs/INTEGRATION_REPORT.md         @MllyCore
+/docs/openapi.yaml                  @MllyCore
+/CONTRIBUTING.md                    @MllyCore
+/README.md                          @MllyCore

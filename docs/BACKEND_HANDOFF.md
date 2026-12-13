@@ -1,4 +1,4 @@
-# TexFlow CAD — Backend Handoff (Python / Railway)
+# ATELIER.OS — Backend Handoff (Python / Railway)
 
 ## Arxitektura
 
@@ -6,7 +6,7 @@
 ┌─────────────────────────────┐     HTTPS      ┌─────────────────────────────┐
 │  FRONTEND (Vercel)          │ ─────────────→ │  BACKEND (Railway)          │
 │  React + TypeScript + Vite  │                │  Python / FastAPI           │
-│  texflow-cad.vercel.app     │ ←───────────── │  texflow-api.up.railway.app │
+│  atelier-os.vercel.app     │ ←───────────── │  atelier-os-api.up.railway.app │
 └─────────────────────────────┘                └─────────────────────────────┘
 ```
 
@@ -15,12 +15,12 @@
 **Vercel** (Frontend):
 ```
 Settings → Environment Variables → VITE_API_URL
-Qiymat: https://texflow-api-production.up.railway.app
+Qiymat: https://atelier-os-api-production.up.railway.app
 ```
 
 **Railway** (Backend):
 ```
-CORS_ORIGINS=https://texflow-cad.vercel.app
+CORS_ORIGINS=https://atelier-os.vercel.app
 PORT=8000
 ```
 
@@ -126,12 +126,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Literal
 
-app = FastAPI(title="TexFlow CAD API")
+app = FastAPI(title="ATELIER.OS API")
 
 # CORS — Vercel frontend dan so'rovlarga ruxsat
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://texflow-cad.vercel.app", "http://localhost:5173"],
+    allow_origins=["https://atelier-os.vercel.app", "http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -193,7 +193,7 @@ async def evaluate(req: SimRequest):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "texflow-api"}
+    return {"status": "ok", "service": "atelier-os-api"}
 ```
 
 ---
@@ -226,7 +226,7 @@ railway init
 railway up
 
 # 4. Environment variables
-railway variables set CORS_ORIGINS=https://texflow-cad.vercel.app
+railway variables set CORS_ORIGINS=https://atelier-os.vercel.app
 railway variables set DATABASE_URL=...
 ```
 
@@ -241,7 +241,7 @@ Yoki Railway dashboard orqali GitHub repo ulash mumkin.
 # Vercel Dashboard → Add New → Project → GitHub repo tanlash
 
 # 2. Environment Variables
-VITE_API_URL=https://texflow-api-production.up.railway.app
+VITE_API_URL=https://atelier-os-api-production.up.railway.app
 
 # 3. Deploy — avtomatik (git push da)
 ```

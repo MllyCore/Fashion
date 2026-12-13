@@ -1,4 +1,4 @@
-# TexFlow CAD — Hissa qo'shish qo'llanmasi
+# ATELIER.OS — Hissa qo'shish qo'llanmasi
 
 Bu hujjat platformaga **yangi sektor** qo'shadigan jamoalar uchun.
 
@@ -12,7 +12,7 @@ Bu hujjat platformaga **yangi sektor** qo'shadigan jamoalar uchun.
 | 04 — QC | `src/sectors/qc/` | Mobile Ops jamoasi |
 | 05 — Ombor | `src/sectors/warehouse/` | Analytics jamoasi |
 
-Bizning jamoamiz hozircha faqat **01 va 02** sektorlar ustida ishlaydi.
+Har bir modul ilovada **faol ishlaydi**. Har bir jamoa faqat o'z papkasida ishlaydi.
 
 ---
 
@@ -31,7 +31,7 @@ src/sectors/<sektoringiz>/
 Asosiy komponent nomi **PascalCase** bo'lsin va export qilinsin:
 
 ```tsx
-// src/sectors/qc/index.tsx
+// src/modules/qc/Qc.tsx
 export function QcSahifasi() {
   return <div>...</div>;
 }
@@ -48,7 +48,7 @@ TypeScript interfeyslarini `src/types/` ga qo'shing — **umumiy fayllarda o'zga
 
 ### 3. Registry da ro'yxatga oling
 
-`src/sectors/registry.ts` faylida o'z sektoringizni toping va yangilang:
+`src/modules/registry.ts` faylida o'z sektoringizni toping va yangilang:
 
 ```ts
 {
@@ -80,7 +80,7 @@ Boshqa hech qanday faylga tegish shart emas.
 - O'z papkangizda istalgan komponent/hook yaratish
 - `src/types/` ga yangi interfeys **qo'shish**
 - `src/services/api.ts` ga yangi funksiya **qo'shish**
-- `src/sectors/registry.ts` dagi o'z sektoringizni yangilash
+- `src/modules/registry.ts` dagi o'z sektoringizni yangilash
 
 ### ❌ Ruxsat etilmagan
 
@@ -148,20 +148,33 @@ import { Card, Btn, Badge, Icon, StatusDot } from "../../components/ui";
 
 ## PR yuborish
 
+Batafsil git qoidalari: [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md)
+
 ```bash
-git checkout -b feature/qc-sector
-# ... o'zgarishlar ...
-git add src/sectors/qc/ src/store/useQcStore.ts
-git commit -m "feat(qc): brak jurnali va mobil forma"
-git push origin feature/qc-sector
+# 1. Har doim yangilang
+git checkout main && git pull origin main
+
+# 2. Branch — modul prefiksi bilan
+git checkout -b academy/video-lessons
+
+# 3. Faqat o'z papkangizda ishlang
+# ...
+
+# 4. Commit — prefiks bilan
+git add src/modules/academy/
+git commit -m "academy: video darslar integratsiyasi"
+
+# 5. Push oldidan rebase
+git fetch origin && git rebase origin/main
+git push origin academy/video-lessons
 ```
 
-PR tavsifida yozing:
-- Qaysi sektor
-- Qaysi endpoint(lar) ishlatilgan
-- Skrinshot (majburiy)
+PR shabloni avtomatik yuklanadi. `CODEOWNERS` review so'raydi.
 
-`CODEOWNERS` avtomatik review so'raydi.
+### Modul prefikslari
+
+`studio:` · `academy:` · `profile:` · `dashboard:` · `design-system:` ·
+`shared:` · `app:` · `deploy:` · `docs:`
 
 ---
 

@@ -22,7 +22,7 @@ export default defineConfig({
     // DIQQAT: vite-plugin-singlefile baribir barcha assetni HTML ichiga inline qiladi,
     // shuning uchun bu qiymat amalda natija bermaydi. Alohida /assets/* kerak bo'lsa —
     // avval viteSingleFile() ni olib tashlash lozim. HTML hajmi rasmlar sifatiga bog'liq.
-    assetsInlineLimit: 4096,
+    assetsInlineLimit: 100000000,
     chunkSizeWarningLimit: 6000,
     sourcemap: false,
     minify: "esbuild",
