@@ -6,8 +6,11 @@
 
 import { useState } from "react";
 import { useProfilStore, toliqIsm, boshHarflar, ROL_NOMLARI, sanaFormat, type FoydalanuvchiRoli } from './store.ts';
+import { useLoyihalarStore, meningLoyihalarim, type OmmaviyLoyiha } from '../loyihalar/store.ts';
 import { useAcademyStore, CERT_THRESHOLD } from '../academy/store.ts';
 import { useUIStore } from '../../shared/uiStore.ts';
+import { KiyimSilueti, qorongRang, muqovaFoni } from "../../shared/KiyimSilueti.tsx";
+import { korsatishMaydonlari } from "../loyihalar/store.ts";
 import { calculate } from '../../shared/api.ts';
 import { Card, Icon, Btn, Badge, StatusDot, ProgressBar, Alert, EmptyState, Segmented, Toggle } from '../../shared/ui.tsx';
 import type { GarmentType } from '../../shared/types.ts';
@@ -17,10 +20,29 @@ const AVATAR_RANGLARI = ["#d97706", "#0f4c5c", "#0f4c5c", "#15803d", "#7f1d1d", 
 
 type Bolim = "umumiy" | "konikmalar" | "tajriba" | "loyihalar" | "sozlamalar";
 
-export function Profil() {
+export function Profil({
+  loyihaOchish,
+  loyihaTahrirlash,
+  loyihaJoyida,
+  loyihalarOchish,
+}: {
+  loyihaOchish?: (l: OmmaviyLoyiha) => void;
+  /** Nusxa yaratib tahrirlash */
+  loyihaTahrirlash?: (l: OmmaviyLoyiha) => void;
+  /** O'z loyihasini joyida tahrirlash (nusxasiz) */
+  loyihaJoyida?: (l: OmmaviyLoyiha) => void;
+  loyihalarOchish?: () => void;
+} = {}) {
   const profil = useProfilStore();
   const akademiya = useAcademyStore();
   const ui = useUIStore();
+
+  /* Loyihalar — yagona ombordan, faqat o'zimizniki */
+  const barchaLoyihalar = useLoyihalarStore((s) => s.loyihalar);
+  const loyihaOchir = useLoyihalarStore((s) => s.loyihaOchir);
+  const loyihaYangiSaqlash = useLoyihalarStore((s) => s.loyihaSaqlash);
+  const joriyMuallif = `${profil.ism} ${profil.familiya}`.trim() || "Foydalanuvchi";
+  const meningLoyihalar = meningLoyihalarim(barchaLoyihalar, joriyMuallif);
 
   const [bolim, setBolim] = useState<Bolim>("umumiy");
   const [tahrir, setTahrir] = useState(false);
@@ -147,7 +169,7 @@ export function Profil() {
               { l: "Jami XP", v: akademiya.xp, u: "", i: "spark", tone: "text-ink" },
               { l: "Daraja", v: daraja, u: "", i: "award", tone: sertifikat ? "text-ok" : "text-ink" },
               { l: "Modullar", v: `${akademiya.completedModules.length}/3`, u: "", i: "book", tone: "text-ink" },
-              { l: "Loyihalar", v: profil.loyihalar.length, u: "", i: "layers", tone: "text-ink" },
+              { l: "Loyihalar", v: meningLoyihalar.length, u: "", i: "layers", tone: "text-ink" },
             ].map((s) => (
               <div key={s.l} className="rounded-lg border border-line bg-surface px-3 py-2.5">
                 <div className="flex items-center justify-between">
@@ -184,7 +206,7 @@ export function Profil() {
           { value: "umumiy", label: "Umumiy" },
           { value: "konikmalar", label: `Ko'nikmalar (${profil.konikmalar.length})` },
           { value: "tajriba", label: `Tajriba (${profil.tajribalar.length})` },
-          { value: "loyihalar", label: `Loyihalar (${profil.loyihalar.length})` },
+          { value: "loyihalar", label: `Loyihalar (${meningLoyihalar.length})` },
           { value: "sozlamalar", label: "Sozlamalar" },
         ]}
         value={bolim}
@@ -271,7 +293,7 @@ export function Profil() {
               <div className="space-y-2.5">
                 {[
                   { l: "Yakunlangan modullar", v: akademiya.completedModules.length, max: 3, i: "book" },
-                  { l: "Saqlangan loyihalar", v: profil.loyihalar.length, max: 10, i: "save" },
+                  { l: "Saqlangan loyihalar", v: meningLoyihalar.length, max: 10, i: "save" },
                   { l: "Sertifikat", v: sertifikat ? 1 : 0, max: 1, i: "award" },
                 ].map((a) => (
                   <div key={a.l}>
@@ -531,73 +553,123 @@ export function Profil() {
       {/* ─── LOYIHALAR ─── */}
       {bolim === "loyihalar" && (
         <Card
-          title="Saqlangan loyihalar"
+          title={`Mening loyihalarim (${meningLoyihalar.length})`}
           right={
-            profil.loyihalar.length > 0
-              ? (
+            <div className="flex items-center gap-2">
+              {loyihalarOchish && (
                 <button
-                  onClick={() => {
-                    profil.loyihalarniTozala();
-                    ui.toast("Tozalandi", "Barcha loyihalar o'chirildi", "warn");
-                  }}
-                  className="text-[10.5px] font-semibold text-faint hover:text-danger"
+                  onClick={loyihalarOchish}
+                  className="smooth flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-accent-2"
                 >
-                  Hammasini o'chirish
+                  <Icon name="layers" className="h-2.5 w-2.5" />
+                  Ommaviy ombor
                 </button>
-              )
-              : undefined
+              )}
+            </div>
           }
         >
-          {profil.loyihalar.length === 0 ? (
+          {meningLoyihalar.length === 0 ? (
             <EmptyState
               icon="layers"
               title="Hali loyiha saqlanmagan"
-              body="3D Studio'da lekalo chizing va «Loyihani saqlash» tugmasini bosing — loyiha shu yerda paydo bo'ladi."
+              body="3D Studio'da lekalo chizing va «Loyihani saqlash» tugmasini bosing — loyiha shu yerda va «Loyihalar» bo'limida paydo bo'ladi."
             />
           ) : (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {profil.loyihalar.map((l) => (
-                <div key={l.id} className="group rounded-lg border border-line bg-white p-3 smooth hover:border-line-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="h-7 w-7 shrink-0 rounded-md border border-line"
-                        style={{ background: l.matoRangHex }}
-                      />
-                      <div className="min-w-0">
-                        <div className="idx truncate text-[11px] font-bold text-ink">{l.nom}</div>
-                        <div className="text-[10px] text-faint">{l.kiyimTuri}</div>
-                      </div>
+              {meningLoyihalar.map((xom) => {
+                const l = { ...xom, ...korsatishMaydonlari(xom) };
+                return (
+                <div key={l.id} className="group overflow-hidden rounded-lg border border-line bg-white smooth hover:border-accent/40 hover:shadow-apple">
+                  {/* Muqova */}
+                  <button
+                    onClick={() => loyihaOchish?.(l)}
+                    className="relative block h-16 w-full"
+                    style={{ background: muqovaFoni(l.matoRangHex, l.kiyimTuriKodi) }}
+                    aria-label={`${l.nom} — ochish`}
+                  >
+                    {/* Kiyim silueti — loyiha turiga mos */}
+                    <KiyimSilueti
+                      tur={l.kiyimTuriKodi}
+                      rang={qorongRang(l.matoRangHex) ? "#ffffff" : "#0b1220"}
+                      opasiti={0.6}
+                      toldirish={qorongRang(l.matoRangHex) ? "rgba(255,255,255,0.14)" : "rgba(11,18,32,0.08)"}
+                      className="absolute inset-y-0 left-2 h-full w-12"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+                    <div className="absolute bottom-1.5 left-2 right-2 flex items-center justify-between gap-1">
+                      <span className="idx truncate text-[9.5px] font-bold text-white">{l.nom}</span>
+                      {l.ommaviy && (
+                        <span className="idx shrink-0 rounded-full bg-white/85 px-1 py-0.5 text-[7px] font-bold uppercase text-ink">
+                          Ommaviy
+                        </span>
+                      )}
                     </div>
-                    <button
-                      onClick={() => {
-                        profil.loyihaOchir(l.id);
-                        ui.toast("Loyiha o'chirildi", l.nom, "info");
-                      }}
-                      className="shrink-0 rounded p-1 text-line-2 opacity-0 smooth hover:bg-red-50 hover:text-danger group-hover:opacity-100"
-                      aria-label="O'chirish"
-                    >
-                      <Icon name="trash" className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-                    {[
-                      { l: "Dona", v: l.jami },
-                      { l: "Bo'lak", v: l.bo_laklarSoni },
-                      { l: "Mato", v: l.matoRangNomi },
-                    ].map((x) => (
-                      <div key={x.l} className="rounded bg-surface px-1.5 py-1 text-center">
-                        <div className="text-[7.5px] font-bold uppercase tracking-wider text-faint">{x.l}</div>
-                        <div className="idx mt-0.5 truncate text-[10px] font-semibold text-ink tnum">{x.v}</div>
+                  </button>
+
+                  <div className="p-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="idx truncate text-[10.5px] font-semibold text-ink">{l.nom}</div>
+                        <div className="text-[9.5px] text-faint">{l.kiyimTuri}</div>
                       </div>
-                    ))}
-                  </div>
-                  <div className="mt-2 flex items-center gap-1 text-[9.5px] text-faint">
-                    <Icon name="save" className="h-2.5 w-2.5" />
-                    {sanaFormat(l.yaratilgan)}
+                      <button
+                        onClick={() => {
+                          loyihaOchir(l.id);
+                          ui.toast("Loyiha o'chirildi", l.nom, "info");
+                        }}
+                        className="shrink-0 rounded p-1 text-line-2 opacity-0 smooth hover:bg-red-50 hover:text-danger group-hover:opacity-100"
+                        aria-label="O'chirish"
+                      >
+                        <Icon name="trash" className="h-3 w-3" />
+                      </button>
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-3 gap-1">
+                      {[
+                        { l: "Dona", v: l.jami },
+                        { l: "Bo'lak", v: l.bolaklarSoni },
+                        { l: "Nusxa", v: l.nusxaSoni },
+                      ].map((x) => (
+                        <div key={x.l} className="rounded bg-surface px-1 py-0.5 text-center">
+                          <div className="text-[7px] font-bold uppercase tracking-wider text-faint">{x.l}</div>
+                          <div className="idx text-[9.5px] font-semibold text-ink tnum">{x.v}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-2 flex gap-1">
+                      <button
+                        onClick={() => (loyihaJoyida ?? loyihaTahrirlash)?.(l)}
+                        className="smooth flex flex-1 items-center justify-center gap-1 rounded bg-accent px-1.5 py-1 text-[9.5px] font-semibold text-white hover:bg-accent-2"
+                        title="Shu loyihani joyida tahrirlash — saqlash uni yangilaydi"
+                      >
+                        <Icon name="edit" className="h-2.5 w-2.5" />
+                        Tahrirlash
+                      </button>
+                      <button
+                        onClick={() => loyihaTahrirlash?.(l)}
+                        className="smooth flex items-center justify-center gap-1 rounded border border-line bg-white px-1.5 py-1 text-[9.5px] font-semibold text-mute hover:text-ink"
+                        title="Nusxa yaratib tahrirlash"
+                      >
+                        <Icon name="copy" className="h-2.5 w-2.5" />
+                      </button>
+                      <button
+                        onClick={() => loyihaOchish?.(l)}
+                        className="smooth flex items-center justify-center gap-1 rounded border border-line bg-white px-1.5 py-1 text-[9.5px] font-semibold text-mute hover:text-ink"
+                        title="Faqat ko'rish"
+                      >
+                        <Icon name="eye" className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
+
+                    <div className="mt-1.5 flex items-center gap-1 text-[8.5px] text-faint">
+                      <Icon name="clock" className="h-2 w-2" />
+                      {sanaFormat(l.ozgartirilgan)}
+                    </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>
@@ -692,13 +764,21 @@ export function Profil() {
                       pieceCount: GARMENTS[g].pieces.length,
                       complexity: 0.4,
                     });
-                    const loyiha = profil.loyihaQosh({
+                    /* Namuna loyiha — bo'sh sahna, ochilganda standart
+                       lekalo bo'laklari bilan to'ldiriladi */
+                    const loyiha = loyihaYangiSaqlash({
                       nom: `${GARMENTS[g].labelUz} · demo`,
-                      kiyimTuri: GARMENTS[g].labelUz,
-                      matoRangNomi: "Raw Cotton",
-                      matoRangHex: "#ece8df",
-                      jami: natija.units,
-                      bo_laklarSoni: GARMENTS[g].pieces.length,
+                      muallif: joriyMuallif,
+                      muallifAvatar: profil.avatarRang,
+                      sahna: {
+                        pieces: [],
+                        strokes: [],
+                        sizes: { XS: 0, S: 40, M: 80, L: 90, XL: 50, XXL: 20 },
+                        garmentType: g,
+                        fabricColorHex: "#ece8df",
+                        fabricColorName: "Raw Cotton",
+                      },
+                      ommaviy: true,
                     });
                     ui.toast("Loyiha saqlandi", `${loyiha.nom} · ${natija.units} dona`, "ok");
                   }}

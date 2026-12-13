@@ -17,7 +17,13 @@ import type {
 import { SIZE_KEYS } from '../shared/types.ts';
 import { defaultPieces } from './data/pieces.ts';
 
+/** Yangi loyiha qaysi holatdan boshlanadi */
+export const BOSHLANGICH_TUR: GarmentType = "tshirt";
+export const BOSHLANGICH_RANG = "#ece8df";
+export const BOSHLANGICH_RANG_NOMI = "Raw Cotton";
+
 /** Standart razmer matritsasi */
+
 const STANDART_RAZMERLAR: SizeMap = {
   XS: 0, S: 40, M: 80, L: 90, XL: 50, XXL: 20,
 };
@@ -31,6 +37,8 @@ interface StudioState {
 
   /* ── CAD lekalo bo'laklari ── */
   pieces: PatternPiece[];          // Lekalo bo'laklari
+  /** Foydalanuvchi o'zi chizdimi? `false` — shablon andoza (GLB ustuvor) */
+  ozChizgan: boolean;
   selectedPieceId: string | null;  // Tanlangan bo'lak ID
   selectedAnchorIdx: number;       // Tanlangan nuqta indeksi
 
@@ -53,6 +61,8 @@ interface StudioState {
   setSizes: (yangilar: Partial<SizeMap>) => void;
 
   setPieces: (bo_laklar: PatternPiece[]) => void;
+  /** Foydalanuvchi o'zi chizganini belgilash (shablondan ajratish) */
+  belgilaChizilgan: () => void;
   updatePiece: (id: string, ozgarish: Partial<PatternPiece>) => void;
   updateAnchor: (bo_lakId: string, idx: number, ozgarish: Partial<AnchorPoint>) => void;
   addAnchor: (bo_lakId: string, nuqta: AnchorPoint) => void;
@@ -82,6 +92,10 @@ export const useStudioStore = create<StudioState>((set) => ({
   fabricColorName: "Raw Cotton",
   sizes: { ...STANDART_RAZMERLAR },
   pieces: defaultPieces("tshirt"),
+  /* Foydalanuvchi o'zi chizganmi? `defaultPieces` — shablon, u GLB modelni
+     bloklamasligi kerak. Faqat DASTLABKI generatsiya — foydalanuvchi
+     hech narsa chizmagan. */
+  ozChizgan: false,
   selectedPieceId: "front",
   selectedAnchorIdx: -1,
   strokes: [],
@@ -96,6 +110,7 @@ export const useStudioStore = create<StudioState>((set) => ({
   setGarmentType: (tur) => set({
     garmentType: tur,
     pieces: defaultPieces(tur),
+    ozChizgan: false,
     selectedPieceId: "front",
     selectedAnchorIdx: -1,
   }),
@@ -109,6 +124,9 @@ export const useStudioStore = create<StudioState>((set) => ({
   })),
 
   setPieces: (bo_laklar) => set({ pieces: bo_laklar }),
+
+  /* Foydalanuvchi chizgan — endi andoza shablon emas, o'z ishi */
+  belgilaChizilgan: () => set({ ozChizgan: true }),
 
   /* Bo'lak xususiyatlarini yangilash */
   updatePiece: (id, ozgarish) => set((h) => ({
@@ -180,9 +198,23 @@ export const useStudioStore = create<StudioState>((set) => ({
   toggleGrid:    () => set(h => ({ showGrid: !h.showGrid })),
   toggleMeasure: () => set(h => ({ showMeasurements: !h.showMeasurements })),
 
-  /* Loyihani boshlang'ich holatga qaytarish */
-  resetProject: () => set((h) => ({
-    pieces: defaultPieces(h.garmentType),
+  /**
+   * Loyihani BOSHLANG'ICH holatga qaytarish.
+   *
+   * ILGARI faqat `pieces` ni `h.garmentType` bo'yicha tiklaydi, ya'ni
+   * kiyim turi va mato rangi O'ZGARMAYDI. Natijada «Yangi loyiha»
+   * bosilganda oldingi loyihaning kiyimi (masalan puffer) qolib ketardi
+   * va yangi loyiha ham puffer bo'lib saqlanardi — barcha loyihalar
+   * bir xil ko'rinishining asosiy sababi.
+   *
+   * Endi to'liq tozalanadi: tur, rang, razmerlar, bo'laklar, chiziqlar.
+   */
+  resetProject: () => set(() => ({
+    garmentType: BOSHLANGICH_TUR,
+    fabricColorHex: BOSHLANGICH_RANG,
+    fabricColorName: BOSHLANGICH_RANG_NOMI,
+    sizes: { ...STANDART_RAZMERLAR },
+    pieces: defaultPieces(BOSHLANGICH_TUR),
     strokes: [],
     selectedPieceId: "front",
     selectedAnchorIdx: -1,

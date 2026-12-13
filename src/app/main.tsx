@@ -1,3 +1,6 @@
+/* 3D himoyasi — React dan OLDIN yuklanishi shart.
+   `Object.assign` ni THREE Object3D uchun xavfsiz qiladi. */
+import './three-himoya.ts';
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import './styles.css';

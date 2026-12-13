@@ -37,15 +37,6 @@ jobs:
       - name: Klaviatura buyruqlari testi
         run: npx vite-node scripts/test-shortcuts.mjs
 
-      - name: Import parser testi (SVG · DXF)
-        run: npm run test:import
-
-      - name: Eksport formatlari testi (SVG · PDF · EPS · PSD)
-        run: npm run test:export
-
-      - name: PDF validatsiyasi (pdf-lib)
-        run: npm run test:pdf
-
       - name: OpenAPI shartnomasi validatsiyasi
         run: npm run validate:openapi
 

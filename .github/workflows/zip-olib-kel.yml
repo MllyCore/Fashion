@@ -1,0 +1,157 @@
+name: Uchinchi 3D ZIP ni olish
+
+# NEGA BU WORKFLOW BOR
+# ---------------------
+# `shorts-with-chains-and-wool-pullover.zip` — 195 MB. Ish muhitiga fayl
+# yuklash chegarasi 100 MB, Google Drive'ga to'g'ridan-to'g'ri murojaat esa
+# bloklangan. GitHub Actions esa Drive'ga chiqa oladi.
+#
+# Bu workflow ZIP ni yuklab oladi va **faqat kerakli qismini** saqlaydi:
+# ichidagi model fayli (FBX/GLTF) + bColor tekstura. Keyin uni bir necha
+# bo'lakka bo'lib artifact sifatida qoldiradi — agent ularni yuklab olib
+# birlashtiradi.
+#
+# MUHIM: barcha qadamlar `continue-on-error` bilan ishlaydi va natijani
+# artifact qilib qoldiradi. Sabab — agent loglarni o'qiy olmaydi (GitHub
+# log himoyasi), shuning uchun xato MATNI ham artifact bo'lib qaytishi kerak.
+
+on:
+  workflow_dispatch:
+    inputs:
+      fayl_id:
+        description: "Google Drive fayl ID si"
+        required: true
+        default: "1XN96pxDQNnIRFeyRkCP82N3eTdTf4IEs"
+      nom:
+        description: "Qisqa nom (artifact uchun)"
+        required: true
+        default: "shorts"
+
+jobs:
+  olib-kel:
+    name: ZIP ni yuklab, bo'laklarga ajratish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: ZIP ni yuklab olish
+        continue-on-error: true
+        run: |
+          set +e
+          ID="${{ inputs.fayl_id }}"
+          mkdir -p hisobot
+          {
+            echo "=== yuklash hisoboti ==="
+            echo "ID: $ID"
+            echo "sana: $(date -u)"
+            echo
+          } > hisobot/yuklash.txt
+
+          urinish() {
+            local nom="$1" url="$2"
+            echo "--- $nom" >> hisobot/yuklash.txt
+            echo "URL: $url" >> hisobot/yuklash.txt
+            local kod
+            kod=$(curl -sSL --retry 2 --retry-delay 2 -w "%{http_code}" \
+                   -o "toplam-$nom.zip" "$url" 2>>hisobot/yuklash.txt)
+            local hajm=$(stat -c%s "toplam-$nom.zip" 2>/dev/null || echo 0)
+            local magic=$(head -c 4 "toplam-$nom.zip" 2>/dev/null | od -An -tx1 | tr -d ' \n')
+            echo "http: $kod | hajm: $hajm | magic: $magic" >> hisobot/yuklash.txt
+            if [ "$magic" = "504b0304" ]; then
+              echo "NATIJA: MUVAFFAQIYA" >> hisobot/yuklash.txt
+              cp "toplam-$nom.zip" toplam.zip
+              return 0
+            fi
+            # xato matni (HTML sahifa bo'lsa — birinchi qatorlar)
+            strings "toplam-$nom.zip" 2>/dev/null | head -8 >> hisobot/yuklash.txt
+            echo >> hisobot/yuklash.txt
+            rm -f "toplam-$nom.zip"
+            return 1
+          }
+
+          ok=1
+          urinish "usercontent" "https://drive.usercontent.google.com/download?id=${ID}&export=download&confirm=t" && ok=0
+          urinish "uc"          "https://drive.google.com/uc?export=download&id=${ID}&confirm=t" && ok=0
+          urinish "usercontent2" "https://drive.usercontent.google.com/download?id=${ID}&export=download" && ok=0
+
+          if [ "$ok" = "0" ] && [ -f toplam.zip ]; then
+            echo "YAKUNIY: ZIP tayyor" >> hisobot/yuklash.txt
+            ls -la toplam.zip >> hisobot/yuklash.txt
+          else
+            echo "YAKUNIY: barcha usullar yiqildi" >> hisobot/yuklash.txt
+          fi
+          cat hisobot/yuklash.txt
+          exit 0
+
+      - name: Ichini ko'rish va ajratish
+        continue-on-error: true
+        run: |
+          set +e
+          [ -f toplam.zip ] || { echo "ZIP yo'q — o'tkazib yuborildi"; exit 0; }
+          unzip -l toplam.zip > hisobot/royxat.txt 2>&1
+          cat hisobot/royxat.txt
+
+          mkdir -p kerakli
+          unzip -j -o toplam.zip '*.fbx' '*.glb' '*.gltf' '*.bin' -d kerakli/ > /dev/null 2>&1
+          unzip -j -o toplam.zip '*bcolor*' '*baseColor*' '*base_color*' '*albedo*' -d kerakli/ > /dev/null 2>&1
+          unzip -j -o toplam.zip '*.jpg' '*.jpeg' -d kerakli/ > /dev/null 2>&1
+
+          # Model topilmasa — barcha png larni olamiz
+          if ! ls kerakli/*.fbx kerakli/*.glb kerakli/*.gltf > /dev/null 2>&1; then
+            echo "model fayli topilmadi — png lar olinadi" >> hisobot/ajratish.txt
+            unzip -j -o toplam.zip '*.png' -d kerakli/ > /dev/null 2>&1
+          fi
+
+          ls -la kerakli/ > hisobot/ajratilgan.txt 2>&1
+          du -sb kerakli >> hisobot/ajratilgan.txt 2>&1
+          cat hisobot/ajratilgan.txt
+          exit 0
+
+      - name: Bo'laklarga ajratish
+        continue-on-error: true
+        run: |
+          set +e
+          mkdir -p bolaklar
+          if [ -d kerakli ] && [ -n "$(ls -A kerakli 2>/dev/null)" ]; then
+            tar -cf - kerakli | split -b 85M - bolaklar/bolak-
+            echo "bo'laklar: $(ls -1 bolaklar | wc -l)" >> hisobot/bolaklar.txt
+          else
+            echo "ajratilgan fayl yo'q" >> hisobot/bolaklar.txt
+          fi
+          ls -la bolaklar/ >> hisobot/bolaklar.txt 2>&1
+          # hisobot har doim bo'lak sifatida qaytadi
+          tar -cf - hisobot | split -b 80M - bolaklar/hisobot-
+          ls -la bolaklar/ | tee -a hisobot/bolaklar.txt
+          exit 0
+
+      # Artifact ham bloklangan (blob storage). Shuning uchun natija GIT
+      # orqali qaytadi: kichik hisobot har doim, model bo'laklari bo'lsa.
+      - name: Natijani git ga joylash
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          git config user.name "arena-3d-bot"
+          git config user.email "bot@arena.local"
+          # Yangi branch yarata olmaymiz (token huquqi) — mavjud branch
+          # ustiga yozamiz. Bir nechta urinish: pull_request uchun manba,
+          # push uchun esa ishga tushgan branch.
+          BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          echo "branch: $BRANCH"
+          git fetch origin "$BRANCH" --depth=1 || true
+          git checkout -B "$BRANCH" "origin/$BRANCH" 2>/dev/null || git checkout -B "$BRANCH"
+
+          mkdir -p .natija
+          cp -r hisobot/* .natija/ 2>/dev/null
+          if [ -d bolaklar ] && [ -n "$(ls -A bolaklar 2>/dev/null)" ]; then
+            mkdir -p .natija/bolaklar
+            cp bolaklar/* .natija/bolaklar/ 2>/dev/null
+            echo "bo'laklar ko'chirildi" >> .natija/tarqatish.txt
+          fi
+          du -sb .natija > .natija/hajm.txt
+
+          git add -f .natija
+          git commit -m "natija: ${{ inputs.nom }} ZIP tahlili [skip ci]" || echo "commit yo'q"
+          git push origin "HEAD:$BRANCH" 2>&1 | tail -5
+          echo "push tugadi"

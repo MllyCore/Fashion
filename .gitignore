@@ -36,3 +36,10 @@ __pycache__/
 
 # api saqlash papkasi (qabul qilingan ishlar)
 api/storage/
+
+# Manba 3D fayllar — public/models/ dagi optimallashtirilgan GLB lar
+# commit qilinadi, lekin xom ZIP/FBX manbalar emas.
+.tmp-models/
+google_drive/
+*.fbx
+*.zip

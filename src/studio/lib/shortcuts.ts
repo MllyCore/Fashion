@@ -65,7 +65,6 @@ const symbol = (belgi: string, key: string): Klavish => ({ belgi, key, mod: null
 export const BUYRUQLAR: Buyruq[] = [
   /* ── Fayl ── */
   { id: "saqlash", nom: "Loyihani saqlash", kategoriya: "Fayl", klavishlar: [mod("s")] },
-  { id: "import", nom: "Fayl import (SVG · DXF · CDR · AI)", kategoriya: "Fayl", klavishlar: [mod("o")] },
   { id: "yangi", nom: "Yangi loyiha", kategoriya: "Fayl", klavishlar: [mod("n")] },
   { id: "png", nom: "PNG eksport", kategoriya: "Fayl", klavishlar: [shiftMod("e")] },
   { id: "svg", nom: "SVG eksport", kategoriya: "Fayl", klavishlar: [mod("e")] },
