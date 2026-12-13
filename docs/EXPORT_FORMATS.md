@@ -16,6 +16,29 @@ Lekaloni turli formatlarda saqlash. `⇧⌘E` yoki toolbox'dagi ⬇️.
 | **PNG** | ✅ to'liq | raster | ha | barcha dasturlar |
 | **JSON** | ✅ to'liq | loyiha | ha | ATELIER.OS |
 | **CDR** | ❌ yopiq | vektor | **yo'q** | CorelDRAW (SVG/EPS orqali) |
+| **DXF (cut)** | ✅ to'liq | kesish | ha | Plotter · AutoCAD · CorelDRAW · Lectra · Gerber |
+| **HPGL / PLT** | ✅ to'liq | kesish | ha | Chizg'ich (plotter) dasturlari |
+| **Ish varaqasi** | ✅ to'liq | loyiha | ha | ATELIER.OS · matn muharriri |
+| **Ish paketi** | ✅ to'liq | paket | ha | API ga yuborish (ishchilar + plotter) |
+
+---
+
+## Ish paketi — tayyor dizayn topshiruvi
+
+Har bir tayyor dizayn quyidagi to'plamda topshiriladi
+(batafsil: [`DESIGN_SIDE_HANDOFF.md`](DESIGN_SIDE_HANDOFF.md)):
+
+| # | Fayl | Majburiy | Format |
+|---|---|---|---|
+| 1 | **Preview** | ✅ | PDF (yoki SVG) — ishchilar tekshiradigan yakuniy ko'rinish |
+| 2 | **Cut** | ✅ | DXF (R12) — aniq o'lcham, notch + chok; har marker uchun bitta |
+| 3 | **Ish varaqasi** | ✅ | JSON — buyruq tafsilotlari (shartnoma tuzilmasi) |
+| 4 | **Manba** | ➖ | .cdr / .ai / .eps / .psd — saqlanadi, ishchilarga ko'rsatilmaydi |
+| ➖ | PNG miniatyura | ➖ | ixtiyoriy preview |
+| ➖ | HPGL/PLT | ➖ | plotter PLT qabul qilsa |
+
+Eksport oynasida **«Ish paketi»** tanlansa — barcha fayllar bir zumda
+yaratiladi, nomlari ish varaqasidagi `files` bilan mos bo'ladi.
 
 ---
 
@@ -178,6 +201,52 @@ Eksport oynasida CDR tanlansa — shu yo'riqnoma va **«SVG yuklab olish»** tug
 
 ---
 
+### DXF (cut) — `application/dxf`
+
+**Nima yaratiladi:** AutoCAD **R12 (AC1009)** ASCII DXF — barcha CAD/plotter
+dasturlari ochadi. O'lcham **aniq mm** da, Y koordinatasi ko'tarilgan (DXF Y-up).
+
+**Qatlamlar:**
+
+| Qatlam | Rang | Nima |
+|---|---|---|
+| `CUT` | sariq | Kesish konturi (Bezier → zich POLYLINE) |
+| `SEAM` | yashil, DASHED | Chok paylayi konturi |
+| `NOTCH` | qizil | Tikuv nishonlari (±3 mm xoch) |
+| `TEXT` | — | Bo'lak yorliqlari |
+
+**Texnik:** egri chiziqlar kubik Bezier'dan 16 segmentlik POLYLINE sifatida
+tekislanadi (R12 da SPLINE yo'q). Header: `$ACADVER=AC1009`, `$INSUNITS=4` (mm).
+
+**Qachon ishlatiladi:** kesish (plotter/lazer), marker, AAMA/CAD oqimi.
+
+---
+
+### HPGL / PLT — `application/vnd.hp-HPGL`
+
+Plotter uchun. Birligi 0.025 mm (40 birlik = 1 mm). `IN; SP1;` bilan boshlanadi,
+`PU/PD` bilan cut konturlari va notchlar chiziladi, chok paylayi `LT2` (dashed).
+Ixtiyoriy fayl — faqat plotter HPGL qabul qilsa yuboriladi.
+
+---
+
+### Ish varaqasi (job sheet) — `application/json`
+
+Buyruq tafsilotlari — aynan shartnoma tuzilmasi
+(`designCode · name · version · designer · garmentType · sizes · fabric ·
+consumption · marker · notes · files`). Misol va tushuntirish:
+[`DESIGN_SIDE_HANDOFF.md`](DESIGN_SIDE_HANDOFF.md).
+
+---
+
+### Ish paketi
+
+Barcha majburiy fayllarni bir zumda yaratadi:
+`{kod}-preview.pdf` · `{kod}-marker.dxf` · `{kod}-job.json`
++ ixtiyoriy `{kod}-preview.png` · `{kod}-marker.plt` · `{kod}-source.ai|eps|psd`.
+
+---
+
 ## Qaysi formatni tanlash?
 
 | Maqsad | Format |
@@ -239,18 +308,25 @@ Eksport oynasida CDR tanlansa — shu yo'riqnoma va **«SVG yuklab olish»** tug
 | PSD | Binary: 8BPS header + planar RGB | `psdYasash()` |
 | PNG | `canvas.toBlob()` | `rasterYasash()` |
 | JSON | `JSON.stringify` | `loyiha()` |
+| DXF | ASCII R12 (AC1009) | `dxfYasash()` (`cut.ts`) |
+| HPGL | PU/PD (0.025 mm) | `hpglYasash()` (`cut.ts`) |
+| Ish varaqasi | JSON (shartnoma) | `jobSheetYasash()` (`jobSheet.ts`) |
+| Ish paketi | yuqoridagilar | `paketYasash()` (`jobSheet.ts`) |
 
-Manba: `src/studio/lib/export.ts`
+Manba: `src/studio/lib/export.ts` · `src/studio/lib/cut.ts` · `src/studio/lib/jobSheet.ts`
 
-**Barchasi brauzerda** — server kerak emas, fayl hech qayerga yuborilmaydi.
+**Barchasi brauzerda yaratiladi** — server kerak emas. Server (API) faqat
+tayyor ishni qabul qiladi va Workspace'da ko'rsatadi
+(`api/` · `docs/DESIGN_SIDE_HANDOFF.md`).
 
 ---
 
 ## Testlar
 
 ```bash
-npm run test:export   # 46 assert — SVG, PDF, EPS, PSD
-npm run test:pdf      # 8 assert — haqiqiy pdf-lib parser
+npm run test:export   # SVG, PDF, EPS, PSD, format reestri
+npm run test:cut      # DXF, HPGL, ish varaqasi, ish paketi
+npm run test:pdf      # haqiqiy pdf-lib parser
 ```
 
 CI da har push da ishlaydi.

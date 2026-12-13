@@ -12,7 +12,7 @@
 
 export type ModulHolati = "bizniki" | "faol" | "reja";
 
-export type ModulId = "studio" | "academy" | "profile" | "dashboard" | "design-system";
+export type ModulId = "studio" | "workspace" | "academy" | "profile" | "dashboard" | "design-system";
 
 export interface ModulMeta {
   id: ModulId;
@@ -49,6 +49,24 @@ export const MODULLAR: ModulMeta[] = [
       "PNG / SVG eksport",
     ],
     api: ["POST /api/v1/ml/calculate"],
+  },
+  {
+    id: "workspace",
+    nom: "Ish maydoni",
+    toliqNom: "Workspace — dizayn topshiruvi qabuli",
+    tavsif:
+      "Dizayn tizimi yuboragan ishlar: preview (PDF) + cut (DXF) + ish varaqasi (JSON) + manba.",
+    jamoa: "Core Studio jamoasi",
+    holat: "bizniki",
+    papka: "src/modules/workspace/",
+    kirish: "src/modules/workspace/Workspace.tsx",
+    vazifalar: [
+      "POST /api/v1/jobs — ish varaqasi va fayllarni qabul qilish (API key bilan)",
+      "Preview va cut majburiyligini tekshirish",
+      "Ishlar ro'yxati va fayl yuklab olish",
+      "Hamkor aloqa ma'lumotlarini saqlash",
+    ],
+    api: ["POST /api/v1/jobs", "GET /api/v1/jobs", "GET /api/v1/jobs/:id/files/:nom"],
   },
   {
     id: "academy",

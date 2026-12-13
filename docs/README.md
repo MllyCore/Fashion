@@ -10,10 +10,12 @@ Barcha texnik hujjatlar shu papkada. Tashqi jamoa uchun kirish nuqtasi —
 | Vazifa | Hujjat |
 |---|---|
 | **Boshqa jamoa bilan integratsiya** | [`INTEGRATION_REPORT.md`](INTEGRATION_REPORT.md) |
+| **Dizayn topshiruvi (ish paketi, API)** | [`DESIGN_SIDE_HANDOFF.md`](DESIGN_SIDE_HANDOFF.md) |
 | **API ni yozish (backend)** | [`openapi.yaml`](openapi.yaml) + [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md) |
+| **API xizmatini ishga tushirish** | [`../api/README.md`](../api/README.md) |
 | **Deploy qilish** | [`DEPLOY.md`](DEPLOY.md) |
 | **Git qoidalari, konflikt** | [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md) |
-| **Eksport (.svg, .pdf, .eps, .ai, .psd, .cdr)** | [`EXPORT_FORMATS.md`](EXPORT_FORMATS.md) |
+| **Eksport (.svg, .pdf, .eps, .ai, .psd, .cdr, .dxf, .plt)** | [`EXPORT_FORMATS.md`](EXPORT_FORMATS.md) |
 | **Fayl import (.cdr, .ai, .svg, .dxf)** | [`IMPORT_FORMATS.md`](IMPORT_FORMATS.md) |
 | **Arxitektura, modul chegaralari** | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | **Kod qoidalari, PR** | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) |
@@ -73,8 +75,10 @@ npm run build
 | Hujjat | Versiya | Holat |
 |---|---|---|
 | INTEGRATION_REPORT | 1.0 | Faol |
-| openapi.yaml | 1.0.0 | Faol |
+| DESIGN_SIDE_HANDOFF | 1.0 | Faol |
+| openapi.yaml | 1.1.0 | Faol |
 | ARCHITECTURE | 1.0 | Faol |
 | GIT_WORKFLOW | 1.0 | Faol |
 | DEPLOY | 1.0 | Faol |
 | BACKEND_HANDOFF | 1.0 | Faol |
+| EXPORT_FORMATS | 1.1 | Faol |

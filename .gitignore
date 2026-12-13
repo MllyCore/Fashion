@@ -27,3 +27,12 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+
+# python (api/)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# api saqlash papkasi (qabul qilingan ishlar)
+api/storage/

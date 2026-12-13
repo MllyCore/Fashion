@@ -53,7 +53,7 @@ export const STANDART_OPSIYA: EksportOpsiya = {
 
 /* ═══════════ Geometriya yordamchilari ═══════════ */
 
-interface Nuqta {
+export interface Nuqta {
   x: number;
   y: number;
 }
@@ -73,7 +73,7 @@ function qolla(x: number, y: number, p: PatternPiece): Nuqta {
 }
 
 /** Bo'lak yo'lini segmentlar ro'yxatiga aylantirish */
-interface Segment {
+export interface Segment {
   tur: "line" | "cubic";
   /** Kubik Bezier: 3 nazorat/oxirgi nuqta */
   b?: [Nuqta, Nuqta, Nuqta];
@@ -81,13 +81,13 @@ interface Segment {
   t?: Nuqta;
 }
 
-interface Yol {
+export interface Yol {
   boshi: Nuqta;
   segmentlar: Segment[];
   yopiq: boolean;
 }
 
-function yolYasash(p: PatternPiece): Yol | null {
+export function yolYasash(p: PatternPiece): Yol | null {
   if (!p.anchors?.length || p.anchors.length < 2) return null;
   const a = p.anchors;
   const boshi = qolla(a[0].x, a[0].y, p);
@@ -489,14 +489,14 @@ export function yuklabOl(mazmun: string | Uint8Array | Blob, fayl: string, mime:
 
 /* ═══════════ Format reestri ═══════════ */
 
-export type EksportFormat = "svg" | "pdf" | "eps" | "ai" | "psd" | "png" | "json" | "cdr";
+export type EksportFormat = "svg" | "pdf" | "eps" | "ai" | "psd" | "png" | "json" | "cdr" | "dxf" | "plt" | "job" | "paket";
 
 export interface FormatMeta {
   id: EksportFormat;
   nom: string;
   kengaytma: string;
   mime: string;
-  tur: "vektor" | "raster" | "loyiha";
+  tur: "vektor" | "raster" | "loyiha" | "kesish" | "paket";
   holat: "to'liq" | "pdf-asos" | "yo'q";
   izoh: string;
   tavsiya?: string;
@@ -546,6 +546,29 @@ export const EKSPORT_FORMATLAR: FormatMeta[] = [
     izoh: "CorelDRAW yopiq formati — brauzerda yaratilmaydi",
     dasturlar: "CorelDRAW 2018+",
     tavsiya: "SVG yoki EPS yuklab oling — CorelDRAW ularni to'liq ochadi, keyin .cdr sifatida saqlang.",
+  },
+  {
+    id: "dxf", nom: "DXF (cut)", kengaytma: "dxf", mime: "application/dxf", tur: "kesish", holat: "to'liq",
+    izoh: "Kesish fayli — aniq o'lcham (mm), notch + chok paylayi",
+    dasturlar: "Plotter · AutoCAD · CorelDRAW · Lectra · Gerber",
+    tavsiya: "Har bir marker uchun bitta fayl. Qatlamlar: CUT · SEAM · NOTCH · TEXT.",
+  },
+  {
+    id: "plt", nom: "HPGL / PLT", kengaytma: "plt", mime: "application/vnd.hp-HPGL", tur: "kesish", holat: "to'liq",
+    izoh: "Plotter uchun HPGL/2 — cut kontur + notchlar",
+    dasturlar: "Chizg'ich (plotter) dasturlari · CAD",
+    tavsiya: "Ixtiyoriy — faqat plotter HPGL qabul qilsa yuboriladi.",
+  },
+  {
+    id: "job", nom: "Ish varaqasi", kengaytma: "json", mime: "application/json", tur: "loyiha", holat: "to'liq",
+    izoh: "Job sheet JSON — buyruq tafsilotlari (shartnoma tuzilmasi)",
+    dasturlar: "ATELIER.OS · har qanday matn muharriri",
+  },
+  {
+    id: "paket", nom: "Ish paketi", kengaytma: "paket", mime: "application/zip", tur: "paket", holat: "to'liq",
+    izoh: "Preview (PDF) + Cut (DXF) + Ish varaqasi + ixtiyoriy fayllar",
+    dasturlar: "To'g'ridan-to'g'ri API ga yuborish uchun",
+    tavsiya: "Tayyor dizayn topshiruvi: majburiy 3 fayl + PNG/PLT/manba ixtiyoriy.",
   },
 ];
 

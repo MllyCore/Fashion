@@ -18,6 +18,7 @@ import { Profil } from "../modules/profile/Profile.tsx";
 import { Dashboard } from "../modules/dashboard/Dashboard.tsx";
 import { Library } from "../modules/design-system/Library.tsx";
 import { Modullar } from "../modules/Modullar.tsx";
+import { Workspace } from "../modules/workspace/Workspace.tsx";
 import { useAcademyStore, CERT_THRESHOLD } from "../modules/academy/store.ts";
 import { useProfilStore, boshHarflar } from "../modules/profile/store.ts";
 import { useUIStore } from "../shared/uiStore.ts";
@@ -27,10 +28,11 @@ import { isBackendConnected } from "../shared/api.ts";
    SAHIFALAR
    ═══════════════════════════════════════════════════════════════ */
 
-type Sahifa = "studio" | "dashboard" | "academy" | "profil" | "tizim" | "modullar";
+type Sahifa = "studio" | "dashboard" | "academy" | "profil" | "tizim" | "modullar" | "workspace";
 
 const NAV: { id: Sahifa; nom: string; ikon: string; bizniki?: boolean }[] = [
   { id: "studio",    nom: "Studio",    ikon: "palette", bizniki: true },
+  { id: "workspace", nom: "Ish maydoni", ikon: "box", bizniki: true },
   { id: "dashboard", nom: "Boshqaruv", ikon: "home" },
   { id: "academy",   nom: "Akademiya", ikon: "book" },
   { id: "profil",    nom: "Profil",    ikon: "users" },
@@ -54,6 +56,10 @@ const SAHIFA_META: Record<Sahifa, { nom: string; tavsif: string }> = {
   academy: {
     nom: "Akademiya",
     tavsif: "15 ta amaliy modul, bilim tekshiruvi, AI simulyator va sertifikat.",
+  },
+  workspace: {
+    nom: "Ish maydoni",
+    tavsif: "Dizayn topshiruvi: preview (PDF) + cut (DXF) + ish varaqasi — ishchilar va plotter uchun.",
   },
   profil: {
     nom: "Profil",
@@ -90,7 +96,7 @@ export default function App() {
   const boshlar = boshHarflar(profilIsm, profilFamiliya);
   const meta = SAHIFA_META[sahifa];
 
-  /* Klaviatura: 1–6 */
+  /* Klaviatura: 1–7 */
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -262,6 +268,7 @@ export default function App() {
           )}
           {sahifa === "dashboard" && <Dashboard ochish={setSahifa} />}
           {sahifa === "academy" && <EdTech />}
+          {sahifa === "workspace" && <Workspace />}
           {sahifa === "profil" && <Profil />}
           {sahifa === "tizim" && <Library />}
           {sahifa === "modullar" && (
@@ -270,7 +277,7 @@ export default function App() {
               sahifaOchish={(id) => {
                 const map: Record<string, Sahifa> = {
                   studio: "studio", academy: "academy", profile: "profil",
-                  dashboard: "dashboard", "design-system": "tizim",
+                  dashboard: "dashboard", "design-system": "tizim", workspace: "workspace",
                 };
                 const yangi = map[id];
                 if (yangi) setSahifa(yangi);
@@ -289,9 +296,9 @@ export default function App() {
             <span className="text-[10px] text-faint">— {meta.nom}</span>
           </div>
           <div className="idx flex flex-wrap items-center gap-x-3 gap-y-1 text-[9.5px] text-faint">
-            <span>v1.0 · 6 sahifa</span>
+            <span>v1.0 · 7 sahifa</span>
             <span className="hidden h-2.5 w-px bg-line sm:block" />
-            <span>Klaviatura 1–6</span>
+            <span>Klaviatura 1–7</span>
             <span className="hidden h-2.5 w-px bg-line sm:block" />
             <span className="idx flex items-center gap-1.5">
               <StatusDot tone={isBackendConnected() ? "ok" : "warn"} />

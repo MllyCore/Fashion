@@ -100,9 +100,11 @@ t('PSD: compression raw', psdDv.getUint16(38) === 0);
 t('PSD: hajm to\'g\'ri', psd.byteLength === 26 + 12 + 2 + px * px * 3, `(${psd.byteLength})`);
 
 /* ── Format reestri ── */
-t('Formatlar: 8 ta', EKSPORT_FORMATLAR.length === 8, `(${EKSPORT_FORMATLAR.length})`);
+t('Formatlar: 12 ta', EKSPORT_FORMATLAR.length === 12, `(${EKSPORT_FORMATLAR.length})`);
 t('Format: svg/pdf/eps/ai/psd bor',
   ['svg', 'pdf', 'eps', 'ai', 'psd'].every((id) => EKSPORT_FORMATLAR.some((f) => f.id === id)));
+t('Format: dxf/plt/job/paket bor',
+  ['dxf', 'plt', 'job', 'paket'].every((id) => EKSPORT_FORMATLAR.some((f) => f.id === id)));
 t('CDR: yopiq format deb belgilangan',
   EKSPORT_FORMATLAR.find((f) => f.id === 'cdr')?.holat === "yo'q");
 

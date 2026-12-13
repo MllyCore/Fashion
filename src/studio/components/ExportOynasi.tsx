@@ -1,16 +1,22 @@
 /**
  * ATELIER.OS Studio — Eksport oynasi
  * ====================================
- * SVG · PDF · EPS · AI · PSD · PNG · JSON — haqiqiy fayl saqlash.
- * CDR — yopiq format, SVG/EPS tavsiya etiladi.
+ * SVG · PDF · EPS · AI · PSD · PNG · JSON · DXF · HPGL — haqiqiy fayl saqlash.
+ * Ish paketi: preview (PDF) + cut (DXF) + ish varaqasi (JSON) + ixtiyoriy fayllar.
+ * CDR — yopiq format, manba sifatida qabul qilinadi (SVG/EPS tavsiya etiladi).
  */
 
 import { useMemo, useState } from "react";
 import type { PatternPiece, SizeMap, GarmentType } from "../../shared/types.ts";
+import { GARMENTS } from "../../shared/types.ts";
 import {
   svgYasash, pdfYasash, epsYasash, psdYasash, rasterYasash, yuklabOl,
   EKSPORT_FORMATLAR, HOLAT_YORLIGI, type EksportFormat, type EksportOpsiya,
 } from "../lib/export.ts";
+import { dxfYasash, hpglYasash } from "../lib/cut.ts";
+import {
+  paketYasash, jobSheetYasash, paketNomlari, type ManbaFormat, type IshVaraqasiKiritish,
+} from "../lib/jobSheet.ts";
 import { Icon } from "../../shared/ui.tsx";
 
 interface Props {
@@ -31,13 +37,30 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
   const [fon, setFon] = useState(true);
   const [chok, setChok] = useState(true);
   const [sarlavha, setSarlavha] = useState(`atelier-${loyihaKodi.toLowerCase()}`);
-  const [natija, setNatija] = useState<{ fayl: string; hajm: string; format: EksportFormat } | null>(null);
+  const [natija, setNatija] = useState<{ fayl: string; hajm: string; format: EksportFormat; royxat?: string[] } | null>(null);
   const [band, setBand] = useState(false);
   const [xato, setXato] = useState<string | null>(null);
+
+  /* ── Ish varaqasi (job sheet) maydonlari ── */
+  const [designCode, setDesignCode] = useState(loyihaKodi);
+  const [designName, setDesignName] = useState(GARMENTS[garmentType]?.labelUz ?? "Dizayn");
+  const [versiya, setVersiya] = useState(1);
+  const [dizayner, setDizayner] = useState("");
+  const [matoTuri, setMatoTuri] = useState("");
+  const [matoEni, setMatoEni] = useState(150);
+  const [markerNisbat, setMarkerNisbat] = useState("1:2:3:1:1");
+  const [markerUzunlik, setMarkerUzunlik] = useState(12.4);
+  const [eslatma, setEslatma] = useState("Chok paylayi 10 mm; armhole bo'yida notchlar.");
+
+  /* ── Paket sozlamalari ── */
+  const [qoshPlt, setQoshPlt] = useState(false);
+  const [qoshThumb, setQoshThumb] = useState(true);
+  const [manbaFormat, setManbaFormat] = useState<ManbaFormat>(null);
 
   const meta = EKSPORT_FORMATLAR.find((f) => f.id === format)!;
   const korinadigan = useMemo(() => pieces.filter((p) => !p.hidden), [pieces]);
   const cdr = format === "cdr";
+  const ishKitobi = format === "job" || format === "paket";
 
   const opsiya: EksportOpsiya = {
     w, h, miqyos, fon, chokPaylayi: chok,
@@ -70,13 +93,36 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
     })),
   });
 
+  const ishVaraqasiKiritish = (): IshVaraqasiKiritish => ({
+    designCode: designCode.trim() || loyihaKodi,
+    name: designName.trim() || "Dizayn",
+    version: versiya,
+    designer: dizayner.trim(),
+    garmentType,
+    sizes,
+    fabric: { type: matoTuri.trim(), colorName: mato.nom, colorHex: mato.hex, widthCm: matoEni },
+    consumption: {
+      metersPerUnit: GARMENTS[garmentType]?.fabricBase ?? 1.85,
+      wastePercent: GARMENTS[garmentType]?.wasteBase ?? 7.4,
+    },
+    marker: { ratio: markerNisbat.trim() || "1:1", lengthMeters: markerUzunlik },
+    notes: eslatma,
+  });
+
+  const thumbYasash = async (): Promise<Blob | null> => {
+    if (!manba) return null;
+    const cv = rasterYasash(manba, { ...opsiya, miqyos: 1 }, "png");
+    if (!cv) return null;
+    return new Promise((res) => cv.toBlob(res, "image/png"));
+  };
+
   const saqla = async () => {
     setXato(null);
     setNatija(null);
     setBand(true);
 
     try {
-      if (!korinadigan.length && format !== "json") {
+      if (!korinadigan.length && format !== "json" && format !== "job") {
         setXato("Sahnada ko'rinadigan obyekt yo'q. Avval lekalo chizing yoki import qiling.");
         setBand(false);
         return;
@@ -117,6 +163,44 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
         const bayt = psdYasash(img);
         yuklabOl(bayt, faylNomi("psd"), meta.mime);
         setNatija({ fayl: faylNomi("psd"), hajm: hajmMatni(bayt.byteLength), format });
+      } else if (format === "dxf") {
+        const matn = dxfYasash(pieces, opsiya);
+        yuklabOl(matn, faylNomi("dxf"), meta.mime);
+        setNatija({ fayl: faylNomi("dxf"), hajm: hajmMatni(new Blob([matn]).size), format });
+      } else if (format === "plt") {
+        const matn = hpglYasash(pieces, opsiya);
+        yuklabOl(matn, faylNomi("plt"), meta.mime);
+        setNatija({ fayl: faylNomi("plt"), hajm: hajmMatni(new Blob([matn]).size), format });
+      } else if (format === "job") {
+        const k = ishVaraqasiKiritish();
+        const nomlar = paketNomlari(k.designCode, manbaFormat);
+        const varaq = jobSheetYasash(k, { preview: nomlar.preview, cut: nomlar.cut, source: nomlar.source });
+        const matn = JSON.stringify(varaq, null, 2);
+        yuklabOl(matn, nomlar.job, "application/json");
+        setNatija({ fayl: nomlar.job, hajm: hajmMatni(new Blob([matn]).size), format });
+      } else if (format === "paket") {
+        const k = ishVaraqasiKiritish();
+        const thumb = qoshThumb ? await thumbYasash() : null;
+        let rasm: HTMLCanvasElement | null = null;
+        if (manbaFormat === "psd") rasm = rasterYasash(manba, opsiya, "psd");
+
+        const fayllar = paketYasash(k, pieces, opsiya, {
+          plt: qoshPlt,
+          thumb,
+          manba: manbaFormat,
+          rasm,
+        });
+
+        let jami = 0;
+        const royxat: string[] = [];
+        for (const f of fayllar) {
+          const blob = f.mazmun instanceof Blob ? f.mazmun : new Blob([f.mazmun as BlobPart], { type: f.mime });
+          jami += blob.size;
+          royxat.push(`${f.nom} (${hajmMatni(blob.size)})`);
+          yuklabOl(blob, f.nom, f.mime);
+          await new Promise((r) => setTimeout(r, 300));
+        }
+        setNatija({ fayl: `${k.designCode} · ${fayllar.length} ta fayl`, hajm: hajmMatni(jami), format, royxat });
       } else if (format === "cdr") {
         /* CDR yaratilmaydi — tavsiya beriladi */
         setBand(false);
@@ -164,7 +248,7 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {EKSPORT_FORMATLAR.map((f) => {
               const on = format === f.id;
-              const h = HOLAT_YORLIGI[f.holat];
+              const h2 = HOLAT_YORLIGI[f.holat];
               return (
                 <button key={f.id} onClick={() => { setFormat(f.id); setNatija(null); setXato(null); }}
                   className={`group relative flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left smooth ${
@@ -172,7 +256,7 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
                   }`}>
                   <div className="flex w-full items-center justify-between">
                     <span className={`idx text-[11px] font-bold ${on ? "text-accent-bright" : "text-cad-text"}`}>{f.nom}</span>
-                    <span className={`idx rounded px-1 py-0.5 text-[7px] font-semibold ${h.rang}`}>{h.matn}</span>
+                    <span className={`idx rounded px-1 py-0.5 text-[7px] font-semibold ${h2.rang}`}>{h2.matn}</span>
                   </div>
                   <span className="text-[9px] leading-snug text-cad-mute">{f.tur}</span>
                 </button>
@@ -203,12 +287,12 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
               <div className="flex items-start gap-2">
                 <Icon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
                 <div>
-                  <div className="text-[11px] font-semibold text-red-300">CDR faylni brauzerda yaratib bo'lmaydi</div>
+                  <div className="text-[11px] font-semibold text-red-300">CDR — faqat manba (source) sifatida</div>
                   <p className="mt-1 text-[10px] leading-relaxed text-cad-mute">
-                    CorelDRAW formati yopiq va SERIF tomonidan litsenziyalanadi. Lekin
-                    CorelDRAW <b className="text-cad-text">SVG va EPS ni bevosita ochadi</b> —
-                    shu formatlardan birini yuklab oling, CorelDRAW'da oching va
-                    <b className="text-cad-text"> File → Save As → CDR</b> qiling.
+                    CorelDRAW formati yopiq — brauzerda yaratilmaydi. Ishchilarga ham ko'rsatilmaydi
+                    (brauzer ochmaydi). Uni <b className="text-cad-text">manba fayl</b> sifatida saqlang:
+                    CorelDRAW'da <b className="text-cad-text">SVG yoki EPS ni ochib</b>,
+                    <b className="text-cad-text"> File → Save As → CDR</b> qiling va ish paketi bilan yuboring.
                   </p>
                   <div className="mt-2 flex gap-2">
                     <button onClick={svgYuklab}
@@ -225,8 +309,97 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
             </div>
           )}
 
+          {/* Ish varaqasi maydonlari */}
+          {ishKitobi && (
+            <div className="mt-3 space-y-2.5">
+              <div className="mb-1 text-[9px] font-bold uppercase tracking-[0.14em] text-cad-faint">Ish varaqasi (job sheet)</div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex items-center gap-2">
+                  <span className="idx w-20 shrink-0 text-[9.5px] text-cad-mute">Dizayn kodi</span>
+                  <input value={designCode} onChange={(e) => setDesignCode(e.target.value)}
+                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10.5px] text-cad-text outline-none smooth focus:border-accent-bright/50" />
+                </label>
+                <label className="flex items-center gap-2">
+                  <span className="idx w-20 shrink-0 text-[9.5px] text-cad-mute">Nomi</span>
+                  <input value={designName} onChange={(e) => setDesignName(e.target.value)}
+                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10.5px] text-cad-text outline-none smooth focus:border-accent-bright/50" />
+                </label>
+                <label className="flex items-center gap-2">
+                  <span className="idx w-20 shrink-0 text-[9.5px] text-cad-mute">Versiya</span>
+                  <input type="number" min={1} value={versiya} onChange={(e) => setVersiya(Number(e.target.value) || 1)}
+                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10.5px] text-cad-text outline-none smooth focus:border-accent-bright/50" />
+                </label>
+                <label className="flex items-center gap-2">
+                  <span className="idx w-20 shrink-0 text-[9.5px] text-cad-mute">Dizayner</span>
+                  <input value={dizayner} onChange={(e) => setDizayner(e.target.value)} placeholder="ism"
+                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10.5px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
+                </label>
+                <label className="flex items-center gap-2">
+                  <span className="idx w-20 shrink-0 text-[9.5px] text-cad-mute">Mato turi</span>
+                  <input value={matoTuri} onChange={(e) => setMatoTuri(e.target.value)} placeholder="Oxford cotton"
+                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10.5px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
+                </label>
+                <label className="flex items-center gap-2">
+                  <span className="idx w-20 shrink-0 text-[9.5px] text-cad-mute">Mato eni (sm)</span>
+                  <input type="number" min={1} value={matoEni} onChange={(e) => setMatoEni(Number(e.target.value) || 150)}
+                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10.5px] text-cad-text outline-none smooth focus:border-accent-bright/50" />
+                </label>
+                <label className="flex items-center gap-2">
+                  <span className="idx w-20 shrink-0 text-[9.5px] text-cad-mute">Marker nisbati</span>
+                  <input value={markerNisbat} onChange={(e) => setMarkerNisbat(e.target.value)} placeholder="1:2:3:1:1"
+                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10.5px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
+                </label>
+                <label className="flex items-center gap-2">
+                  <span className="idx w-20 shrink-0 text-[9.5px] text-cad-mute">Marker (m)</span>
+                  <input type="number" min={0} step={0.1} value={markerUzunlik} onChange={(e) => setMarkerUzunlik(Number(e.target.value) || 0)}
+                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10.5px] text-cad-text outline-none smooth focus:border-accent-bright/50" />
+                </label>
+              </div>
+              <label className="flex items-start gap-2">
+                <span className="idx w-20 shrink-0 pt-2 text-[9.5px] text-cad-mute">Eslatma</span>
+                <textarea value={eslatma} onChange={(e) => setEslatma(e.target.value)} rows={2}
+                  className="min-w-0 flex-1 resize-none rounded-md border border-cad-line bg-cad-deep px-2.5 py-1.5 text-[10.5px] text-cad-text outline-none smooth focus:border-accent-bright/50" />
+              </label>
+              <div className="idx text-[9px] text-cad-faint">
+                Sarf: {GARMENTS[garmentType]?.fabricBase ?? 1.85} m/dona · chiqindi {GARMENTS[garmentType]?.wasteBase ?? 7.4}% ·
+                mato: {mato.nom} {mato.hex}
+              </div>
+            </div>
+          )}
+
+          {/* Paket sozlamalari */}
+          {format === "paket" && (
+            <div className="mt-3 space-y-2">
+              <div className="mb-1 text-[9px] font-bold uppercase tracking-[0.14em] text-cad-faint">Paket tarkibi</div>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={qoshThumb} onChange={(e) => setQoshThumb(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#6ed0e0]" />
+                <span className="text-[10.5px] text-cad-mute">PNG miniatyura (ixtiyoriy preview)</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={qoshPlt} onChange={(e) => setQoshPlt(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#6ed0e0]" />
+                <span className="text-[10.5px] text-cad-mute">HPGL/PLT kesish fayli (plotter bo'lsa)</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <span className="idx w-20 shrink-0 text-[9.5px] text-cad-mute">Manba fayl</span>
+                <div className="flex gap-1">
+                  {([null, "ai", "eps", "psd"] as ManbaFormat[]).map((m) => (
+                    <button key={String(m)} onClick={() => setManbaFormat(m)}
+                      className={`idx h-7 rounded-md px-2.5 text-[10px] font-semibold smooth ${
+                        manbaFormat === m ? "bg-accent-bright text-cad-deep" : "border border-cad-line text-cad-mute hover:bg-cad-hover hover:text-cad-text"
+                      }`}>
+                      {m ? `.${m}` : "yo'q"}
+                    </button>
+                  ))}
+                </div>
+                <span className="idx ml-auto text-[9px] text-cad-faint">.cdr — CorelDRAW'da saqlanadi</span>
+              </label>
+            </div>
+          )}
+
           {/* Sozlamalar */}
-          {!cdr && (
+          {!cdr && !ishKitobi && (
             <div className="mt-3 space-y-2.5">
               <div className="mb-1 text-[9px] font-bold uppercase tracking-[0.14em] text-cad-faint">Sozlamalar</div>
 
@@ -264,7 +437,7 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
                 </label>
               )}
 
-              {(format === "svg" || format === "pdf" || format === "eps" || format === "ai" || format === "png" || format === "psd") && (
+              {(format === "svg" || format === "pdf" || format === "eps" || format === "ai" || format === "png" || format === "psd" || format === "dxf" || format === "plt") && (
                 <label className="flex cursor-pointer items-center gap-2">
                   <input type="checkbox" checked={chok} onChange={(e) => setChok(e.target.checked)}
                     className="h-3.5 w-3.5 accent-[#6ed0e0]" />
@@ -294,6 +467,11 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
                   <div className="idx text-[9px] text-cad-mute">
                     {natija.hajm} · {EKSPORT_FORMATLAR.find((f) => f.id === natija.format)?.izoh}
                   </div>
+                  {natija.royxat && (
+                    <div className="idx mt-1.5 space-y-0.5 border-t border-emerald-500/20 pt-1.5 text-[9px] text-cad-mute">
+                      {natija.royxat.map((f) => <div key={f}>· {f}</div>)}
+                    </div>
+                  )}
                 </div>
                 <button onClick={() => setNatija(null)} className="idx shrink-0 text-[9px] text-cad-faint hover:text-cad-text">
                   yopish
@@ -319,7 +497,7 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
                 {band ? (
                   <><span className="h-3 w-3 animate-spin rounded-full border-2 border-cad-deep/30 border-t-cad-deep" /> Yaratilmoqda…</>
                 ) : (
-                  <><Icon name="download" className="h-3.5 w-3.5" /> {meta.nom} yuklab olish</>
+                  <><Icon name="download" className="h-3.5 w-3.5" /> {format === "paket" ? "Ish paketi yaratish" : `${meta.nom} yuklab olish`}</>
                 )}
               </button>
             )}

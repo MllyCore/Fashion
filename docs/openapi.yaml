@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ATELIER.OS API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     ATELIER.OS — kiyim dizayni platformasi uchun backend API.
 
@@ -21,6 +21,8 @@ servers:
     description: Lokal development
 
 tags:
+  - name: Jobs
+    description: Ish (job) qabul qilish — dizayn topshiruvi
   - name: ML
     description: Mato sarfi va chiqindi hisoblash
   - name: Academy
@@ -49,6 +51,148 @@ paths:
                   service:
                     type: string
                     example: atelier-os-api
+
+  /api/v1/jobs:
+    post:
+      tags: [Jobs]
+      summary: Ish varaqasi va fayllarni qabul qilish
+      description: |
+        Dizayn tizimi tayyor dizaynni shu yerga yuboradi. **Preview (PDF/SVG) va
+        cut (DXF) — ikkalasi ham majburiy.** Preview ishchilar tekshiradigan
+        yakuniy hujjat; cut — plotter kesadigan aniq o'lchamdagi fayl.
+        Chizimdan (PDF) cut faylni generatsiya qilib bo'lmaydi.
+
+        Cut fayllar takrorlanadi — har bir marker uchun bitta DXF.
+        Ixtiyoriy: source (.cdr/.ai/.eps/.psd) va thumbnail (.png).
+        Fayl nomlari ish varaqasidagi `files` bilan mos bo'lsa yaxshi —
+        aks holda javobda `ogohlantirish` qaytadi.
+      operationId: createJob
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [job, preview, cut]
+              properties:
+                job:
+                  type: string
+                  format: binary
+                  description: Ish varaqasi — job.json (JobSheet JSON)
+                preview:
+                  type: string
+                  format: binary
+                  description: "Preview — PDF (yoki SVG) — MAJBURIY"
+                cut:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  description: "Cut — DXF — MAJBURIY (har marker uchun bitta; PLT ham mumkin)"
+                source:
+                  type: string
+                  format: binary
+                  description: Manba — .cdr/.ai/.eps/.psd (ixtiyoriy)
+                thumbnail:
+                  type: string
+                  format: binary
+                  description: PNG miniatyura (ixtiyoriy)
+      responses:
+        "201":
+          description: Ish qabul qilindi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "413":
+          description: Fayl juda katta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags: [Jobs]
+      summary: Ishlar ro'yxati (Workspace)
+      operationId: listJobs
+      security:
+        - apiKey: []
+      responses:
+        "200":
+          description: Ishlar ro'yxati
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/jobs/{jobId}:
+    get:
+      tags: [Jobs]
+      summary: Ish tafsiloti
+      operationId: getJob
+      security:
+        - apiKey: []
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ish ma'lumotlari
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Ish topilmadi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/jobs/{jobId}/files/{nom}:
+    get:
+      tags: [Jobs]
+      summary: Ish faylini yuklab olish
+      operationId: getJobFile
+      security:
+        - apiKey: []
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: nom
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Fayl mazmuni
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Fayl topilmadi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/ml/calculate:
     post:
@@ -164,6 +308,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Dizayn tizimiga berilgan API kaliti
 
   responses:
     Unauthorized:
@@ -217,6 +366,160 @@ components:
             - type: array
               items:
                 type: object
+
+    Fabric:
+      type: object
+      required: [type, colorName, colorHex, widthCm]
+      properties:
+        type:
+          type: string
+          example: Oxford cotton
+        colorName:
+          type: string
+          example: White
+        colorHex:
+          type: string
+          pattern: "^#[0-9a-fA-F]{6}$"
+          example: "#f1f5f9"
+        widthCm:
+          type: number
+          exclusiveMinimum: 0
+          example: 150
+
+    Consumption:
+      type: object
+      required: [metersPerUnit, wastePercent]
+      properties:
+        metersPerUnit:
+          type: number
+          minimum: 0
+          example: 1.85
+        wastePercent:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 7.4
+
+    Marker:
+      type: object
+      required: [ratio, lengthMeters]
+      properties:
+        ratio:
+          type: string
+          example: "1:2:3:1:1"
+        lengthMeters:
+          type: number
+          exclusiveMinimum: 0
+          example: 12.4
+
+    JobSheet:
+      type: object
+      description: Ish varaqasi (job sheet) — aynan shartnoma tuzilmasi
+      required:
+        [designCode, name, version, designer, garmentType, sizes, fabric, consumption, marker, notes, files]
+      properties:
+        designCode:
+          type: string
+          example: TX-2501
+        name:
+          type: string
+          example: Oxford shirt
+        version:
+          type: integer
+          minimum: 1
+          example: 3
+        designer:
+          type: string
+          example: Dilnoza
+        garmentType:
+          type: string
+          example: shirt
+        sizes:
+          type: object
+          additionalProperties:
+            type: integer
+          example: { XS: 0, S: 40, M: 80, L: 90, XL: 50, XXL: 20 }
+        fabric:
+          $ref: "#/components/schemas/Fabric"
+        consumption:
+          $ref: "#/components/schemas/Consumption"
+        marker:
+          $ref: "#/components/schemas/Marker"
+        notes:
+          type: string
+          example: "Seam allowance 10 mm; notches on armhole."
+        files:
+          type: object
+          required: [preview, cut, source]
+          properties:
+            preview:
+              type: string
+              example: design.pdf
+            cut:
+              type: string
+              example: marker.dxf
+            source:
+              type: string
+              example: design.cdr
+
+    JobFile:
+      type: object
+      required: [nom, tur, hajm]
+      properties:
+        nom:
+          type: string
+          example: marker.dxf
+        tur:
+          type: string
+          enum: [job, preview, cut, source, thumbnail]
+        hajm:
+          type: integer
+          description: Baytlar
+          example: 96400
+
+    Job:
+      allOf:
+        - $ref: "#/components/schemas/JobSheet"
+        - type: object
+          required: [id, files, qabul, holat]
+          properties:
+            id:
+              type: string
+              example: a1b2c3d4e5f6
+            files:
+              type: array
+              items:
+                $ref: "#/components/schemas/JobFile"
+            qabul:
+              type: string
+              description: ISO 8601
+            holat:
+              type: string
+              enum: [yangi, korildi, qabul, rad]
+            ogohlantirish:
+              type: array
+              items:
+                type: string
+
+    JobResponse:
+      type: object
+      required: [id, holat, qabul, files]
+      properties:
+        id:
+          type: string
+        holat:
+          type: string
+          const: yangi
+        qabul:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobFile"
+        ogohlantirish:
+          type: array
+          items:
+            type: string
 
     GarmentType:
       type: string
