@@ -9,6 +9,8 @@ import { useProfilStore, toliqIsm, boshHarflar, ROL_NOMLARI, sanaFormat, type Fo
 import { useLoyihalarStore, meningLoyihalarim, type OmmaviyLoyiha } from '../loyihalar/store.ts';
 import { useAcademyStore, CERT_THRESHOLD } from '../academy/store.ts';
 import { useUIStore } from '../../shared/uiStore.ts';
+import { KiyimSilueti, qorongRang, muqovaFoni } from "../../shared/KiyimSilueti.tsx";
+import { korsatishMaydonlari } from "../loyihalar/store.ts";
 import { calculate } from '../../shared/api.ts';
 import { Card, Icon, Btn, Badge, StatusDot, ProgressBar, Alert, EmptyState, Segmented, Toggle } from '../../shared/ui.tsx';
 import type { GarmentType } from '../../shared/types.ts';
@@ -574,15 +576,25 @@ export function Profil({
             />
           ) : (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {meningLoyihalar.map((l) => (
+              {meningLoyihalar.map((xom) => {
+                const l = { ...xom, ...korsatishMaydonlari(xom) };
+                return (
                 <div key={l.id} className="group overflow-hidden rounded-lg border border-line bg-white smooth hover:border-accent/40 hover:shadow-apple">
                   {/* Muqova */}
                   <button
                     onClick={() => loyihaOchish?.(l)}
                     className="relative block h-16 w-full"
-                    style={{ background: l.matoRangHex }}
+                    style={{ background: muqovaFoni(l.matoRangHex, l.kiyimTuriKodi) }}
                     aria-label={`${l.nom} — ochish`}
                   >
+                    {/* Kiyim silueti — loyiha turiga mos */}
+                    <KiyimSilueti
+                      tur={l.kiyimTuriKodi}
+                      rang={qorongRang(l.matoRangHex) ? "#ffffff" : "#0b1220"}
+                      opasiti={0.6}
+                      toldirish={qorongRang(l.matoRangHex) ? "rgba(255,255,255,0.14)" : "rgba(11,18,32,0.08)"}
+                      className="absolute inset-y-0 left-2 h-full w-12"
+                    />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
                     <div className="absolute bottom-1.5 left-2 right-2 flex items-center justify-between gap-1">
                       <span className="idx truncate text-[9.5px] font-bold text-white">{l.nom}</span>
@@ -656,7 +668,8 @@ export function Profil({
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>

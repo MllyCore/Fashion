@@ -10,6 +10,8 @@ import { useStudioStore, totalUnits } from '../../studio/store.ts';
 import { useAcademyStore, CERT_THRESHOLD } from '../academy/store.ts';
 import { useProfilStore, sanaFormat, toliqIsm } from '../profile/store.ts';
 import { useLoyihalarStore, meningLoyihalarim } from '../loyihalar/store.ts';
+import { KiyimSilueti, qorongRang, muqovaFoni } from '../../shared/KiyimSilueti.tsx';
+import { korsatishMaydonlari } from '../loyihalar/store.ts';
 import { MATO_PALITRASI, MATO_GURUHLARI } from '../../studio/data/fabrics.ts';
 import { GARMENTS, SIZE_KEYS } from '../../shared/types.ts';
 
@@ -313,9 +315,25 @@ export function Dashboard({ ochish }: { ochish: (s: "studio" | "academy" | "prof
             />
           ) : (
             <ul className="divide-y divide-line">
-              {meningLoyihalar.slice(0, 5).map((l) => (
+              {meningLoyihalar.slice(0, 5).map((xom) => {
+                /* Ko'rsatish maydonlari sahnadan — eski loyihalarda yo'q */
+                const l = { ...xom, ...korsatishMaydonlari(xom) };
+                return (
                 <li key={l.id} className="flex items-center gap-3 px-4 py-2.5 smooth hover:bg-surface">
-                  <span className="h-8 w-8 shrink-0 rounded-md border border-line" style={{ background: l.matoRangHex }} />
+                  {/* Muqova — loyiha turiga mos siluet bilan */}
+                  <span
+                    className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line"
+                    style={{ background: muqovaFoni(l.matoRangHex, l.kiyimTuriKodi) }}
+                    title={`${l.kiyimTuri} · ${l.matoRangNomi}`}
+                  >
+                    <KiyimSilueti
+                      tur={l.kiyimTuriKodi}
+                      rang={qorongRang(l.matoRangHex) ? "#ffffff" : "#0b1220"}
+                      opasiti={0.85}
+                      toldirish={qorongRang(l.matoRangHex) ? "rgba(255,255,255,0.16)" : "rgba(11,18,32,0.09)"}
+                      className="h-7 w-7"
+                    />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="idx truncate text-[11.5px] font-semibold text-ink">{l.nom}</div>
                     <div className="text-[10px] text-mute">
@@ -328,7 +346,8 @@ export function Dashboard({ ochish }: { ochish: (s: "studio" | "academy" | "prof
                   </div>
                   <StatusDot tone="ok" />
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </Card>

@@ -136,18 +136,26 @@ export function KiyimSilueti({
   toldirish,
   className = "h-full w-full p-3",
 }: {
-  tur: GarmentType;
+  /**
+   * Kiyim turi. Eski loyihalarda bu maydon `undefined` bo'lishi mumkin
+   * (06acc35 dan oldin saqlangan). Bunday holatda komponent **yiqilmaydi**
+   * — `tshirt` chizig'i ko'rsatiladi. Lekin kartalar buni oldini olish
+   * uchun turni `korsatishMaydonlari()` orqali normallashtiradi.
+   */
+  tur?: GarmentType | string;
   rang?: string;
   opasiti?: number;
   /** Ichini bo'yash (muqova kartalari uchun). Berilmasa — faqat kontur. */
   toldirish?: string;
   className?: string;
 }) {
-  const sil = SILUETLAR[tur] ?? SILUETLAR.tshirt;
+  const kalit = (tur && tur in SILUETLAR ? tur : "tshirt") as GarmentType;
+  const sil = SILUETLAR[kalit];
 
   return (
     <svg
       viewBox="0 0 120 100"
+      data-kiyim={kalit}
       className={className}
       style={{ opacity: opasiti }}
       aria-hidden="true"
@@ -193,11 +201,18 @@ export function qorongRang(hex: string): boolean {
 }
 
 /** Kiyim turiga mos muqova foni (gradient) */
-export function muqovaFoni(hex: string, tur: GarmentType): string {
+export function muqovaFoni(hex: string | undefined, tur?: GarmentType | string): string {
+  /* Noto'g'ri/yo'q rang — neytral kulrang. `undefined` bilan
+     "undefinedf2" kabi YAROQSIZ CSS chiqmasligi kerak: brauzer uni
+     rad etadi va karta foni oq qoladi (barcha kartalar bir xil). */
+  const rang = typeof hex === "string" && /^#?[0-9a-f]{6}$/i.test(hex)
+    ? (hex.startsWith("#") ? hex : `#${hex}`)
+    : "#8b9dc3";
+
   /* Hajmli kiyimlar uchun yumshoqroq gradient, ingichkalar uchun
      tekisroq — kartalar bir xil ko'rinmasin. */
   const hajmli = tur === "puffer_jacket" || tur === "jacket";
   const burchak = hajmli ? "160deg" : "140deg";
   const oxir = hajmli ? "8f" : "b8";
-  return `linear-gradient(${burchak}, ${hex}f2 0%, ${hex}cc 48%, ${hex}${oxir} 100%)`;
+  return `linear-gradient(${burchak}, ${rang}f2 0%, ${rang}cc 48%, ${rang}${oxir} 100%)`;
 }

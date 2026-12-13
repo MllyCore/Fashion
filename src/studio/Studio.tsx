@@ -42,7 +42,16 @@ function build3D(type: GarmentType, color: string, tex: THREE.CanvasTexture): TH
   return g;
 }
 
-function Scene3D({ canvas, garment, color, preset }: { canvas: HTMLCanvasElement; garment: GarmentType; color: string; preset?: KorinishPreset }) {
+function Scene3D({
+  canvas, garment, color, preset, sahnaKalit,
+}: {
+  canvas: HTMLCanvasElement;
+  garment: GarmentType;
+  color: string;
+  preset?: KorinishPreset;
+  /** Sahna identifikatori — o'zgarsa model majburan qayta quriladi */
+  sahnaKalit?: string;
+}) {
   const host = useRef<HTMLDivElement>(null);
   /* WebGL mavjud bo'lmasa — butun sahifa qulamasligi uchun holat */
   const [webglXato, setWebglXato] = useState<string | null>(null);
@@ -97,7 +106,40 @@ function Scene3D({ canvas, garment, color, preset }: { canvas: HTMLCanvasElement
     }
     return () => { cancelAnimationFrame(s.raf!); ro.disconnect(); tex.dispose(); r.dispose(); dom.remove(); };
   }, [canvas]);
-  useEffect(() => { const s = S.current; if (!s.sc || !s.tex) return; if (s.grp) { s.sc.remove(s.grp); s.grp.traverse(o => { (o as THREE.Mesh).geometry?.dispose(); }); } s.grp = build3D(garment, color, s.tex); s.sc.add(s.grp); }, [garment, color]);
+  /**
+   * 3D modelni qayta qurish.
+   *
+   * MUHIM: bu effekt `[garment, color]` ga bog'langan. Agar loyihalar
+   * orasida o'tilganda `garment` o'zgarmasa (masalan ikkala loyiha ham
+   * futbolka), effekt QAYTA ISHLAMAYDI va sahnada **oldingi loyihaning
+   * modeli** qolib ketadi. Shu bilan birga `s.grp` ga havola yo'qoladi —
+   * eski group sahnada osilib qoladi, rasmlar ustma-ust tushadi.
+   *
+   * Tuzatish:
+   *   1) `sahnaKalit` — sahna almashganda model MAJBURAN qayta quriladi;
+   *   2) eski group to'liq tozalanadi (geometry + material + texture) —
+   *      aks holda har loyihada GPU xotirasi sizib chiqadi;
+   *   3) unmount da ham tozalanadi.
+   */
+  useEffect(() => {
+    const s = S.current;
+    if (!s.sc || !s.tex) return;
+
+    if (s.grp) {
+      s.sc.remove(s.grp);
+      s.grp.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+        const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+        else mat?.dispose();
+      });
+      s.grp = undefined;
+    }
+
+    s.grp = build3D(garment, color, s.tex);
+    s.sc.add(s.grp);
+  }, [garment, color, sahnaKalit]);
   /* WebGL ishlamasa — chiroyli fallback (sahifa oq bo'lib qolmaydi) */
   /* Ko'rinish presetlari (old / yon / orqa) */
   useEffect(() => {
@@ -1722,7 +1764,7 @@ export function Studio({
 
           {/* 3D ko'rinish */}
           <div className="relative h-[200px] shrink-0 overflow-hidden border-b border-cad-line bg-gradient-to-b from-[#1e232c] via-cad-panel to-cad-deep">
-            {sharedCanvas && <Scene3D canvas={sharedCanvas} garment={store.garmentType} color={store.fabricColorHex} preset={preset} />}
+            {sharedCanvas && <Scene3D canvas={sharedCanvas} garment={store.garmentType} color={store.fabricColorHex} preset={preset} sahnaKalit={sahnaKaliti} />}
 
             <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1.5 rounded-md border border-cad-line-2/60 bg-black/60 px-2 py-1 backdrop-blur">
               <span className="h-1.5 w-1.5 rounded-full bg-accent-bright led" />
