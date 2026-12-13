@@ -48,7 +48,6 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
   const boshSozlama = tashqiSozlamaOqi();
   const [tashqiUrl, setTashqiUrl] = useState(boshSozlama.url);
   const [tashqiToken, setTashqiToken] = useState(boshSozlama.token);
-  const [tashqiLogin, setTashqiLogin] = useState(boshSozlama.username);
 
   const korinadigan = pieces.filter((p) => !p.hidden);
   const jami = Object.values(sizes).reduce((s, n) => s + (Number(n) || 0), 0);
@@ -73,9 +72,9 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
     setBand(true);
     setNatija(null);
     const manzil: Manzil = manzilTuri === "tashqi"
-      ? { tur: "tashqi", bolim: "tikuv-materiallar", url: tashqiUrl.trim(), token: tashqiToken.trim(), username: tashqiLogin.trim() }
+      ? { tur: "tashqi", bolim: "tikuv-materiallar", url: tashqiUrl.trim(), token: tashqiToken.trim() }
       : { tur: "ichki", bolim: "tikuv-materiallar" };
-    if (manzilTuri === "tashqi") tashqiSozlamaSaqla(tashqiUrl, tashqiToken, tashqiLogin);
+    if (manzilTuri === "tashqi") tashqiSozlamaSaqla(tashqiUrl, tashqiToken);
     try {
       const nat = await pechatgaYubor(
         {
@@ -186,21 +185,14 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
                     className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
                 </label>
                 <label className="flex items-center gap-2">
-                  <span className="idx w-16 shrink-0 text-[9px] text-cad-mute">Token</span>
+                  <span className="idx w-16 shrink-0 text-[9px] text-cad-mute">API kaliti</span>
                   <input value={tashqiToken} onChange={(e) => setTashqiToken(e.target.value)}
                     type="password" placeholder="atk_…"
                     className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
                 </label>
-                <label className="flex items-center gap-2">
-                  <span className="idx w-16 shrink-0 text-[9px] text-cad-mute">Login</span>
-                  <input value={tashqiLogin} onChange={(e) => setTashqiLogin(e.target.value)}
-                    placeholder="ixtiyoriy — sessiya usuli uchun"
-                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
-                </label>
                 <div className="idx text-[8.5px] text-cad-faint">
-                  POST multipart (job + preview + cut) · Bearer token / X-API-Key · X-Designer-Id ·
-                  X-Department: tikuv-materiallar. Token ochilmagan bo'lsa — Login kiritilsa,
-                  sessiya orqali (/auth/login + CSRF) uriniladi.
+                  Factory Ops machine API · POST multipart (job + preview + cut) · X-API-Key ·
+                  X-Designer-Id · X-Department: tikuv-materiallar · designCode+version idempotent
                 </div>
               </div>
             )}

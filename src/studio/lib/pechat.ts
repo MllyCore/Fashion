@@ -34,43 +34,39 @@ export interface Manzil {
   bolim: "tikuv-materiallar";
   /** Tashqi tizim endpoint manzili (tashqi uchun) */
   url?: string;
-  /** Tashqi tizim tokeni (atk_…, tashqi uchun) */
+  /** Tashqi tizim API kaliti (atk_…, X-API-Key) */
   token?: string;
-  /** Sessiya usuli uchun login (token ishlamasa — Factory Ops /auth/login) */
-  username?: string;
-  password?: string;
 }
 
 export const STANDART_MANZIL: Manzil = { tur: "ichki", bolim: "tikuv-materiallar" };
 
 /**
- * ATELIER.OS Factory Ops (pechat/tikuv sexi) — qabul qiluvchi tizim.
- * https://54-206-19-175.sslip.io · API: /api/design-jobs (multipart: job+preview+cut)
+ * ATELIER.OS Factory Ops — machine API (intake).
+ * Shartnoma: POST /api/v1/jobs · X-API-Key · multipart (job+preview+cut).
+ * Brauzer CORS'siz yubora olmaydi — Vercel rewrite (/fapi/*) orqali proxy.
+ * Manba: https://54-206-19-175.sslip.io/openapi.yaml
  */
-export const FACTORY_OPS_URL = "https://54-206-19-175.sslip.io/api/design-jobs";
+export const FACTORY_OPS_URL = "/fapi/v1/jobs";
 
 /** Tashqi yo'nalish sozlamalari (localStorage) */
 const TASHQI_URL_KALIT = "atelier:tashqi-manzil";
 const TASHQI_TOKEN_KALIT = "atelier:tashqi-token";
-const TASHQI_USER_KALIT = "atelier:tashqi-login";
 
-export function tashqiSozlamaOqi(): { url: string; token: string; username: string } {
+export function tashqiSozlamaOqi(): { url: string; token: string } {
   try {
     return {
       url: localStorage.getItem(TASHQI_URL_KALIT) ?? (import.meta.env.VITE_PRODUCTION_URL as string | undefined) ?? FACTORY_OPS_URL,
       token: localStorage.getItem(TASHQI_TOKEN_KALIT) ?? (import.meta.env.VITE_PRODUCTION_TOKEN as string | undefined) ?? "",
-      username: localStorage.getItem(TASHQI_USER_KALIT) ?? "",
     };
   } catch {
-    return { url: FACTORY_OPS_URL, token: "", username: "" };
+    return { url: FACTORY_OPS_URL, token: "" };
   }
 }
 
-export function tashqiSozlamaSaqla(url: string, token: string, username = "") {
+export function tashqiSozlamaSaqla(url: string, token: string) {
   try {
     localStorage.setItem(TASHQI_URL_KALIT, url.trim());
     localStorage.setItem(TASHQI_TOKEN_KALIT, token.trim());
-    localStorage.setItem(TASHQI_USER_KALIT, username.trim());
   } catch /* jim */ {
     /* jim o'tamiz */
   }
@@ -128,41 +124,21 @@ export async function pechatgaYubor(
     return form;
   };
 
-  /* ── Tashqi yo'nalish: ATELIER.OS Factory Ops (Tikuv / materiallar bo'limi) ── */
+  /* ── Tashqi yo'nalish: Factory Ops machine API (Tikuv / materiallar bo'limi) ── */
   if (manzil.tur === "tashqi" && manzil.url) {
-    const manzilUrl = manzil.url.trim();
-    const yuborish = (qoshimcha: Record<string, string>) =>
-      fetch(manzilUrl, {
+    try {
+      /* Shartnoma: X-API-Key · multipart (job+preview+cut) · fayl qismlari birinchi job */
+      const sarlavhalar: Record<string, string> = {
+        "X-Designer-Id": idKarta.dizaynerId,
+        "X-Department": "tikuv-materiallar",
+      };
+      if (manzil.token) sarlavhalar["X-API-Key"] = manzil.token;
+
+      const javob = await fetch(manzil.url.trim(), {
         method: "POST",
         body: formYasash(),
-        credentials: "include",
-        headers: { "X-Designer-Id": idKarta.dizaynerId, "X-Department": "tikuv-materiallar", ...qoshimcha },
+        headers: sarlavhalar,
       });
-
-    try {
-      /* 1) Token usuli: Bearer + X-API-Key (tizim ochilganda ishlaydi) */
-      const tokenSarlavha: Record<string, string> = {};
-      if (manzil.token) {
-        tokenSarlavha["Authorization"] = `Bearer ${manzil.token}`;
-        tokenSarlavha["X-API-Key"] = manzil.token;
-      }
-      let javob = await yuborish(tokenSarlavha);
-
-      /* 2) Sessiya usuli: /auth/login → CSRF → qayta yuborish */
-      if (javob.status === 401 && manzil.username && manzil.password) {
-        const manba = new URL(manzilUrl);
-        const login = await fetch(`${manba.origin}/api/auth/login`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: manzil.username, password: manzil.password }),
-        });
-        if (login.ok) {
-          const data = await login.json().catch(() => ({}));
-          const csrf = data?.csrfToken ? String(data.csrfToken) : "";
-          javob = await yuborish(csrf ? { "X-CSRF-Token": csrf } : {});
-        }
-      }
 
       if (!javob.ok) {
         let sabab = `Tashqi tizim xatosi: ${javob.status}`;
@@ -174,15 +150,15 @@ export async function pechatgaYubor(
         } catch { /* standart xabar */ }
         return { ok: false, xabar: sabab };
       }
-      let id: string | undefined;
-      try {
-        const data = await javob.json();
-        id = data?.id ? String(data.id) : undefined;
-      } catch { /* JSON bo'lmasa — muhim emas */ }
+      const data = await javob.json().catch(() => ({}));
+      const id = data?.id ? String(data.id) : undefined;
+      const holat = data?.holat ? String(data.holat) : "yangi";
+      const ogohl = Array.isArray(data?.ogohlantirish) && data.ogohlantirish.length
+        ? ` · ${data.ogohlantirish.join("; ")}` : "";
       return {
         ok: true,
         jobId: id,
-        xabar: `Tikuv / materiallar bo'limiga yuborildi${id ? ` · #${id}` : ""} — tasdiqlanishi kutilmoqda`,
+        xabar: `Tikuv / materiallar bo'limiga yuborildi · ish #${id ?? "?"} · holat: ${holat}${ogohl}`,
       };
     } catch (e) {
       return { ok: false, xabar: `Tashqi tizimga ulanib bo'lmadi: ${(e as Error).message}` };

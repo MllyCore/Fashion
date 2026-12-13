@@ -4,6 +4,12 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "installCommand": "npm install",
+  "rewrites": [
+    {
+      "source": "/fapi/:path*",
+      "destination": "https://54-206-19-175.sslip.io/api/:path*"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

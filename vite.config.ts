@@ -28,6 +28,14 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    proxy: {
+      /* Factory Ops (tikuv / materiallar bo'limi) — lokal ishlab chiqishda proxy */
+      "/fapi": {
+        target: "https://54-206-19-175.sslip.io",
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/fapi/, "/api"),
+      },
+    },
   },
   preview: {
     port: 4173,
