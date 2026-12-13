@@ -259,6 +259,14 @@ export default function App() {
               /* Studio faqat NOM qaytaradi (sahna uning o'zida).
                  Qolgan maydonlarni jonli store'dan o'qiymiz — aks holda
                  Profil'da kiyim turi va mato rangi bo'sh ko'rinardi. */
+              /* «+ Yangi» tugmasi shu prop bo'lsagina ko'rinadi. Uzatilmasa
+                 (avval aynan shunday edi) Studio satridagi tugma umuman
+                 render bo'lmaydi va yangi loyiha ochib bo'lmasdi. */
+              yangiLoyiha={() => {
+                const s = useStudioStore.getState();
+                s.resetProject();
+                xabarKor("Yangi loyiha", "Sahna tozalandi", "ok");
+              }}
               loyihaSaqlash={(nom) => {
                 const s = useStudioStore.getState();
                 loyihaQosh({

@@ -49,6 +49,16 @@ interface StudioState {
   calcResult: CalcResult | null;   // Hisoblash natijasi
   calcBusy: boolean;               // Hisoblash jarayondami
 
+  /* ── 2D → 3D ko'rinish ──
+     Foydalanuvchi avval chizmani ko'radi (2D), keyin «3D ko'rinish»
+     tugmasini bosadi va 3D sahna ochiladi. Ikkalasi bir vaqtda
+     ko'rsatilsa, chizma ustida 3D paneli joy egallab qoladi. */
+  korinishRejimi: "2d" | "3d";
+  /** 3D ko'rinish qurilmoqdami (animatsiya ko'rsatiladi) */
+  modelYaratilmoqda: boolean;
+  /** 3D da maneken ko'rinsinmi? (icon tugmasi bilan almashadi) */
+  manekenKorinadi: boolean;
+
   /* ── Ko'rsatish sozlamalari ── */
   showSeamAllowance: boolean;      // Chok paylayi ko'rsatish
   showGrainlines: boolean;         // Ip yo'nalishi ko'rsatish
@@ -57,6 +67,14 @@ interface StudioState {
 
   /* ── Amallar ── */
   setGarmentType: (tur: GarmentType) => void;
+  /** 2D chizma → 3D ko'rinish (animatsiya bilan) */
+  uchOlchamgaOt: () => void;
+  /** 3D model qurilib bo'ldi — animatsiya yopiladi */
+  modelTayyor: () => void;
+  /** 2D chizmaga qaytish */
+  ikkiOlchamgaOt: () => void;
+  /** Maneken ko'rinishini almashtirish (bilan / manikensiz) */
+  manekenAlmashtir: () => void;
   setFabricColor: (hex: string, nom: string) => void;
   setSizes: (yangilar: Partial<SizeMap>) => void;
 
@@ -96,6 +114,9 @@ export const useStudioStore = create<StudioState>((set) => ({
      bloklamasligi kerak. Faqat DASTLABKI generatsiya — foydalanuvchi
      hech narsa chizmagan. */
   ozChizgan: false,
+  korinishRejimi: "2d",
+  modelYaratilmoqda: false,
+  manekenKorinadi: true,
   selectedPieceId: "front",
   selectedAnchorIdx: -1,
   strokes: [],
@@ -111,6 +132,10 @@ export const useStudioStore = create<StudioState>((set) => ({
     garmentType: tur,
     pieces: defaultPieces(tur),
     ozChizgan: false,
+    /* Kiyim turi almashganda 2D chizmaga qaytamiz — foydalanuvchi
+       yangi andozani avval ko'rib, keyin 3D ga o'tadi. */
+    korinishRejimi: "2d",
+    modelYaratilmoqda: false,
     selectedPieceId: "front",
     selectedAnchorIdx: -1,
   }),
@@ -127,6 +152,16 @@ export const useStudioStore = create<StudioState>((set) => ({
 
   /* Foydalanuvchi chizgan — endi andoza shablon emas, o'z ishi */
   belgilaChizilgan: () => set({ ozChizgan: true }),
+
+  /* ── 2D chizma → 3D ko'rinish ──
+     Foydalanuvchi «3D ko'rinish» tugmasini bosganda avval `modelYaratilmoqda`
+     yonadi — UI 5–7 s animatsiya ko'rsatadi, keyin `modelTayyor()` bilan
+     haqiqiy sahna ochiladi. Bu «creating model» tuyg'usini beradi va
+     120 000 uchburchakli GLB yuklanayotganda bo'sh sahna ko'rinmaydi. */
+  uchOlchamgaOt: () => set({ korinishRejimi: "3d", modelYaratilmoqda: true }),
+  modelTayyor: () => set({ modelYaratilmoqda: false }),
+  ikkiOlchamgaOt: () => set({ korinishRejimi: "2d", modelYaratilmoqda: false }),
+  manekenAlmashtir: () => set((h) => ({ manekenKorinadi: !h.manekenKorinadi })),
 
   /* Bo'lak xususiyatlarini yangilash */
   updatePiece: (id, ozgarish) => set((h) => ({

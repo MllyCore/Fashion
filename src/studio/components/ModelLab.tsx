@@ -50,13 +50,15 @@ interface Holat {
 }
 
 export function ModelLab({
-  ochiq, yopish, pieces, ozChizgan, garment, rang, matoNomi, tex,
+  ochiq, yopish, pieces, ozChizgan, garment, rang, matoNomi, tex, manekenKorinadi = true,
 }: {
   ochiq: boolean;
   yopish: () => void;
   pieces: PatternPiece[];
   /** Foydalanuvchi o'zi chizdimi? `false` — GLB model ustuvor */
   ozChizgan: boolean;
+  /** Maneken ko'rinsinmi (3D dagi ikonka bilan almashadi) */
+  manekenKorinadi?: boolean;
   garment: GarmentType;
   rang: string;
   matoNomi: string;
@@ -170,7 +172,7 @@ export function ModelLab({
     if (andoza) {
       g.add(andoza.group);
       /* Haqiqiy GLB maneken — bo'yin va bosh bilan */
-      manekenUla(g, garment, () => bekor);
+      if (manekenKorinadi) manekenUla(g, garment, () => bekor);
       setStat({
         panellar: andoza.panellar,
         kokrak: Math.round(andoza.olcham.kokrak * 100),
@@ -183,7 +185,7 @@ export function ModelLab({
          foydalanuvchi aynan shu o'yinchoq manekenni olib tashlashni
          so'ragan edi. Endi faqat haqiqiy model. */
       g.add(kiyimYasa(garment, rang, tekstura));
-      manekenUla(g, garment, () => bekor);
+      if (manekenKorinadi) manekenUla(g, garment, () => bekor);
       setStat({ panellar: 0, kokrak: 0, uzunlik: 115, manba: "zaxira" });
     }
 
@@ -209,7 +211,7 @@ export function ModelLab({
         const tayyor = glbTayyorla(model, rang, glbBalandlik(garment));
         /* Maneken: bo'yin va bosh bilan. To'liq tana modellari (puffer)
            o'z tanasini olib keladi — `manekenUla` ularni o'tkazib yuboradi. */
-        manekenUla(tayyor.group, garment, () => bekor);
+        if (manekenKorinadi) manekenUla(tayyor.group, garment, () => bekor);
 
         /* Yangi guruh — render halqasi `g` ni aylantiradi, shuning uchun
            uning ichiga qo'yamiz. */
@@ -364,7 +366,7 @@ export function ModelLab({
     };
     /* `tor`/`sim` ataylab yo'q — ular alohida effektlarda. */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ochiq, pieces, ozChizgan, rang, garment, tex, yopish]);
+  }, [ochiq, pieces, ozChizgan, rang, garment, tex, yopish, manekenKorinadi]);
 
   /* Sim / to'r — alohida effekt, scena qayta qurilmaydi */
   useEffect(() => {

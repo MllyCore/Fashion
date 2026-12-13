@@ -280,6 +280,70 @@ export function manekenOtirishNuqtasi(tur: GarmentType): number {
 }
 
 /**
+ * QAYSI MODELDA MANEKEN CHIQADI.
+ *
+ * Talab: 2 ta model kiyimi bilan manekenda, qolgan ikkitasida faqat
+ * maneken (kiyimsiz). Sabab amaliy: `denim_jacket` A-pozada (qo'llari
+ * yozilgan) va `puffer_jacket` ham hajmli — ular manekenga "kiygizilgan"
+ * ko'rinmaydi, kiyim o'zi yetarli. Qolganlari manekenda chiroyli turadi.
+ *
+ *   tshirt          manekenda  ✓
+ *   v_neck_sweater  manekenda  ✓
+ *   evening_dress   manekenda  ✓
+ *   jacket          faqat kiyim
+ *   puffer_jacket   faqat kiyim
+ */
+const MANEKENDA_CHIQADI: Partial<Record<GarmentType, boolean>> = {
+  tshirt: true,
+  v_neck_sweater: true,
+  evening_dress: true,
+  jacket: false,
+  puffer_jacket: false,
+  shirt: true,
+  shorts_chain: true,
+};
+
+/** Shu kiyim manekenda ko'rsatiladimi? */
+export function manekendaChiqadi(tur: GarmentType): boolean {
+  return MANEKENDA_CHIQADI[tur] !== false;
+}
+
+/**
+ * HAR KIYIM UCHUN ALOHIDA SOZLAMA.
+ *
+ * Modellar turli manbadan, turli masshtabda va turli POZADA kelgan.
+ * Ularni bitta umumiy formula bilan moslashtirib bo'lmaydi — har biri
+ * o'z ehtiyojini talab qiladi. Bu jadval aynan shuning uchun: har
+ * modelning o'lchangan haqiqiy xususiyatiga mos raqam.
+ *
+ *   kengMasshtab — enni yelka eniga keltirish (1 = tegilmaydi)
+ *   balandOshir  — balandlikni qo'shimcha cho'zish (1 = tegilmaydi)
+ *
+ * NEGA ALOHIDA:
+ *   • `jacket` — A-POZADA (qo'llar yon tomonga yozilgan), eni 1.64 m.
+ *     Uni eniga qarab kichraytirsak, jaketning tanasi ham kichrayib
+ *     yo'qoladi (tekshirildi). Shuning uchun eniga tegilmaydi — faqat
+ *     balandlik bo'yicha. Foydalanuvchi bu holatni ma'qullagan.
+ *   • `v_neck_sweater` — yelkalari keng (eni 1.10 m), lekin qo'llari
+ *     pastga tushgan. 1.45 koeffitsiyent bilan to'g'ri o'tiradi.
+ *   • `tshirt` — eni 0.67 m; qisqa yenglar yon tomonda.
+ *   • `evening_dress` — tor (0.40 m), kengaytirish kerak emas.
+ *   • `puffer_jacket` — A-pozaga yaqin, eni katta.
+ */
+const KIYIM_SOZLAMA: Partial<Record<GarmentType, { kengMasshtab?: number; balandOshir?: number }>> = {
+  /* A-pozadagi modellar — eniga TEGILMAYDI */
+  jacket:         { kengMasshtab: 1.0 },
+  puffer_jacket:  { kengMasshtab: 1.0 },
+  /* Qo'llari pastga tushgan modellar — yelka eniga keltiriladi */
+  tshirt:         { kengMasshtab: 1.45 },
+  v_neck_sweater: { kengMasshtab: 1.45 },
+  /* Tor modellar — kengaytirilmaydi */
+  evening_dress:  { kengMasshtab: 1.0 },
+  shorts_chain:   { kengMasshtab: 1.0 },
+  shirt:          { kengMasshtab: 1.45 },
+};
+
+/**
  * Manekenni yuklaydi va sahnaga tayyorlaydi.
  *
  * @param boyi  nishon balandlik (m). Standart `MANEKEN_BOYI`.
@@ -350,39 +414,60 @@ export function manekenKiyimMos(
 
   const quti = new THREE.Box3().setFromObject(kiyim);
   if (quti.isEmpty()) {
-    /* Geometriya yo'q — faqat ma'lum balandlik bilan suriladi */
     kiyim.position.y += nishon - (kiyimBoyi ?? 1.0);
     return;
   }
 
-  /* 1) MASSHTAB — faqat pol uchun.
-     Kiyim `glbTayyorla()` / `kiyimYasa()` dan keyin allaqachon kerakli
-     balandlikda keladi, shuning uchun odatiy holatda masshtab 1.
-     Yagona istisno: kiyim maneken yelkasidan polgacha bo'lgan masofadan
-     UZUN bo'lsa (sviter 1.18 m — yelka 0.99 m) — etak pol ostiga tushib,
-     "yerga sudralgan"dek ko'rinadi. Shunda proporsional kichraytiramiz.
-     Eni bo'yicha masshtablash QILINMAYDI: jaketning yenglari yon tomonga
-     yoyilgan (X 1.55 m) va u butun kiyimni kichraytirib yuborardi. */
-  const baland = quti.max.y - quti.min.y;
-  const k = baland > nishon && baland > 1e-6 ? nishon / baland : 1;
+  const baland = Math.max(quti.max.y - quti.min.y, 1e-6);
+  const eni = Math.max(quti.max.x - quti.min.x, 1e-6);
 
-  /* 2) JOYLASHTIRISH. Masshtabdan keyin qutining tepasi `quti.max.y * k`
-     da bo'ladi (guruh o'qiga nisbatan), uni `nishon` ga keltiramiz.
-     Masshtabdan keyin qutining pastki nuqtasi ham siljiydi. */
+  /*
+   * MASSHTAB — YELKA KENGLIGI BO'YICHA.
+   *
+   * Modellar turli masshtabda keladi va eng muhimi — turli POZADA:
+   *
+   *   t_shirt        eni = bo'yining  93%  (yenglar yon tomonda)
+   *   denim_jacket   eni = bo'yining 155%  (A-pozada, qo'llar yozilgan)
+   *   v_neck_sweater eni = bo'yining 105%  (yelkalari juda keng)
+   *   evening_dress  eni = bo'yining  35%
+   *
+   * Maneken yelkasi esa ~23% (0.394 / 1.70). Kiyimni faqat balandlikka
+   * qarab joylashtirsak, jaket manekenni butunlay yutib yuboradi va
+   * futbolkaning yelkalari manekendan kengroq bo'lib, bo'yni ichida
+   * qoladi — aynan foydalanuvchi ko'rgan muammo.
+   *
+   * Shuning uchun kiyim ENINI yelka eniga keltiramiz. Kiyim tanaga
+   * o'tirishi uchun yelka eni manekennikidan bir oz keng bo'lishi
+   * tabiiy (mato qalinligi) — 1.12 koeffitsiyent.
+   */
+  const MANEKEN_YELKA = manekenBoyi * 0.343; // 0.394 · (1.15 / 1.70) ≈ 0.267
+
+  /*
+   * Chegaralar: kiyim juda tor bo'lsa (dress 0.40 m) uni KATTALASHTIRMAYMIZ
+   * — bu proporsiyani buzadi. Faqat juda keng bo'lsa kichraytiramiz.
+   */
+  const sozlama = tur ? KIYIM_SOZLAMA[tur] : undefined;
+  const kengK = sozlama?.kengMasshtab ?? 1.45;
+  const kerak = MANEKEN_YELKA * kengK;
+
+  let k = 1;
+  if (kengK !== 1 && eni > kerak) k = kerak / eni;
+
+  /* Qo'shimcha: etak pol ostiga tushmasin (sviter 1.18 m — yelka 0.99 m) */
+  if (baland * k > nishon) k = Math.min(k, nishon / baland);
+
+  /*
+   * MUHIM: `kiyim.position` ni emas, BOLALARNI suramiz.
+   * `manekenUla` manekenni shu guruhning ICHIGA qo'shadi. Agar guruhning
+   * o'zi surilsa, maneken ham u bilan birga ketadi — natijada kiyim
+   * yelkada, maneken esa 0.33 m tepada qolib, ustma-ust tushmaydi.
+   */
   const siljish = nishon - quti.max.y * k;
-
-  /* MUHIM: `kiyim.position` ni emas, BOLALARNI suramiz.
-     `manekenUla` manekenni shu guruhning ICHIGA qo'shadi. Agar guruhning
-     o'zi surilsa, maneken ham u bilan birga ketadi — natijada kiyim
-     yelkada, maneken esa 0.33 m tepada qolib, ustma-ust tushmaydi
-     (aynan shu xato topilgan edi). Bolalarni sursak, keyin qo'shilgan
-     maneken tegilmaydi. */
   for (const bola of [...kiyim.children]) {
-    if (k < 1) bola.scale.multiplyScalar(k);
+    if (k !== 1) bola.scale.multiplyScalar(k);
     bola.position.y = bola.position.y * k + siljish;
   }
 }
-
 
 /**
  * Manekenni kiyim guruhiga ulaydi va kiyimni manekenga moslashtiradi.
@@ -400,7 +485,8 @@ export function manekenUla(
   tur: GarmentType,
   bekor: () => boolean
 ): void {
-  if (glbToliqTana(tur)) return; // puffer: o'z tanasi bor
+  if (glbToliqTana(tur)) return;       // puffer: o'z tanasi bor
+  if (!manekendaChiqadi(tur)) return;  // A-pozadagi modellar — faqat kiyim
   manekenYukla().then((manq) => {
     if (bekor() || !manq) return;
     manq.group.traverse((o) => {

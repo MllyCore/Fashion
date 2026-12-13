@@ -23,6 +23,7 @@ import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
 import { kiyimYasa, KIYIMLAR, ASOSIY_KIYIMLAR, type KiyimTuri } from './lib/kiyimlar.ts';
 import { andozadan3D } from './lib/kiyim2d.ts';
 import { ModelLab } from './components/ModelLab.tsx';
+import { ModelYaratish } from './components/ModelYaratish.tsx';
 import { glbYukla, glbManzil, glbTayyorla, glbBalandlik, manekenUla, GLB_MODELLAR } from './lib/glb.ts';
 
 /**
@@ -68,7 +69,7 @@ function build3D(
 }
 
 function Scene3D({
-  canvas, garment, color, preset, sahnaKalit, pieces, ozChizgan,
+  canvas, garment, color, preset, sahnaKalit, pieces, ozChizgan, manekenKorinadi = true,
 }: {
   canvas: HTMLCanvasElement;
   garment: GarmentType;
@@ -80,6 +81,8 @@ function Scene3D({
   pieces?: PatternPiece[];
   /** Foydalanuvchi o'zi chizdimi? `false` — GLB model ustuvor */
   ozChizgan?: boolean;
+  /** Maneken ko'rinsinmi (3D dagi ikonka bilan almashadi) */
+  manekenKorinadi?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   /* WebGL mavjud bo'lmasa — butun sahifa qulamasligi uchun holat */
@@ -205,18 +208,18 @@ function Scene3D({
            yuqori — aks holda maneken matoning orqasidan ko'rinmay
            qolishi mumkin. Chuqurlik testi o'chiq EMAS (maneken kiyim
            ichida turadi, to'g'ri kesishadi). */
-        manekenUla(tayyor.group, garment, () => bekor);
+        if (manekenKorinadi) manekenUla(tayyor.group, garment, () => bekor);
       });
     } else {
       /* ── GLB YO'Q (procedural yoki chizilgan andoza) ──
          Ilgari bu tarmoqda maneken umuman qo'shilmasdi: `shirt` va
          `shorts_chain` yalang'och osilib qolardi. Endi bir xil
          yordamchi orqali ulanadi. */
-      manekenUla(s.grp, garment, () => bekor);
+      if (manekenKorinadi) manekenUla(s.grp, garment, () => bekor);
     }
 
     return () => { bekor = true; };
-  }, [garment, color, sahnaKalit, pieces, ozChizgan]);
+  }, [garment, color, sahnaKalit, pieces, ozChizgan, manekenKorinadi]);
   /* WebGL ishlamasa — chiroyli fallback (sahifa oq bo'lib qolmaydi) */
   /* Ko'rinish presetlari (old / yon / orqa) */
   useEffect(() => {
@@ -1729,7 +1732,105 @@ export function Studio({
             </div>
 
             {/* Canvas — markazlashtirilgan artboard */}
-            <div className="relative flex-1 overflow-hidden bg-cad-bg">
+            {/* ── 3D ASOSIY SAHNA ──
+                «3D ko'rinishga keltirish» bosilganda 2D chizma o'rnini
+                shu egallaydi: katta, to'liq balandlikdagi 3D ko'rinish.
+                Kichik panelda manekenni ko'rish noqulay edi. */}
+            {store.korinishRejimi === "3d" && (
+              <div className="relative flex-1 overflow-hidden bg-gradient-to-b from-[#1a1f28] via-cad-panel to-cad-deep">
+                <Scene3D
+                  canvas={sharedCanvas!}
+                  garment={store.garmentType}
+                  color={store.fabricColorHex}
+                  preset={preset}
+                  sahnaKalit={sahnaKaliti}
+                  pieces={store.pieces}
+                  ozChizgan={store.ozChizgan}
+                  manekenKorinadi={store.manekenKorinadi}
+                />
+
+                {/* Yuqori chap: 2D ga qaytish */}
+                <button
+                  onClick={() => store.ikkiOlchamgaOt()}
+                  className="smooth absolute left-3 top-3 z-30 flex items-center gap-1.5 rounded-md border border-cad-line-2/60 bg-black/70 px-2.5 py-1.5 backdrop-blur hover:bg-black/90"
+                  title="2D chizmaga qaytish"
+                >
+                  <Icon name="pencil" className="h-3 w-3 text-cad-text" />
+                  <span className="idx text-[9px] font-bold uppercase tracking-[0.08em] text-cad-text">
+                    2D chizma
+                  </span>
+                </button>
+
+                {/* Yuqori o'ng: maneken bilan / manikensiz (ikonka) */}
+                <button
+                  onClick={() => store.manekenAlmashtir()}
+                  className={`smooth absolute right-3 top-3 z-30 flex h-8 w-8 items-center justify-center rounded-md border backdrop-blur ${
+                    store.manekenKorinadi
+                      ? "border-accent-bright/60 bg-accent-bright/20 text-accent-bright"
+                      : "border-cad-line-2/60 bg-black/70 text-cad-faint"
+                  }`}
+                  title={store.manekenKorinadi ? "Manekenni yashirish" : "Manekenni ko'rsatish"}
+                  aria-label={store.manekenKorinadi ? "Manekenni yashirish" : "Manekenni ko'rsatish"}
+                  aria-pressed={store.manekenKorinadi}
+                >
+                  <Icon name="users" className="h-4 w-4" />
+                </button>
+
+                {/* Pastda: ko'rinish presetlari */}
+                <div className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-cad-line-2/60 bg-black/70 p-0.5 backdrop-blur">
+                  {[
+                    { nom: "Old", y: 0, x: 0.05 },
+                    { nom: "Yon", y: Math.PI / 2, x: 0.05 },
+                    { nom: "Orqa", y: Math.PI, x: 0.05 },
+                    { nom: "Aylanish", y: -0.5, x: 0.1 },
+                  ].map((k) => (
+                    <button
+                      key={k.nom}
+                      onClick={() => korinishTanla(k.nom, k.y, k.x)}
+                      className="idx h-6 rounded px-2 text-[9px] font-semibold text-cad-text smooth hover:bg-white/10"
+                    >
+                      {k.nom}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Animatsiya — model yaratilmoqda */}
+                {store.modelYaratilmoqda && (
+                  <ModelYaratish
+                    nom={GARMENTS[store.garmentType]?.labelUz}
+                    tugadi={() => store.modelTayyor()}
+                  />
+                )}
+              </div>
+            )}
+
+            <div className={`relative flex-1 overflow-hidden bg-cad-bg ${store.korinishRejimi === "3d" ? "hidden" : ""}`}>
+              {/* ── 2D SARLAVHA ──
+                  Foydalanuvchi avval chizmani ko'radi, tayyor bo'lgach
+                  «3D ko'rinishga keltirish» tugmasini bosadi. */}
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-3 py-2">
+                <div className="pointer-events-auto flex items-center gap-1.5 rounded-md border border-cad-line-2/60 bg-black/70 px-2 py-1 backdrop-blur">
+                  <Icon name="pencil" className="h-2.5 w-2.5 text-cad-text" />
+                  <span className="idx text-[8px] font-bold uppercase tracking-[0.12em] text-cad-text">
+                    2D chizma
+                  </span>
+                  <span className="idx text-[8px] text-cad-faint">
+                    {store.pieces.length} bo'lak
+                  </span>
+                </div>
+
+                <button
+                  onClick={() => { store.uchOlchamgaOt(); }}
+                  className="pointer-events-auto smooth flex items-center gap-1.5 rounded-md border border-accent-bright/50 bg-accent-bright/15 px-2.5 py-1 text-accent-bright hover:bg-accent-bright/25"
+                  title="Chizmani 3D modelga aylantirish"
+                >
+                  <Icon name="box" className="h-3 w-3" />
+                  <span className="idx text-[9px] font-bold uppercase tracking-[0.08em]">
+                    3D ko&apos;rinishga keltirish
+                  </span>
+                </button>
+              </div>
+
               <div className="absolute inset-0 flex items-center justify-center p-5">
                 <div
                   className="relative overflow-hidden rounded-sm shadow-[0_28px_72px_-20px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.07)]"
@@ -1868,7 +1969,13 @@ export function Studio({
 
           {/* 3D ko'rinish — Model Lab ga kattalashtirish mumkin */}
           <div className="relative h-[200px] shrink-0 overflow-hidden border-b border-cad-line bg-gradient-to-b from-[#1e232c] via-cad-panel to-cad-deep">
-            {sharedCanvas && (
+            {/* «Model yaratilmoqda» — 2D dan o'tilganda 5–7 s animatsiya.
+                Sahna bo'sh qolmaydi va 120 000 uchburchakli GLB
+                yuklanayotganda foydalanuvchi nima bo'layotganini ko'radi. */}
+            {/* Kichik panel FAQAT 2D rejimida.
+                Bir `sharedCanvas` ni ikki `Scene3D` birga ishlatsa,
+                ikkalasi ham WebGL kontekstini o'zgartirib sahna buziladi. */}
+            {sharedCanvas && store.korinishRejimi === "2d" && (
               <Scene3D
                 canvas={sharedCanvas}
                 garment={store.garmentType}
@@ -1877,6 +1984,7 @@ export function Studio({
                 sahnaKalit={sahnaKaliti}
                 pieces={store.pieces}
                 ozChizgan={store.ozChizgan}
+                manekenKorinadi={store.manekenKorinadi}
               />
             )}
 
@@ -1888,16 +1996,29 @@ export function Studio({
               title="Model Lab — to'liq ekran"
             />
 
-            <div className="pointer-events-none absolute left-2 top-2 z-20 flex items-center gap-1.5 rounded-md border border-cad-line-2/60 bg-black/60 px-2 py-1 backdrop-blur">
-              <span className="h-1.5 w-1.5 rounded-full bg-accent-bright led" />
-              <span className="idx text-[8px] font-bold uppercase tracking-[0.12em] text-cad-text">3D real vaqt</span>
-            </div>
+            <button
+              onClick={() => store.ikkiOlchamgaOt()}
+              className="smooth pointer-events-auto absolute left-2 top-2 z-30 flex items-center gap-1.5 rounded-md border border-cad-line-2/60 bg-black/60 px-2 py-1 backdrop-blur hover:bg-black/80"
+              title="2D chizmaga qaytish"
+            >
+              <Icon name="pencil" className="h-2.5 w-2.5 text-cad-text" />
+              <span className="idx text-[8px] font-bold uppercase tracking-[0.12em] text-cad-text">2D</span>
+            </button>
 
-            {/* Kattalashtirish belgisi */}
-            <div className="pointer-events-none absolute right-2 top-2 z-20 flex h-6 items-center gap-1 rounded-md border border-cad-line-2/60 bg-black/60 px-2 backdrop-blur">
-              <Icon name="box" className="h-3 w-3 text-cad-text" />
-              <span className="idx text-[8px] font-bold uppercase tracking-[0.1em] text-cad-text">Lab</span>
-            </div>
+            {/* Maneken bilan / manikensiz — ikonka, joy egallamaydi */}
+            <button
+              onClick={(e) => { e.stopPropagation(); store.manekenAlmashtir(); }}
+              className={`smooth absolute right-2 top-2 z-30 flex h-6 w-6 items-center justify-center rounded-md border backdrop-blur ${
+                store.manekenKorinadi
+                  ? "border-accent-bright/60 bg-accent-bright/20 text-accent-bright"
+                  : "border-cad-line-2/60 bg-black/60 text-cad-faint"
+              }`}
+              title={store.manekenKorinadi ? "Manekenni yashirish" : "Manekenni ko'rsatish"}
+              aria-label={store.manekenKorinadi ? "Manekenni yashirish" : "Manekenni ko'rsatish"}
+              aria-pressed={store.manekenKorinadi}
+            >
+              <Icon name="users" className="h-3 w-3" />
+            </button>
 
             <div className="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-cad-line-2/60 bg-black/60 p-0.5 backdrop-blur">
               {[
@@ -2613,6 +2734,7 @@ export function Studio({
           yopish={() => setLabOchiq(false)}
           pieces={store.pieces}
           ozChizgan={store.ozChizgan}
+          manekenKorinadi={store.manekenKorinadi}
           garment={store.garmentType}
           rang={store.fabricColorHex}
           matoNomi={store.fabricColorName}

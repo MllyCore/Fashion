@@ -107,6 +107,19 @@ t("maneken fayli diskda", () => {
   const f = new URL("../public/models/mannequin.glb", import.meta.url);
   shart(existsSync(f), "mannequin.glb yo'q");
 });
+t("har kiyim manekenga moslashadi (yelka eni)", () => {
+  shart(/export function manekenKiyimMos/.test(glb), "manekenKiyimMos yo'q");
+  shart(/KIYIM_SOZLAMA/.test(glb), "har kiyim sozlamasi yo'q");
+  /* A-pozadagi jaketka en masshtabi qo'llanmasligi kerak —
+     aks holda kiyim kichrayib yo'qoladi (tekshirilgan xato). */
+  shart(/jacket:\s*\{\s*kengMasshtab:\s*1\.0\s*\}/.test(glb),
+    "jacket en masshtabidan himoyalanmagan");
+});
+t("2 ta model faqat kiyim, qolganlari manekenda", () => {
+  shart(/export function manekendaChiqadi/.test(glb), "manekendaChiqadi yo'q");
+  const taqiq = (glb.match(/kengMasshtab:\s*1\.0/g) || []).length;
+  shart(taqiq >= 2, "A-pozadagi modellar himoyalanmagan");
+});
 t("Studio va ModelLab manekenni ulaydi", () => {
   for (const f of ["src/studio/Studio.tsx", "src/studio/components/ModelLab.tsx"]) {
     const kod = readFileSync(resolve(ildiz, f), "utf8");
