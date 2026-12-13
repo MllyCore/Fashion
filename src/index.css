@@ -1,0 +1,281 @@
+@import "tailwindcss";
+
+@theme {
+  /* Ultra-Premium Palette */
+  --color-ink: #020617;          /* Deep Space Black */
+  --color-ink-soft: #0f172a;     /* Midnight Navy */
+  --color-gold: #f59e0b;         /* Professional Gold */
+  --color-gold-deep: #b45309;    /* Deep Amber */
+  --color-paper: #ffffff;        /* Pure White */
+  --color-surface: #f8fafc;      /* Light Gray Surface */
+  --color-border: #f1f5f9;       /* Delicate Border */
+  --color-border-pro: #e2e8f0;   /* Stronger Border */
+  --color-accent: #3b82f6;       /* System Accent */
+  --color-ok: #10b981;           /* Emerald Success */
+  --color-warning: #f43f5e;      /* Error Rose */
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    letter-spacing: -0.011em;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+}
+
+/* ——— Smooth Interactions ——— */
+.transition-pro {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.shadow-pro {
+  shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+
+.shadow-card {
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 20px 25px -5px rgba(0, 0, 0, 0.02), 0 10px 10px -5px rgba(0, 0, 0, 0.01);
+}
+
+/* ——— Glass-like CAD effects ——— */
+.glass-blur {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.glass-dark {
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ——— Custom Scrollbars ——— */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 20px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.dark-panel ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+/* ——— Key Animations ——— */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-slide-up {
+  animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.tnum { font-variant-numeric: tabular-nums; }
+
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #1e293b;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+}
+
+/* ——— Premium Transitions ——— */
+.transition-smooth {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ——— Glassmorphism Effect ——— */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+/* ——— Professional CAD Scrollbars ——— */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Dark version for Studio */
+.dark-panel ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+.dark-panel ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* ——— Animations ——— */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out forwards;
+}
+
+.tnum { font-variant-numeric: tabular-nums; }
+
+
+/* Raqamlar doim tabular — TexFlow qoidasi */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.idx {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bosma varaq teksturasi — juda nozik shovqin */
+.sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: radial-gradient(#cbd5e1 0.5px, transparent 0.5px);
+  background-size: 4px 4px;
+  mix-blend-mode: multiply;
+}
+
+@keyframes tf-slide {
+  from {
+    opacity: 0;
+    transform: translateY(10px) translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) translateX(0);
+  }
+}
+.toast-in {
+  animation: tf-slide 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@keyframes tf-run {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+.runner {
+  animation: tf-run 2.6s linear infinite;
+}
+
+@keyframes tf-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0.25;
+  }
+}
+.led {
+  animation: tf-blink 1.8s steps(1, end) infinite;
+}
+
+@keyframes tf-scan {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(1000%);
+  }
+}
+.scan {
+  animation: tf-scan 4.5s linear infinite;
+}
+
+::selection {
+  background: #d97706;
+  color: #fff;
+}
+
+*:focus-visible {
+  outline: 2px solid #d97706;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ——— Professional CAD Scrollbars ——— */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #475569;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* Dark mode scrollbars for CAD inner panels */
+.dark-panel ::-webkit-scrollbar-thumb {
+  background: #1e293b;
+}
+.dark-panel ::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
