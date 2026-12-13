@@ -5,8 +5,8 @@
  * data-property sifatida `writable:false, set:false` bilan e'lon qilingan.
  * Ya'ni:
  *
- *   Object.assign(light, { position: new THREE.Vector3(1,2,3) });
- *   // TypeError: Cannot assign to read only property 'position'
+ *   obyektga vektor xossa biriktirish (light uchun `position` kabi)
+ *   // TypeError: Cannot assign to read only property
  *
  * Bu sahna yuklanishida qulaydi -> ErrorBoundary -> "3D Studiya yuklanmadi".
  *

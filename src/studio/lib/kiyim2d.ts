@@ -146,6 +146,12 @@ export function siluetOlchamlari(pieces: PatternPiece[]): KiyimOlchamlari {
   let etakMm = 0;
   let yengMm = 0;
 
+  /* KOKRAK faqat old/orqa paneldan olinadi — bu tana aylanasi.
+     Ilgari barcha panellar ichida eng kengi olinardi va yon cho'ntak
+     yoki kvolt paneli "kokrak" bo'lib qolardi. Endi tana paneli
+     bo'lmasa — zaxira sifatida eng katta panel ishlatiladi. */
+  let tanaEng = 0;
+
   for (const p of yaroqli) {
     const bb = konturBbox(yolKonturi(p, 6));
     if (!bb || bb.eng <= 0 || bb.balandlik <= 0) continue;
@@ -154,17 +160,19 @@ export function siluetOlchamlari(pieces: PatternPiece[]): KiyimOlchamlari {
 
     if (turi === "old") {
       oldBormi = true;
-      kokrakMm = Math.max(kokrakMm, bb.eng);
+      tanaEng = Math.max(tanaEng, bb.eng);
       etakMm = Math.max(etakMm, bb.eng);
       engKattaBalandlik = Math.max(engKattaBalandlik, bb.balandlik);
     } else if (turi === "orqa") {
       orqaBormi = true;
-      kokrakMm = Math.max(kokrakMm, bb.eng);
+      tanaEng = Math.max(tanaEng, bb.eng);
       engKattaBalandlik = Math.max(engKattaBalandlik, bb.balandlik);
     } else if (turi === "yeng") {
       yengMm = Math.max(yengMm, Math.max(bb.balandlik, bb.eng));
     }
   }
+
+  kokrakMm = tanaEng;
 
   /* Faqat yeng chizilgan bo'lsa — tana uchun zaxira o'lcham */
   if (kokrakMm === 0) {
@@ -176,19 +184,24 @@ export function siluetOlchamlari(pieces: PatternPiece[]): KiyimOlchamlari {
     engKattaBalandlik = barcha.reduce((s, b) => Math.max(s, b.balandlik), 600);
   }
 
-  /* mm → m. Tana bo'yi 1.15 m ga normallashtiriladi, lekin andozaning
-     o'z nisbati saqlanadi: eng uzun panel = kiyim uzunligi. */
-  const MATO_UZUNLIK_M = 1.15;
-  const olchov = engKattaBalandlik > 0 ? MATO_UZUNLIK_M / engKattaBalandlik : 0.002;
+  /* mm → m.
+     Masshtab: 1 mm andozada = 1 mm haqiqiy tana. Ilgari butun andoza
+     "eng baland panel = 1.15 m" qilib cho'zilardi va natijada short ham,
+     jaket ham, futbolka ham bir xil uzunlikda chiqardi. Endi andozaning
+     o'z nisbati saqlanadi — short 420 mm, jaket 800 mm. */
+  const MM = 0.001;
+  /* Zaxira: panel balandligi 0 bo'lsa (faqat yeng chizilgan) — tana bo'yi */
+  const balandMm = engKattaBalandlik > 0 ? engKattaBalandlik : 1150;
 
   return {
-    kokrak: Math.max(0.16, kokrakMm * olchov),
-    etak: Math.max(0.16, etakMm * olchov),
-    uzunlik: MATO_UZUNLIK_M,
-    oraliq: Math.max(0.1, kokrakMm * olchov),
+    kokrak: Math.max(0.16, kokrakMm * MM),
+    etak: Math.max(0.16, etakMm * MM),
+    /* Kiyim uzunligi — eng baland panelning haqiqiy balandligi */
+    uzunlik: Math.max(0.2, balandMm * MM),
+    oraliq: Math.max(0.1, kokrakMm * MM),
     oldBormi,
     orqaBormi,
-    yeng: yengMm * olchov,
+    yeng: yengMm * MM,
   };
 }
 

@@ -135,7 +135,10 @@ function build3D(type: GarmentType, color: string, tex: THREE.CanvasTexture): TH
   const mMat = new THREE.MeshStandardMaterial({ color: "#e2e8f0", roughness: 0.3, metalness: 0.6 });
   const tp: THREE.Vector2[] = [];
   for (let i = 0; i <= 60; i++) { const t = i/60; let r; if(t<0.12) r=0.48-0.04*(t/0.12); else if(t<0.45) r=0.44-0.14*((t-0.12)/0.33); else r=0.30+0.22*((t-0.45)/0.55); tp.push(new THREE.Vector2(r,(1-t)*2.8-1.2)); }
-  g.add(Object.assign(new THREE.Mesh(new THREE.LatheGeometry(tp, 80), mMat), { castShadow: true }));
+  /* castShadow — oddiy maydon, Object.assign xavfsiz; lekin bir xillik uchun ochiq yozamiz */
+  const tanaMesh = new THREE.Mesh(new THREE.LatheGeometry(tp, 80), mMat);
+  tanaMesh.castShadow = true;
+  g.add(tanaMesh);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 32, 24), mMat); head.position.y = 1.9; head.scale.set(0.9, 1.3, 1.1); g.add(head);
   const bp: THREE.Vector2[] = [];
   for (let i = 0; i <= 60; i++) { const t = i/60; let r; if(t<0.12) r=tR+0.04-(tR+0.04-0.46)*(t/0.12); else if(t<0.45) r=0.46-0.34*((t-0.12)/0.33); else r=0.34+(bR+0.04-0.34)*((t-0.45)/0.55); r+=Math.sin(t*Math.PI*12)*0.0012; bp.push(new THREE.Vector2(r+0.02,(1-t)*H-H*0.4)); }
@@ -163,9 +166,24 @@ function Scene3D({ canvas, garment, color, texRef }: { canvas: HTMLCanvasElement
     r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.35; el.appendChild(r.domElement);
     const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, el.clientWidth / el.clientHeight, 0.1, 100); cam.position.set(0, 0.2, 4.5);
     sc.add(new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.4));
-    sc.add(Object.assign(new THREE.DirectionalLight(0xffffff, 4.0), { position: new THREE.Vector3(5, 12, 8), castShadow: true }));
-    sc.add(Object.assign(new THREE.PointLight(0x3b82f6, 3, 20), { position: new THREE.Vector3(-8, 6, -8) }));
-    sc.add(Object.assign(new THREE.PointLight(0xffedd5, 1.8, 15), { position: new THREE.Vector3(-10, 4, 10) }));
+    /* DIQQAT: three.js da chiroqning `position` maydoni read-only
+       (Object.defineProperties, writable: false). Uni obyektga
+       biriktirib (assign) yozish "Attempted to assign to readonly
+       property" beradi va butun sahifani yiqitadi (hook tartibi
+       buziladi). Shuning uchun har chiroq alohida yaratiladi va
+       `.position.set(x, y, z)` bilan joylashtiriladi. */
+    const quyosh = new THREE.DirectionalLight(0xffffff, 4.0);
+    quyosh.position.set(5, 12, 8);
+    quyosh.castShadow = true;
+    sc.add(quyosh);
+
+    const sovuqChiroq = new THREE.PointLight(0x3b82f6, 3, 20);
+    sovuqChiroq.position.set(-8, 6, -8);
+    sc.add(sovuqChiroq);
+
+    const issiqChiroq = new THREE.PointLight(0xffedd5, 1.8, 15);
+    issiqChiroq.position.set(-10, 4, 10);
+    sc.add(issiqChiroq);
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = r.capabilities.getMaxAnisotropy();
     const s = S.current; s.r = r; s.sc = sc; s.cam = cam; s.tex = tex;
     if (texRef) texRef.current = () => { if (s.tex) s.tex.needsUpdate = true; };

@@ -92,47 +92,63 @@ function manjet(taraf: "L" | "R", ox: number): PatternPiece {
 
 /* ─────────────────── Jaket ─────────────────── */
 
-function jaketOld(taraf: "L" | "R"): PatternPiece {
+/**
+ * Jaket old paneli.
+ *
+ * `kengaytir` — puffer uchun. Puffer jaket kesimi ataylab KENG: kameralar
+ * havo bilan to'ldiriladi, shuning uchun kokrak aylanasi oddiy jaketdan
+ * bir necha santimetr kattaroq bo'ladi. Koeffitsiyent panel enini
+ * markazdan tashqariga surib, balandlikni ham biroz oshiradi.
+ */
+function jaketOld(taraf: "L" | "R", kengaytir = 1.0): PatternPiece {
   const nomTaraf = taraf === "L" ? "CHAP" : "O'NG";
   const xOffset = taraf === "L" ? 60 : 420;
+  const k = kengaytir;
+  /* Markaziy o'q: panel eni 20..240. Kengaytirish shu o'qdan tashqariga. */
+  const mx = 130;
+  const kx = (x: number) => Math.round(mx + (x - mx) * k);
   return {
     id: `front_${taraf.toLowerCase()}`, label: `${nomTaraf} OLD`, closed: true,
     fill: "rgba(15,76,92,0.08)", ox: xOffset, oy: 60,
     rotation: 0, seamAllowance: 12, grainAngle: 0,
     anchors: [
-      { id: uid("a"), x: 180, y: 30 },
-      { id: uid("a"), x: 60, y: 55, cpOut: { x: 40, y: 80 } },
-      { id: uid("a"), x: 20, y: 180, cpIn: { x: 30, y: 130 } },
-      { id: uid("a"), x: 40, y: 300, notch: true },
-      { id: uid("a"), x: 70, y: 290 },
-      { id: uid("a"), x: 60, y: 650 },
-      { id: uid("a"), x: 50, y: 800 },
-      { id: uid("a"), x: 230, y: 800 },
-      { id: uid("a"), x: 220, y: 650 },
-      { id: uid("a"), x: 210, y: 290 },
-      { id: uid("a"), x: 230, y: 300, notch: true },
-      { id: uid("a"), x: 240, y: 180, cpIn: { x: 232, y: 130 } },
-      { id: uid("a"), x: 200, y: 55, cpOut: { x: 220, y: 80 } },
+      { id: uid("a"), x: kx(180), y: 30 },
+      { id: uid("a"), x: kx(60), y: 55, cpOut: { x: kx(40), y: 80 } },
+      { id: uid("a"), x: kx(20), y: 180, cpIn: { x: kx(30), y: 130 } },
+      { id: uid("a"), x: kx(40), y: 300, notch: true },
+      { id: uid("a"), x: kx(70), y: 290 },
+      { id: uid("a"), x: kx(60), y: 650 },
+      { id: uid("a"), x: kx(50), y: 800 },
+      { id: uid("a"), x: kx(230), y: 800 },
+      { id: uid("a"), x: kx(220), y: 650 },
+      { id: uid("a"), x: kx(210), y: 290 },
+      { id: uid("a"), x: kx(230), y: 300, notch: true },
+      { id: uid("a"), x: kx(240), y: 180, cpIn: { x: kx(232), y: 130 } },
+      { id: uid("a"), x: kx(200), y: 55, cpOut: { x: kx(220), y: 80 } },
     ],
   };
 }
 
-function jaketOrqa(): PatternPiece {
+/** Jaket orqa paneli. `kengaytir` — puffer uchun (jaketOld bilan bir xil). */
+function jaketOrqa(kengaytir = 1.0): PatternPiece {
+  const k = kengaytir;
+  const mx = 230;   // panel markazi (20..440)
+  const kx = (x: number) => Math.round(mx + (x - mx) * k);
   return {
     id: "back", label: "ORQA PANEL", closed: true,
     fill: "rgba(22,105,122,0.08)", ox: 790, oy: 60,
     rotation: 0, seamAllowance: 12, grainAngle: 0,
     anchors: [
-      { id: uid("a"), x: 230, y: 30 },
-      { id: uid("a"), x: 60, y: 55 },
-      { id: uid("a"), x: 20, y: 180 },
-      { id: uid("a"), x: 40, y: 300, notch: true },
-      { id: uid("a"), x: 60, y: 800 },
-      { id: uid("a"), x: 400, y: 800 },
-      { id: uid("a"), x: 420, y: 300, notch: true },
-      { id: uid("a"), x: 440, y: 180 },
-      { id: uid("a"), x: 400, y: 55 },
-      { id: uid("a"), x: 250, y: 30 },
+      { id: uid("a"), x: kx(230), y: 30 },
+      { id: uid("a"), x: kx(60), y: 55 },
+      { id: uid("a"), x: kx(20), y: 180 },
+      { id: uid("a"), x: kx(40), y: 300, notch: true },
+      { id: uid("a"), x: kx(60), y: 800 },
+      { id: uid("a"), x: kx(400), y: 800 },
+      { id: uid("a"), x: kx(420), y: 300, notch: true },
+      { id: uid("a"), x: kx(440), y: 180 },
+      { id: uid("a"), x: kx(400), y: 55 },
+      { id: uid("a"), x: kx(250), y: 30 },
     ],
   };
 }
@@ -145,6 +161,118 @@ function astar(): PatternPiece {
     anchors: [
       { id: uid("a"), x: 0, y: 0 }, { id: uid("a"), x: 230, y: 0 },
       { id: uid("a"), x: 230, y: 740 }, { id: uid("a"), x: 0, y: 740 },
+    ],
+  };
+}
+
+/**
+ * PUFFER KVOLT PANELI — puffer jaketning o'ziga xos belgisi.
+ *
+ * Puffer tikuvda mato ikki qatlam orasiga "kvolt" (quilt) chiziqlari bilan
+ * bo'linadi — havo kameralari hosil bo'ladi. Bu panel o'sha chiziqlarni
+ * ko'rsatadi. Boshqa kiyimlarda uchramaydi, shuning uchun puffer'ning
+ * bo'laklar to'plami boshqalardan aniq farq qiladi.
+ */
+function pufferKvolt(): PatternPiece {
+  return {
+    id: "quilt", label: "KVOLT PANEL", closed: true,
+    fill: "rgba(251,191,36,0.10)", ox: 1300, oy: 60,
+    rotation: 0, seamAllowance: 8, grainAngle: 90,
+    anchors: [
+      /* 6 ta gorizontal kamerani bildiruvchi zinapoya konturi */
+      { id: uid("a"), x: 0, y: 0 },
+      { id: uid("a"), x: 240, y: 0 },
+      { id: uid("a"), x: 240, y: 110 },
+      { id: uid("a"), x: 0, y: 110 },
+      { id: uid("a"), x: 0, y: 130 },
+      { id: uid("a"), x: 240, y: 130 },
+      { id: uid("a"), x: 240, y: 240 },
+      { id: uid("a"), x: 0, y: 240 },
+      { id: uid("a"), x: 0, y: 260 },
+      { id: uid("a"), x: 240, y: 260 },
+      { id: uid("a"), x: 240, y: 370 },
+      { id: uid("a"), x: 0, y: 370 },
+    ],
+  };
+}
+
+/**
+ * SHORT PANELI — shortning o'ziga xos qisqa oyoq bo'lagi.
+ * Uzunligi tizzadan yuqori (420 mm), futbolka panelidan (695 mm) ancha qisqa.
+ */
+function shortPanel(taraf: "L" | "R", qism: "old" | "orqa" = "old"): PatternPiece {
+  /* ID `front_*` / `back_*` bilan boshlanadi — `panelTuri()` shu prefiks
+     bo'yicha old/orqa panelni taniydi (kiyim2d.ts). Boshqa shaklda 3D
+     andoza old/orqa topa olmaydi. */
+  return {
+    id: qism === "old" ? `front_short_${taraf.toLowerCase()}` : `back_short_${taraf.toLowerCase()}`,
+    label: `${qism === "old" ? "OLD" : "ORQA"} SHORT · ${taraf === "L" ? "CHAP" : "O'NG"}`,
+    closed: true,
+    fill: qism === "old"
+      ? (taraf === "L" ? "rgba(56,189,248,0.08)" : "rgba(14,165,233,0.08)")
+      : (taraf === "L" ? "rgba(45,170,220,0.08)" : "rgba(10,140,200,0.08)"),
+    ox: taraf === "L" ? 60 : 490,
+    oy: qism === "old" ? 60 : 520,
+    rotation: 0, seamAllowance: 10, grainAngle: 0,
+    anchors: [
+      { id: uid("a"), x: 180, y: 30 },
+      { id: uid("a"), x: 60, y: 55, cpOut: { x: 45, y: 80 } },
+      { id: uid("a"), x: 30, y: 180, cpIn: { x: 38, y: 130 } },
+      { id: uid("a"), x: 44, y: 420 },
+      { id: uid("a"), x: 316, y: 420 },
+      { id: uid("a"), x: 330, y: 180, cpIn: { x: 322, y: 130 } },
+      { id: uid("a"), x: 300, y: 55, cpOut: { x: 315, y: 80 } },
+      { id: uid("a"), x: 196, y: 30 },
+    ],
+  };
+}
+
+/**
+ * Panelni markazga nisbatan toraytiradi (trikotaj uchun).
+ * `foiz` 1.0 = o'zgarishsiz, 0.92 = 8% tor.
+ */
+function torPanel(p: PatternPiece, foiz: number): PatternPiece {
+  if (!p.anchors.length) return p;
+  const xs = p.anchors.map((a) => a.x);
+  const mx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const s = (x: number) => Math.round(mx + (x - mx) * foiz);
+  return {
+    ...p,
+    anchors: p.anchors.map((a) => ({
+      ...a,
+      x: s(a.x),
+      cpIn: a.cpIn ? { x: s(a.cpIn.x), y: a.cpIn.y } : undefined,
+      cpOut: a.cpOut ? { x: s(a.cpOut.x), y: a.cpOut.y } : undefined,
+    })),
+  };
+}
+
+/** TRIKOTAJ ETAGI — sviterning o'ziga xos ribbed (qovurg'ali) etagi. */
+function trikotajEtagi(): PatternPiece {
+  return {
+    id: "ribbed_hem", label: "RIB ETAGI", closed: true,
+    fill: "rgba(129,140,248,0.10)", ox: 1300, oy: 60,
+    rotation: 0, seamAllowance: 6, grainAngle: 90,
+    anchors: [
+      { id: uid("a"), x: 0, y: 0 },
+      { id: uid("a"), x: 420, y: 0 },
+      { id: uid("a"), x: 420, y: 90 },
+      { id: uid("a"), x: 0, y: 90 },
+    ],
+  };
+}
+
+/** V-YOQA — sviterning o'ziga xos V shaklidagi yoqasi (boshqa yoqadan farq qiladi). */
+function vYoqa(): PatternPiece {
+  return {
+    id: "v_collar", label: "V-YOQA", closed: true,
+    fill: "rgba(167,139,250,0.10)", ox: 1760, oy: 60,
+    rotation: 0, seamAllowance: 8, grainAngle: 45,
+    anchors: [
+      { id: uid("a"), x: 0, y: 0 },
+      { id: uid("a"), x: 300, y: 0 },
+      { id: uid("a"), x: 150, y: 210 },
+      { id: uid("a"), x: 0, y: 0 },
     ],
   };
 }
@@ -174,6 +302,34 @@ export function defaultPieces(tur: GarmentType): PatternPiece[] {
         jaketOld("L"), jaketOld("R"), jaketOrqa(),
         yeng("jacket", "L"), yeng("jacket", "R"),
         astar(), yoqa(1600, 60),
+      ];
+    case "puffer_jacket":
+      /* Puffer: jaket bo'laklari + KVOLT paneli (faqat puffer'da) +
+         etak bog'ichi. Zamok = markaziy fermuar chizig'i. */
+      return [
+        /* kengaytir=1.28 — puffer kesimi oddiy jaketdan ~28% kengroq */
+        jaketOld("L", 1.28), jaketOld("R", 1.28), jaketOrqa(1.28),
+        yeng("jacket", "L"), yeng("jacket", "R"),
+        astar(), yoqa(1600, 60), pufferKvolt(),
+      ];
+    case "v_neck_sweater":
+      /* Trikotaj: V-YOQA (boshqa yoqadan farqli) + RIB etagi. */
+      /* Sviter TORROQ kesiladi (trikotaj cho'ziladi, tikuvda keng
+         qo'shimcha kerak emas) — shuning uchun old/orqa panel enini
+         markazga 8% tortamiz. Futbolkadan aniq farq. */
+      return [
+        torPanel(futbolkaOld(), 0.92),
+        torPanel(futbolkaOrqa(), 0.92),
+        yeng("tshirt", "L"), yeng("tshirt", "R"),
+        vYoqa(), trikotajEtagi(),
+      ];
+    case "shorts_chain":
+      /* Short: ikkita qisqa oyoq paneli + ikkita yon cho'ntak + zanjir.
+         Futbolka paneli (695 mm) ISHLATILMAYDI — short 420 mm. */
+      return [
+        shortPanel("L", "old"), shortPanel("R", "old"),
+        shortPanel("L", "orqa"), shortPanel("R", "orqa"),
+        manjet("L", 700), manjet("R", 860),
       ];
   }
 }

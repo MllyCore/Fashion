@@ -22,6 +22,8 @@ import { useAcademyStore, CERT_THRESHOLD } from "../modules/academy/store.ts";
 import { useProfilStore, boshHarflar } from "../modules/profile/store.ts";
 import { useUIStore } from "../shared/uiStore.ts";
 import { isBackendConnected } from "../shared/api.ts";
+import { GARMENTS } from "../shared/types.ts";
+import { useStudioStore } from "../studio/store.ts";
 
 /* ═══════════════════════════════════════════════════════════════
    SAHIFALAR
@@ -254,9 +256,20 @@ export default function App() {
         <XatolikChegarasi nom={meta.nom} key={sahifa} saqlanganHolatniTozala={sahifa === "studio"}>
           {sahifa === "studio" && (
             <Studio
-              loyihaSaqlash={(loyiha) => {
-                loyihaQosh(loyiha);
-                xabarKor("Loyiha saqlandi", `${loyiha.nom} → Profil`, "ok");
+              /* Studio faqat NOM qaytaradi (sahna uning o'zida).
+                 Qolgan maydonlarni jonli store'dan o'qiymiz — aks holda
+                 Profil'da kiyim turi va mato rangi bo'sh ko'rinardi. */
+              loyihaSaqlash={(nom) => {
+                const s = useStudioStore.getState();
+                loyihaQosh({
+                  nom,
+                  kiyimTuri: GARMENTS[s.garmentType].labelUz,
+                  matoRangNomi: s.fabricColorName,
+                  matoRangHex: s.fabricColorHex,
+                  jami: 0,
+                  bo_laklarSoni: s.pieces.length,
+                });
+                xabarKor("Loyiha saqlandi", `${nom} → Profil`, "ok");
               }}
             />
           )}
