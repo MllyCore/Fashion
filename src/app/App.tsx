@@ -167,6 +167,21 @@ export default function App() {
     xabarKor("Nusxa yaratildi", `${nusxa.nom} · asl loyiha o'zgarmadi`, "ok");
   };
 
+  /**
+   * O'Z loyihasini joyida tahrirlash — nusxa YARATMAYDI.
+   * Faqat muallifi o'zi bo'lgan loyihalar uchun (Loyihalar bo'limi tekshiradi).
+   */
+  const loyihaJoyida = (l: OmmaviyLoyiha) => {
+    if (!sahnaYaroqli(l.sahna)) {
+      xabarKor("Loyiha buzilgan", `${l.nom} — sahna ma'lumoti yaroqsiz`, "error");
+      return;
+    }
+    sahnaYuklash(l.sahna, { standartBolaklar: true });
+    setRejim({ tur: "tahrirlash", loyihaId: l.id, nom: l.nom });
+    setSahifa("studio");
+    xabarKor("Loyiha tahrirlashga ochildi", `${l.nom} · saqlash uni joyida yangilaydi`, "info");
+  };
+
   /** Yangi bo'sh loyiha */
   const yangiLoyiha = () => {
     setRejim({ tur: "yangi" });
@@ -366,6 +381,7 @@ export default function App() {
           {sahifa === "studio" && (
             <Studio
               rejim={rejim.tur}
+              loyihaId={rejim.loyihaId}
               loyihaNomi={rejim.nom}
               loyihaSaqlash={(nom) => loyihaniSaqlash(nom)}
               yangiLoyiha={yangiLoyiha}
@@ -378,6 +394,7 @@ export default function App() {
               muallifAvatar={profilRang}
               loyihaOchish={loyihaOch}
               loyihaTahrirlash={loyihaTahrirla}
+              loyihaJoyida={loyihaJoyida}
             />
           )}
           {sahifa === "dashboard" && <Dashboard ochish={setSahifa} />}
@@ -386,6 +403,7 @@ export default function App() {
             <Profil
               loyihaOchish={loyihaOch}
               loyihaTahrirlash={loyihaTahrirla}
+              loyihaJoyida={loyihaJoyida}
               loyihalarOchish={() => setSahifa("loyihalar")}
             />
           )}

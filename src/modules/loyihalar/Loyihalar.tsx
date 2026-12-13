@@ -13,6 +13,7 @@
 import { useState, useMemo } from "react";
 import { Icon, Badge, EmptyState, Alert } from "../../shared/ui.tsx";
 import { useUIStore } from "../../shared/uiStore.ts";
+import { KiyimSilueti, qorongRang, muqovaFoni } from "../../shared/KiyimSilueti.tsx";
 import {
   useLoyihalarStore,
   ommaviyLoyihalar,
@@ -40,6 +41,7 @@ export function Loyihalar({
   muallifAvatar,
   loyihaOchish,
   loyihaTahrirlash,
+  loyihaJoyida,
 }: {
   /** Joriy foydalanuvchi (profil store'dan) */
   muallif: string;
@@ -48,6 +50,8 @@ export function Loyihalar({
   loyihaOchish: (loyiha: OmmaviyLoyiha) => void;
   /** Loyihani nusxalab tahrirlash — yozish huquqi bilan */
   loyihaTahrirlash: (loyiha: OmmaviyLoyiha) => void;
+  /** O'z loyihasini joyida tahrirlash — nusxa yaratmaydi */
+  loyihaJoyida?: (loyiha: OmmaviyLoyiha) => void;
 }) {
   const loyihalar = useLoyihalarStore((s) => s.loyihalar);
   const nusxalash = useLoyihalarStore((s) => s.loyihaNusxalash);
@@ -207,6 +211,10 @@ export function Loyihalar({
             loyihaTahrirlash(tanlangan);
             setTanlangan(null);
           }}
+          onJoyida={() => {
+            (loyihaJoyida ?? loyihaTahrirlash)(tanlangan);
+            setTanlangan(null);
+          }}
           onNusxalash={() => {
             const nusxa = nusxalash(
               tanlangan.id,
@@ -249,8 +257,8 @@ function LoyihaKarta({
   onTahrirlash: () => void;
 }) {
   /* Mato rangidan gradient — vizual "muqova" */
-  const muqova = `linear-gradient(135deg, ${loyiha.matoRangHex} 0%, ${loyiha.matoRangHex}dd 55%, ${loyiha.matoRangHex}99 100%)`;
-  const qorong = isDark(loyiha.matoRangHex);
+  const muqova = muqovaFoni(loyiha.matoRangHex, loyiha.kiyimTuriKodi);
+  const qorong = qorongRang(loyiha.matoRangHex);
 
   return (
     <div className="group flex flex-col overflow-hidden rounded-xl border border-line bg-white shadow-apple smooth hover:border-accent/30 hover:shadow-apple-lg">
@@ -261,21 +269,19 @@ function LoyihaKarta({
         style={{ background: muqova }}
         aria-label={`${loyiha.nom} — batafsil`}
       >
-        {/* Kiyim silueti */}
-        <svg
-          viewBox="0 0 100 60"
-          className="absolute inset-0 h-full w-full p-4"
-          style={{ opacity: qorong ? 0.28 : 0.22 }}
-          aria-hidden
-        >
-          <path
-            d="M35 8 L20 16 L14 30 L22 33 L26 26 L26 54 L74 54 L74 26 L78 33 L86 30 L80 16 L65 8 Q50 16 35 8 Z"
-            fill="none"
-            stroke={qorong ? "#ffffff" : "#000000"}
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
-        </svg>
+        {/* Kiyim silueti — loyiha turiga mos (to'ldirilgan: muqova o'qiladi) */}
+        <KiyimSilueti
+          tur={loyiha.kiyimTuriKodi}
+          rang={qorong ? "#ffffff" : "#0b1220"}
+          opasiti={0.55}
+          toldirish={qorong ? "rgba(255,255,255,0.13)" : "rgba(11,18,32,0.07)"}
+          className="absolute inset-0 h-full w-full px-16 py-2.5"
+        />
+
+        {/* Kiyim turi — pastki chap burchakda, muqovada */}
+        <span className="idx absolute bottom-2 left-2 rounded bg-black/25 px-1.5 py-0.5 text-[7.5px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">
+          {loyiha.kiyimTuri}
+        </span>
 
         {/* Ommaviy belgisi */}
         <div className="absolute left-2 top-2 flex gap-1">
@@ -363,6 +369,7 @@ function LoyihaBatafsil({
   onYopish,
   onOchish,
   onTahrirlash,
+  onJoyida,
   onNusxalash,
   onOchir,
   onOmmaviylik,
@@ -371,7 +378,10 @@ function LoyihaBatafsil({
   meniki: boolean;
   onYopish: () => void;
   onOchish: () => void;
+  /** Nusxa yaratib tahrirlash */
   onTahrirlash: () => void;
+  /** O'z loyihasini joyida tahrirlash */
+  onJoyida: () => void;
   onNusxalash: () => void;
   onOchir: () => void;
   onOmmaviylik: () => void;
@@ -388,8 +398,16 @@ function LoyihaBatafsil({
         {/* Muqova */}
         <div
           className="relative h-36 shrink-0"
-          style={{ background: loyiha.matoRangHex }}
+          style={{ background: muqovaFoni(loyiha.matoRangHex, loyiha.kiyimTuriKodi) }}
         >
+          {/* Kiyim silueti — batafsil oynada kattaroq */}
+          <KiyimSilueti
+            tur={loyiha.kiyimTuriKodi}
+            rang={qorongRang(loyiha.matoRangHex) ? "#ffffff" : "#0b1220"}
+            opasiti={0.5}
+            toldirish={qorongRang(loyiha.matoRangHex) ? "rgba(255,255,255,0.12)" : "rgba(11,18,32,0.07)"}
+            className="absolute inset-y-0 right-6 h-full w-40"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
           <button
             onClick={onYopish}
@@ -499,13 +517,25 @@ function LoyihaBatafsil({
 
         {/* Pastki amallar */}
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-surface px-4 py-3">
-          <button
-            onClick={onTahrirlash}
-            className="smooth flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[11.5px] font-bold text-white hover:bg-accent-2"
-          >
-            <Icon name="edit" className="h-3 w-3" />
-            Tahrirlash (nusxa)
-          </button>
+          {meniki ? (
+            <button
+              onClick={onJoyida}
+              className="smooth flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[11.5px] font-bold text-white hover:bg-accent-2"
+              title="Saqlaganda shu loyihaning o'zi yangilanadi"
+            >
+              <Icon name="edit" className="h-3 w-3" />
+              Tahrirlash
+            </button>
+          ) : (
+            <button
+              onClick={onTahrirlash}
+              className="smooth flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[11.5px] font-bold text-white hover:bg-accent-2"
+              title="Profilga nusxa ko'chiriladi, asl loyiha o'zgarmaydi"
+            >
+              <Icon name="edit" className="h-3 w-3" />
+              Tahrirlash (nusxa)
+            </button>
+          )}
           <button
             onClick={onOchish}
             className="smooth flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-[11.5px] font-semibold text-ink hover:border-accent/40"
@@ -552,15 +582,3 @@ function LoyihaBatafsil({
   );
 }
 
-/* ─────────────────── Yordamchi: rang qorong'imi ─────────────────── */
-
-function isDark(hex: string): boolean {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return false;
-  const n = parseInt(m[1], 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
-  /* Nisbiy yorqinlik (WCAG) */
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.55;
-}

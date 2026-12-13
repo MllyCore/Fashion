@@ -16,6 +16,7 @@ import { CW, CH, SNAP, TX, TOOLS, DRAW_COLORS, type ToolId, type KorinishPreset 
 import { snap, polygonArea, totalPieceArea, bbox } from './lib/geometry.ts';
 import { drawPiece } from './lib/draw.ts';
 import { YorliqlarOynasi } from './components/YorliqlarOynasi.tsx';
+import { KiyimSilueti } from '../shared/KiyimSilueti.tsx';
 import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
 import { kiyimYasa, KIYIMLAR, ASOSIY_KIYIMLAR, type KiyimTuri } from './lib/kiyimlar.ts';
 
@@ -138,6 +139,7 @@ export interface SaqlanadiganLoyiha {
 export function Studio({
   rejim = "yangi",
   loyihaNomi,
+  loyihaId,
   loyihaSaqlash,
   yangiLoyiha,
   loyihalarOchish,
@@ -146,6 +148,8 @@ export function Studio({
   rejim?: "yangi" | "korish" | "tahrirlash";
   /** Ochiq loyiha nomi (sarlavhada ko'rsatiladi) */
   loyihaNomi?: string;
+  /** Ochiq loyiha ID si — autosave shu loyihaning kalitiga yozadi */
+  loyihaId?: string;
   /** Saqlash — faqat nom beriladi, sahna Studio'ning o'zidan olinadi */
   loyihaSaqlash?: (nom: string) => void;
   /** Yangi bo'sh loyiha */
@@ -352,7 +356,31 @@ export function Studio({
 
   /* ── Autosave: sahna localStorage ga har 1.5s da saqlanadi ── */
   const [oxirgiSaqlash, setOxirgiSaqlash] = useState<number | null>(null);
+  /* ══════════════ AUTOSAVE — HAR LOYIHA O'Z KALITI BILAN ══════════════
+     ILGARI: bitta global `atelier-os-sahna` kaliti butun ilova uchun edi.
+     Natijada A loyihasini ochgan odam B ning eskisini ko'rardi — hamma
+     loyihada «bitta model» ko'rinardi.
+
+     ENDI — ikki xil qoralama, ikkisi ham **loyihaga bog'langan**:
+
+       yangi loyiha                -> atelier-os-sahna
+       ochilgan loyiha (tahrirlash) -> atelier-os-sahna:<loyihaId>
+
+     «ko'rish» rejimida autosave UMUMAN ishlamaydi — boshqaning loyihasi
+     o'zgarib ketmasligi kerak.
+
+     Nega loyiha ochilganda ham yozamiz: foydalanuvchi tahrirlab, sahifani
+     yangilab qo'ysa — ishi yo'qolmasin. Qoralama FAQAT sahifa yangilanganda
+     (Studio qayta mount bo'lganda) «Tiklash» taklifi sifatida o'qiladi;
+     loyihani qayta ochish esa doim saqlangan holatdan boshlanadi — shu
+     sabab qoralamalar loyihalar orasida aralashmaydi. */
+  const sahnaKaliti = loyihaId
+    ? `atelier-os-sahna:${loyihaId}`
+    : "atelier-os-sahna";
+
   useEffect(() => {
+    if (rejim === "korish") return;   // faqat o'qish — yozmaymiz
+
     const t = setTimeout(() => {
       try {
         const data = {
@@ -363,20 +391,35 @@ export function Studio({
           garmentType: store.garmentType,
           fabricColorHex: store.fabricColorHex,
           fabricColorName: store.fabricColorName,
+          loyihaId: loyihaId ?? null,
           vaqt: Date.now(),
         };
-        localStorage.setItem("atelier-os-sahna", JSON.stringify(data));
+        localStorage.setItem(sahnaKaliti, JSON.stringify(data));
         setOxirgiSaqlash(Date.now());
       } catch { /* kvota to'lgan bo'lishi mumkin */ }
     }, 1500);
     return () => clearTimeout(t);
-  }, [store.pieces, store.strokes, store.sizes, store.garmentType, store.fabricColorHex, store.fabricColorName]);
+  }, [sahnaKaliti, loyihaId, rejim, store.pieces, store.strokes, store.sizes, store.garmentType, store.fabricColorHex, store.fabricColorName]);
 
-  /* ── Tiklash: faqat to'g'ri formatdagi sahnani yuklash ── */
+  /* ══════════════ TIKLASH — loyihaga BOG'LANGAN ══════════════
+     ILGARI: bu blok har safar global `atelier-os-sahna` ni o'qib, ochilgan
+     loyihaning ustidan yozardi — shu sabab hamma loyihada bitta sahna
+     ko'rinardi.
+
+     ENDI: faqat **shu sessiya** uchun tegishli kalit o'qiladi:
+       • yangi loyiha              -> `atelier-os-sahna`
+       • ochilgan loyiha (tahrir)  -> `atelier-os-sahna:<loyihaId>`
+     Qoralama ichidagi `loyihaId` ham tekshiriladi — boshqa loyihaning
+     qoralamasi hech qanday holatda yuklanmaydi.
+
+     «ko'rish» rejimida tiklash ishlamaydi — foydalanuvchi loyihani
+     aynan saqlangandek ko'rishi kerak. */
   const tiklandiRef = useRef(false);
   useEffect(() => {
     if (tiklandiRef.current) return;
     tiklandiRef.current = true;
+
+    if (rejim === "korish") return;
 
     /** Saqlangan ma'lumotni qat'iy tekshirish */
     const yaroqliBolak = (p: any): boolean =>
@@ -389,19 +432,25 @@ export function Studio({
       c && Array.isArray(c.points) && c.points.length >= 1 &&
       c.points.every((n: any) => Number.isFinite(n?.x) && Number.isFinite(n?.y));
 
+    const tozala = () => {
+      try { localStorage.removeItem(sahnaKaliti); } catch { /* noop */ }
+    };
+
     try {
-      const xom = localStorage.getItem("atelier-os-sahna");
+      const xom = localStorage.getItem(sahnaKaliti);
       if (!xom) return;
       const data = JSON.parse(xom);
 
-      /* Versiya eski yoki yo'q — tozalaymiz (migratsiya yo'q) */
-      if (data?.versiya !== 1) {
-        localStorage.removeItem("atelier-os-sahna");
-        return;
-      }
+      /* Versiya noto'g'ri — tozalaymiz (migratsiya yo'q) */
+      if (data?.versiya !== 1) { tozala(); return; }
+
+      /* Qoralama boshqa loyihaga tegishli — TEGMAYMIZ, o'chirmaymiz ham */
+      const egasi: string | null = data.loyihaId ?? null;
+      if (egasi !== (loyihaId ?? null)) return;
 
       const tozaBolaklar = Array.isArray(data.pieces) ? data.pieces.filter(yaroqliBolak) : [];
       const tozaChiziqlar = Array.isArray(data.strokes) ? data.strokes.filter(yaroqliChiziq) : [];
+      if (!tozaBolaklar.length && !tozaChiziqlar.length) return;
 
       /* Kiyim turi birinchi (u standart bo'laklarni yuklaydi) */
       if ((Object.keys(GARMENTS) as string[]).includes(data.garmentType)) {
@@ -412,15 +461,16 @@ export function Studio({
         store.setFabricColor(data.fabricColorHex, typeof data.fabricColorName === "string" ? data.fabricColorName : "Mato");
       }
       /* Bo'laklar va chiziqlar — validatsiyadan keyin */
-      if (tozaBolaklar.length) store.setPieces(tozaBolaklar);
+      store.setPieces(tozaBolaklar);
       tozaChiziqlar.forEach((st: any) => store.addStroke(st));
 
-      if (tozaBolaklar.length || tozaChiziqlar.length) {
-        ui.toast("Sahna tiklandi", "Oxirgi holatingiz yuklandi", "info");
-      }
+      ui.toast(
+        "Saqlanmagan tahrir tiklandi",
+        loyihaId ? "Bu loyihaning oxirgi qoralamasi yuklandi" : "Oxirgi holatingiz yuklandi",
+        "info"
+      );
     } catch {
-      /* Buzilgan ma'lumot — xavfsiz tozalash */
-      try { localStorage.removeItem("atelier-os-sahna"); } catch { /* noop */ }
+      tozala();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -2152,13 +2202,13 @@ export function Studio({
                       style={{ background: `linear-gradient(135deg, ${k.ranglar[0]} 0%, ${k.ranglar[1]} 55%, ${k.ranglar[2]} 100%)` }}
                       aria-label={`${k.nom} ni tanlash`}
                     >
-                      {/* Kiyim silueti */}
-                      <svg viewBox="0 0 100 60" className="h-full w-full p-3" style={{ opacity: 0.3 }}>
-                        <path
-                          d="M35 8 L20 16 L14 30 L22 33 L26 26 L26 54 L74 54 L74 26 L78 33 L86 30 L80 16 L65 8 Q50 16 35 8 Z"
-                          fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round"
-                        />
-                      </svg>
+                      {/* Kiyim silueti — har modelga o'z shakli */}
+                      <KiyimSilueti
+                        tur={k.id as GarmentType}
+                        rang="#ffffff"
+                        opasiti={0.42}
+                        className="h-full w-full p-3"
+                      />
                     </button>
 
                     <div className="p-2.5">
@@ -2219,6 +2269,12 @@ export function Studio({
                     }`}
                   >
                     <div className="flex items-center gap-1.5">
+                      <KiyimSilueti
+                        tur={k.id as GarmentType}
+                        rang={store.garmentType === k.id ? "#8ef0d0" : "#6b7280"}
+                        opasiti={1}
+                        className="h-5 w-5 shrink-0"
+                      />
                       <div className="flex gap-0.5">
                         {k.ranglar.map((r) => (
                           <span key={r} className="h-2.5 w-2.5 rounded-full border border-cad-line-2" style={{ background: r }} />

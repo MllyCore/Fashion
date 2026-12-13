@@ -618,6 +618,152 @@ gaplashadi. Shu sababli:
 
 ---
 
+### 11.8 HAR LOYIHADA «BITTA MODEL» MUAMMOSI — ildiz sababi
+
+Foydalanuvchi shikoyati: *«ichida hammasi ichida bitta 3d model bo'lib
+qolgan»*. Bu **uchta** mustaqil xatoning birgalikdagi natijasi edi.
+Uchtasi ham tuzatildi — hammasi bir xil simptomni berardi.
+
+**Xato 3 (asosiy): bitta global autosave kaliti.**
+
+```ts
+// ✗ XATO — Studio.tsx (eski)
+localStorage.setItem("atelier-os-sahna", JSON.stringify(data));
+// Barcha loyihalar BITTA qoralamani bo'lishardi.
+// A ni ochasan ham, B ni ochasan ham — oxirgi tahrir ko'rinardi.
+```
+
+Bundan yomoni — **tiklash effekti** har safar `[]` deps bilan ishlab,
+ochilgan loyihaning ustidan shu eski qoralamani yozardi. Ya'ni loyiha
+to'g'ri yuklanardi-yu, bir kadr o'tib eskisi bosib ketardi.
+
+```ts
+// ✓ TO'G'RI — kalit loyihaga bog'langan
+const sahnaKaliti = loyihaId
+  ? `atelier-os-sahna:${loyihaId}`
+  : "atelier-os-sahna";
+```
+
+Tiklashda yana **egalik** tekshiriladi — qoralama ichidagi `loyihaId`
+joriy loyihaga mos kelmasa, umuman o'qilmaydi:
+
+```ts
+const egasi = data.loyihaId ?? null;
+if (egasi !== (loyihaId ?? null)) return;   // boshqa loyihaniki — tegmaymiz
+```
+
+`«ko'rish»` rejimida esa na yozish, na tiklash ishlaydi.
+
+**Xato 4: uchta kiyim futbolka andixasini ishlatgan.**
+
+`defaultPieces()` da faqat ikki xil konstruksiya bor edi:
+
+```ts
+// ✗ XATO — eski pieces.ts
+case "puffer_jacket":  return [futbolkaOld(), futbolkaOrqa(), ...];
+case "shorts_chain":   return [futbolkaOld(), futbolkaOrqa(), yoqa(...)];  // shortga YOQA
+case "v_neck_sweater": return [futbolkaOld(), futbolkaOrqa(), ...];
+```
+
+Puffer futbolka panelida kesilgan, short esa yoqa bilan chiqqan —
+shuning uchun qaysi loyihani ochsang ham bir xil andixa.
+
+**Xato 5: namunalar bo'sh `pieces: []` bilan saqlangan.**
+
+`namunaSahna()` bo'sh massiv qaytarardi, ya'ni karta uchun ko'rsatadigan
+hech narsa yo'q edi va ochilganda `standartBolaklar` bilan to'ldirilardi
+— saqlangandan **boshqa** holat chiqardi.
+
+### 11.9 PARAMETRIK BLOK KUTUBXONASI — `src/studio/data/pieces.ts`
+
+Qayta yozilgan fayl. Endi **har bir kiyim o'z konstruksiyasiga ega**.
+
+```
+tana()        to'liq old/orqa panel (bo'yin yumaloq yoki V)
+tanaYarim()   yarim panel — markaziy chok bilan (jaket, astar)
+yeng()        yeng boshi + konus
+tasma()       yoqa / manjet / belbog' / plashka / zamok / zanjir
+shim()        short paneli — krotka egri chizig'i bilan
+```
+
+| Kiyim | Bo'lak | Konstruksiya |
+|---|---|---|
+| Futbolka | 5 | qisqa yeng, rezinka yoqa |
+| Ko'ylak | 10 | koketka, stoyka + qaytarma yoqa, plashka, 2 manjet, uzun yeng |
+| Jaket | 7 | 2 yarim old (ko'zgu), orqa, 2 yeng, astar, yoqa |
+| Puffer | 9 | keng/qisqa tana, kvolt chiziqlari, stoyka, etak bog'ichi, zamok |
+| Short | 9 | 4 krotka panelli, belbog', 2 cho'ntak, 2 zanjir |
+| V-sviter | 6 | V kesim, toraygan uzun yeng, V-rezinka, etak rezinkasi |
+
+**Nega `yasa()` konstruktori bor.** `draw.ts` dagi `tracePath` Bezier'ni
+faqat oldingi nuqtada `cpOut` **va** keyingisida `cpIn` bo'lsa chizadi.
+Qo'lda yozganda bittasi unutilsa — bo'yinning bir yarmi egri, bir yarmi
+to'g'ri chiqadi (aynan shunday bo'lgan). Shuning uchun egri chiziq
+**segment darajasida** beriladi, juftlikni kod o'zi ta'minlaydi:
+
+```ts
+yasa(tugunlar, { 3: [chiqishNuqtasi, kirishNuqtasi] })
+```
+
+Yarim egri chiziq endi strukturaviy jihatdan **imkonsiz**.
+
+`yasa()` yana o'ralish yo'nalishini normallashtiradi (`togriYo`) —
+ko'zgu qilingan panellar teskari chiqmaydi.
+
+### 11.10 MIGRATSIYA — eski loyihalar ham tuzatiladi
+
+Foydalanuvchining **allaqachon saqlangan** loyihalari eski (xato)
+andixani saqlab qolgan. `atelier-os-loyihalar` ombori `version: 3` ga
+ko'tarildi:
+
+| Holat | Natija |
+|---|---|
+| Namuna, `pieces: []` | O'sha kiyimning haqiqiy bloklari |
+| Eski standart andixa **aynan** mos keladi | Yangi bloklar |
+| Qo'lda tahrirlangan | **TEGILMAYDI** |
+| Buzilgan yozuv | Tashlab yuboriladi |
+
+«Aynan mos keladi» — bo'lak **id'lari tartibi** bo'yicha solishtiriladi
+(`ESKI_ANDIXA`). Foydalanuvchi bitta bo'lak qo'shsa yoki o'chirsa —
+mos kelmaydi va loyiha tegilmaydi. Bu ataylab shunday: **ishni yo'qotish
+hech qachon** andixani yangilashdan muhimroq emas.
+
+Migratsiya alohida eksport qilingan (`migratsiyaV3`) — testda bevosita
+chaqiriladi, chunki zustand'ning `migrate` i faqat haqiqiy `localStorage`
+bilan ishlaydi.
+
+### 11.11 SILUETLAR — `src/shared/KiyimSilueti.tsx`
+
+Loyiha kartalari va kiyim galereyasida ham bitta futbolka SVG turardi.
+Endi har bir kiyim turi o'z chizmasiga ega (`viewBox="0 0 120 100"`):
+
+```tsx
+<KiyimSilueti tur={loyiha.kiyimTuriKodi} rang="#fff" opasiti={0.55}
+               toldirish="rgba(255,255,255,0.13)" />
+```
+
+Siluet **to'ldirilgan** holda chiziladi — muqova rangida o'qiladi.
+Detallar ham farq qiladi: zamok, kvolt chiziqlari, zanjir halqalari,
+V-rezinka, manjet.
+
+⚠ SVG da har bir `<path>` **`M` bilan boshlanishi shart**. Oldingi
+versiyada bo'yin chizig'i `Q` bilan boshlangan edi — SVG uni butunlay
+tashlab yubordi va kiyimlarning bo'yni ko'rinmadi.
+
+### 11.12 «JOYIDA TAHRIRLASH» — o'z loyihangizni yangilash
+
+Ilgari «Tahrirlash» **doim** nusxa yaratardi — o'z loyihangizni
+yangilashning yo'li yo'q edi. Endi:
+
+| Loyiha | Tugma | Natija |
+|---|---|---|
+| Meniki | **Tahrirlash** | Joyida ochiladi, «Saqlash» o'sha loyihani yangilaydi |
+| Boshqaniki | **Tahrirlash (nusxa)** | Profilga nusxa, asl loyiha o'zgarmaydi |
+
+Nusxa olish har doim alohida tugmada qoladi («Nusxalash») — foydalanuvchi
+nima bo'layotganini doim biladi.
+
+
 ## 12. KIYIMLAR — 3 ta asosiy model
 
 Drive'dan kelgan 3 ta to'plam procedural modelga aylantirildi.
@@ -632,6 +778,17 @@ belgilanadi.
 
 Galereya: Studio → pastki panel → «Galereya» tugmasi.
 Har bir karta 3 ta rang nuqtasi bilan — bosilganda 3D darhol yangilanadi.
+
+**3D model ≠ andixa.** Bular ikki mustaqil narsa:
+
+* **3D model** (`src/studio/lib/kiyimlar.ts`) — manequindagi hajm,
+  `kiyimYasa()` procedural geometriya, 18–43 ming uchburchak.
+* **Andixa** (`src/studio/data/pieces.ts`) — 2D lekalо bo'laklari,
+  `defaultPieces()` parametrik bloklar, sahna 1800×1100 mm.
+
+Shu sabab bitta muammo ikkala joyda ham ko'rinishi mumkin: 3D bir xil
+bo'lsa — `KIYIMLAR`/`kiyimYasa` ga qarang; andixa bir xil bo'lsa —
+`defaultPieces()` ga qarang.
 
 ---
 
