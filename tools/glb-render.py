@@ -25,7 +25,7 @@ def attrib(j, bin, acc_i):
     ofs = bv.get('byteOffset',0) + a.get('byteOffset',0)
     n = a['count']
     tur = {'VEC3':3,'VEC2':2,'SCALAR':1}[a['type']]
-    fmt = {5126:'<f4',5125:'<u4',5123:'<u2'}[a['componentType']]
+    fmt = {5126:'<f4',5125:'<u4',5123:'<u2',5120:'<i1',5121:'<u1'}[a['componentType']]
     arr = np.frombuffer(bin[ofs:ofs+n*tur*np.dtype(fmt[1:]).itemsize], dtype=np.dtype(fmt))
     return arr.reshape(n, tur)
 
@@ -38,7 +38,8 @@ def render(nom, chiqish, azimut=0.35):
             v = attrib(j, bin, p['attributes']['POSITION'])
             f = attrib(j, bin, p['indices']).reshape(-1)
             nrm = attrib(j, bin, p['attributes']['NORMAL']) if 'NORMAL' in p['attributes'] else None
-            barcha_v.append(v); barcha_f.append(f+ofs); barcha_uv.append((m,p))
+            # uint16 indeks + ofs → overflow. int64 ga o'giramiz.
+            barcha_v.append(v); barcha_f.append(f.astype(np.int64)+np.int64(ofs)); barcha_uv.append((m,p))
             barcha_nt.append(nrm if nrm is not None else np.zeros_like(v))
             ofs += len(v)
     V = np.vstack(barcha_v).astype(np.float64)
@@ -67,8 +68,8 @@ def render(nom, chiqish, azimut=0.35):
 
     # ── yorug'lik ──
     N = np.zeros_like(V)
-    if barcha_nt[0] is not None:
-        N = np.vstack([n for n in barcha_nt if n is not None]).astype(np.float64)
+    if any(n is not None for n in barcha_nt):
+        N = np.vstack([n if n is not None else np.zeros((0,3)) for n in barcha_nt]).astype(np.float64)
     else:
         # normalni yuzadan hisoblaymiz
         N = np.zeros_like(V)
@@ -77,6 +78,15 @@ def render(nom, chiqish, azimut=0.35):
             nn = np.cross(b-a,c-a); nn/= (np.linalg.norm(nn)+1e-9)
             for i in tri: N[i]+=nn
         N /= (np.linalg.norm(N,axis=1,keepdims=True)+1e-9)
+
+    # YUZ normallari: tekis soya uchun ishonchliroq (vertex normal int8
+    # bo'lsa ham artefakt bermaydi).
+    e0,e1,e2 = F[:,0],F[:,1],F[:,2]
+    fn = np.cross(V[e1]-V[e0], V[e2]-V[e0])
+    fn /= (np.linalg.norm(fn,axis=1,keepdims=True)+1e-12)
+    Nf = fn @ R.T @ Re.T
+    yor0 = np.array([0.4,0.75,0.55]); yor0/=np.linalg.norm(yor0)
+    intens_yuz = np.clip(Nf@yor0,0,1)*0.75+0.34
 
     Nc = N @ R.T @ Re.T
     yor = np.array([0.4,0.75,0.55]); yor/=np.linalg.norm(yor)
@@ -99,7 +109,7 @@ def render(nom, chiqish, azimut=0.35):
     W,H = 1240,1240
     rasm = np.zeros((H,W,3),dtype=np.float64)+ np.array([12,13,17])
     zb = np.full((H,W), 1e9)
-    for tri in F:
+    for fi, tri in enumerate(F):
         i0,i1,i2 = tri
         if min(px[tri[0]],px[tri[1]],px[tri[2]])>=W or max(px[tri[0]],px[tri[1]],px[tri[2]])<0: continue
         x0,y0,z0 = px[i0],py[i0],P[i0,2]; x1,y1,z1 = px[i1],py[i1],P[i1,2]; x2,y2,z2 = px[i2],py[i2],P[i2,2]
@@ -120,9 +130,8 @@ def render(nom, chiqish, azimut=0.35):
         yangi = ich & (zz<sub)
         if not yangi.any(): continue
         sub[yangi] = zz[yangi]
-        yuz_yor = intens[i0]*w0[yangi]+intens[i1]*w1[yangi]+intens[i2]*w2[yangi]
         yuz_rang = (VC[i0]*w0[yangi,None]+VC[i1]*w1[yangi,None]+VC[i2]*w2[yangi,None])
-        rasm[miny:maxy+1, minx:maxx+1][yangi] = np.clip(yuz_rang*yuz_yor[:,None],0,255)
+        rasm[miny:maxy+1, minx:maxx+1][yangi] = np.clip(yuz_rang*intens_yuz[fi],0,255)
     Image.fromarray(rasm.astype(np.uint8)).save(chiqish)
     print(f'  → {chiqish}')
 

@@ -18,7 +18,8 @@
     "test:yangi-loyiha": "vite-node scripts/test-yangi-loyiha.mjs",
     "test:andoza3d": "vite-node scripts/test-andoza3d.mjs",
     "test:glb": "node scripts/test-glb.mjs",
-    "test:glb-ishlatish": "node scripts/test-glb-ishlatish.mjs"
+    "test:glb-ishlatish": "node scripts/test-glb-ishlatish.mjs",
+    "test:glb-http": "node scripts/glb-http-tekshir.mjs"
   },
   "dependencies": {
     "chart.js": "^4.6.3",

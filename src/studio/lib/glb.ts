@@ -11,9 +11,11 @@
  * Endi ilova ikkala manbani ham biladi, ustuvorlik tartibi bilan:
  *
  *   1. **GLB model** (`public/models/*.glb`) — haqiqiy, tayyor model.
- *      Drive ZIP'laridan optimallashtirilgan:
+ *      Foydalanuvchi yuklagan fayllardan optimallashtirilgan:
  *        • v_neck_sweater.glb   850 kB · 26 439 uchburchak · 7 panelli
- *        • puffer_jacket.glb    1 283 kB · 60 578 uchburchak (faqat jaket)
+ *        • puffer_jacket.glb  1 283 kB · 60 578 uchburchak (faqat jaket)
+ *        • t_shirt.glb        2 627 kB · 145 762 uchburchak (8 panelli)
+ *        • denim_jacket.glb     977 kB ·  42 084 uchburchak (denim jaket)
  *   2. **Chizilgan andoza** (`andozadan3D`) — foydalanuvchi 2D da
  *      chizgan konturdan qurilgan qobiq.
  *   3. **Procedural** (`kiyimYasa`) — zaxira, hech narsa bo'lmasa.
@@ -42,10 +44,29 @@ import type { GarmentType } from "../../shared/types.ts";
  *   Ichida TO'LIQ TANA (bosh, qo'l, oyoq). Faqat jaket kesib olindi
  *   (balandlikning 53%–94%) → 60 578 uchburchak. UV yo'q, shuning uchun
  *   tekstura ishlatilmaydi — ilova o'z rangini beradi (bo'yash mumkin).
+ *
+ * `t_shirt` — foydalanuvchi yuklagan `t_shirt.glb` (6.8 MB, 10 panel).
+ *   Uchta optimallashtirish qilingan (`tools/glb-optimallash.py`):
+ *     1. **Ichki qatlam olib tashlandi.** `Object_3` — `Object_2` ning
+ *        aynan nusxasi, faqat normallari teskari (0.2 mm farq). Ikkalasi
+ *        chizilsa z-fighting (kulrang dog'lar) paydo bo'lardi. Xuddi
+ *        shunday `Object_6` — `Object_5` ning ichki qatlami. Ikkalasi
+ *        ham tashlandi → 237 938 → 145 762 uchburchak.
+ *     2. **Normallar saqlanib qoldi** (qayta hisoblanmadi — panellar turli
+ *        winding tartibida, qayta hisoblash ularni teskari qilardi).
+ *     3. **Har panel alohida primitive**, uint16 indeks + int8 normallar.
+ *   6.8 MB → **2.6 MB**, sifat piksel-bir xil.
+ *
+ * `jacket` — foydalanuvchi yuklagan `jeans_denim_jacket.glb` (1.5 MB).
+ *   Ichida jaket + TO'LIQ TANA (`G2M_LOW2`, 3 523 vertex). Tana mesh'i
+ *   butunlay tashlandi (kesish emas — kesish etakda teshik qoldirardi).
+ *   Faqat `Jeans_Denim_Jacket` qoldi → 42 084 uchburchak, 977 kB.
  */
 export const GLB_MODELLAR: Partial<Record<GarmentType, string>> = {
   v_neck_sweater: "/models/v_neck_sweater.glb",
   puffer_jacket: "/models/puffer_jacket.glb",
+  tshirt: "/models/t_shirt.glb",
+  jacket: "/models/denim_jacket.glb",
 };
 
 /**
@@ -65,6 +86,8 @@ export const TOLIQ_TANA: Partial<Record<GarmentType, boolean>> = {
 const NISHON_BALANDLIK: Partial<Record<GarmentType, number>> = {
   v_neck_sweater: 1.18,
   puffer_jacket: 1.0,    // jaket (A-pozada, qo'li yozgan)
+  tshirt: 0.72,          // futbolka: yelka–etak (optimizer --balandlik=0.72)
+  jacket: 1.05,          // denim jaket: model o'zida 86.9→156.1 birlik
 };
 
 /* ─────────────────────── Yuklagich ─────────────────────── */

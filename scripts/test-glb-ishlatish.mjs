@@ -9,7 +9,7 @@
  *
  * Bu test MANBA KODINI o'qiydi va shartning to'g'ri ekanini tekshiradi.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -75,16 +75,29 @@ t("Studio: har chizish joyida `belgilaChizilgan`", () => {
   console.log(`     ${qoshishlar} ta qo'shish · ${belgilar} ta belgilash`);
 });
 
-console.log("\n── C. Ikki xil model (bir xil emas) ──");
-t("reyestrda 2 ta model", () => {
+console.log("\n── C. To'rtta haqiqiy model (bir xil emas) ──");
+t("reyestrda 4 ta model", () => {
   const m = glb.match(/GLB_MODELLAR[\s\S]*?\};/);
   shart(m, "GLB_MODELLAR topilmadi");
   const n = (m[0].match(/\/models\/[a-z_]+\.glb/g) || []).length;
-  shart(n === 2, `model soni: ${n}`);
+  shart(n === 4, `model soni: ${n} (4 kerak)`);
 });
 t("modellar alohida fayl", () => {
   shart(glb.includes("/models/v_neck_sweater.glb"), "sviter yo'q");
   shart(glb.includes("/models/puffer_jacket.glb"), "puffer yo'q");
+  shart(glb.includes("/models/t_shirt.glb"), "futbolka yo'q");
+  shart(glb.includes("/models/denim_jacket.glb"), "denim jaket yo'q");
+});
+t("har bir GLB manzili diskda mavjud", () => {
+  /* Reyestrda yozilgan har bir fayl `public/` da bo'lishi SHART.
+     Aks holda ilova 404 oladi va foydalanuvchi bo'sh sahnani ko'radi. */
+  const m = glb.match(/GLB_MODELLAR[\s\S]*?\};/);
+  const manzillar = [...new Set(m[0].match(/\/models\/[a-z_]+\.glb/g) || [])];
+  for (const manzil of manzillar) {
+    const fayl = new URL("../public" + manzil, import.meta.url);
+    shart(existsSync(fayl), `${manzil} diskda yo'q`);
+  }
+  console.log(`     ${manzillar.length} fayl tekshirildi: ${manzillar.join(", ")}`);
 });
 t("GLTFLoader ishlatiladi", () => {
   shart(glb.includes("GLTFLoader"), "loader yo'q");
