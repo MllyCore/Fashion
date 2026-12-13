@@ -17,6 +17,8 @@ import { snap, polygonArea, totalPieceArea, bbox } from './lib/geometry.ts';
 import { drawPiece } from './lib/draw.ts';
 import { YorliqlarOynasi } from './components/YorliqlarOynasi.tsx';
 import { KiyimSilueti } from '../shared/KiyimSilueti.tsx';
+import { ExportOynasi } from './components/ExportOynasi.tsx';
+import { ImportOynasi } from './components/ImportOynasi.tsx';
 import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
 import { kiyimYasa, KIYIMLAR, ASOSIY_KIYIMLAR, type KiyimTuri } from './lib/kiyimlar.ts';
 
@@ -356,6 +358,10 @@ export function Studio({
 
   /* ── Autosave: sahna localStorage ga har 1.5s da saqlanadi ── */
   const [oxirgiSaqlash, setOxirgiSaqlash] = useState<number | null>(null);
+  const [importOchiq, setImportOchiq] = useState(false);
+  const [eksportOchiq, setEksportOchiq] = useState(false);
+  /* Eksport fayllarida ishlatiladigan loyiha kodi */
+  const [loyihaKodi] = useState(() => generateProjectCode());
   /* ══════════════ AUTOSAVE — HAR LOYIHA O'Z KALITI BILAN ══════════════
      ILGARI: bitta global `atelier-os-sahna` kaliti butun ilova uchun edi.
      Natijada A loyihasini ochgan odam B ning eskisini ko'rardi — hamma
@@ -1200,6 +1206,19 @@ export function Studio({
   };
 
 
+  /* ── Import: bo'laklarni sahnaga qo'shish (DXF/SVG/JSON) ── */
+  const importQabul = useCallback((yangiBolaklar: PatternPiece[]) => {
+    if (!yangiBolaklar.length) return;
+    store.setPieces([...store.pieces, ...yangiBolaklar]);
+    if (yangiBolaklar[0]) store.selectPiece(yangiBolaklar[0].id);
+    ui.toast(
+      "Import yakunlandi",
+      `${yangiBolaklar.length} ta kontur artboardga qo'shildi`,
+      "ok"
+    );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, ui]);
+
   /* ═══════════ MENYULAR ═══════════ */
   const MENYULAR: { nom: string; bandlar: MenyuBand[] }[] = [
     {
@@ -1208,7 +1227,10 @@ export function Studio({
         { nom: "Yangi loyiha", belgi: "⌘N", amal: () => { store.resetProject(); ui.toast("Yangi loyiha", "Sahna tozalandi", "info"); } },
         { nom: "Loyihani saqlash", belgi: "⌘S", amal: saqla },
         { ajratgich: true },
-        { nom: "PNG eksport", belgi: "⇧⌘E", amal: eksportPNG },
+        { nom: "Fayl import qilish…", belgi: "⌘O", amal: () => setImportOchiq(true) },
+        { ajratgich: true },
+        { nom: "Eksport… (SVG · PDF · EPS · AI · PSD)", belgi: "⇧⌘E", amal: () => setEksportOchiq(true) },
+        { nom: "PNG eksport", amal: eksportPNG },
         { nom: "SVG eksport", belgi: "⌘E", amal: eksportSVG },
         { nom: "JSON loyiha", belgi: "⌘J", amal: eksportJSON },
       ],
@@ -1517,6 +1539,14 @@ export function Studio({
             <button onClick={eksportPNG} title="PNG eksport"
               className="flex h-7 w-7 items-center justify-center rounded text-cad-mute smooth hover:bg-cad-hover hover:text-white">
               <Icon name="download" className="h-3.5 w-3.5" />
+            </button>
+            <button onClick={() => setImportOchiq(true)} title="Fayl import — DXF · SVG · JSON (⌘O)"
+              className="flex h-7 w-7 items-center justify-center rounded text-cad-mute smooth hover:bg-cad-hover hover:text-white">
+              <Icon name="upload" className="h-3.5 w-3.5" />
+            </button>
+            <button onClick={() => setEksportOchiq(true)} title="Eksport — SVG/PDF/EPS/AI/PSD (⇧⌘E)"
+              className="flex h-7 w-7 items-center justify-center rounded text-cad-mute smooth hover:bg-cad-hover hover:text-white">
+              <Icon name="share" className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -2298,6 +2328,30 @@ export function Studio({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ══════════════ EKSPORT OYNASI ══════════════ */}
+      {eksportOchiq && (
+        <ExportOynasi
+          onClose={() => setEksportOchiq(false)}
+          pieces={store.pieces}
+          manba={cvRef.current}
+          w={CW}
+          h={CH}
+          sizes={store.sizes}
+          garmentType={store.garmentType}
+          mato={{ nom: store.fabricColorName, hex: store.fabricColorHex }}
+          loyihaKodi={loyihaKodi}
+        />
+      )}
+
+      {/* ══════════════ IMPORT OYNASI ══════════════ */}
+      {importOchiq && (
+        <ImportOynasi
+          onClose={() => setImportOchiq(false)}
+          onImport={importQabul}
+          mavjudSoni={store.pieces.length}
+        />
       )}
 
       {/* ══════════════ SAQLASH MODALI ══════════════ */}
