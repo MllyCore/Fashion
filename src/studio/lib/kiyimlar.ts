@@ -3,9 +3,12 @@
  * ==========================================
  * Procedural (parametrik) kiyim modellari.
  *
- * Nega procedural: tayyor GLB/FBX fayllar 92–195 MB va SPA bundle'ga
- * sig'maydi. Bu yerda har bir kiyim matematik egri chiziqlardan quriladi —
- * ~2 kB kod, 0 kB asset, va rang/mato darhol o'zgaradi.
+ * Bu endi ZAXIRA yo'l. Asosiy manba — `lib/glb.ts` dagi haqiqiy GLB
+ * modellar (Drive ZIP'laridan optimallashtirilgan: 850 kB va 1,28 MB).
+ * Procedural faqat modeli yo'q kiyimlar uchun ishlatiladi.
+ *
+ * Har bir kiyim matematik egri chiziqlardan quriladi — ~2 kB kod,
+ * 0 kB asset, va rang/mato darhol o'zgaradi.
  *
  * Har bir generator `THREE.Group` qaytaradi, balandligi ~1.15 m (tana
  * uzunligi), markazi X=Z=0 da, pastki qismi Y=0 da.

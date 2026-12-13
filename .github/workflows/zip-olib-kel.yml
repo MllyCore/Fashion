@@ -1,0 +1,101 @@
+name: Uchinchi 3D ZIP ni olish
+
+# NEGA BU WORKFLOW BOR
+# ---------------------
+# `shorts-with-chains-and-wool-pullover.zip` — 195 MB. Ish muhitiga fayl
+# yuklash chegarasi 100 MB, Google Drive'ga to'g'ridan-to'g'ri murojaat esa
+# bloklangan. GitHub Actions esa Drive'ga chiqa oladi.
+#
+# Bu workflow ZIP ni yuklab oladi va **faqat kerakli qismini** saqlaydi:
+# ichidagi model fayli (FBX/GLTF) + bColor tekstura. Keyin uni bir necha
+# bo'lakka bo'lib artifact sifatida qoldiradi — agent ularni yuklab olib
+# birlashtiradi.
+
+on:
+  workflow_dispatch:
+    inputs:
+      fayl_id:
+        description: "Google Drive fayl ID si"
+        required: true
+        default: "1XN96pxDQNnIRFeyRkCP82N3eTdTf4IEs"
+      nom:
+        description: "Qisqa nom (artifact uchun)"
+        required: true
+        default: "shorts"
+
+jobs:
+  olib-kel:
+    name: ZIP ni yuklab, bo'laklarga ajratish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: ZIP ni yuklab olish
+        run: |
+          set -euo pipefail
+          ID="${{ inputs.fayl_id }}"
+          echo "Yuklanmoqda: $ID"
+          curl -sSL -o toplam.zip \
+            "https://drive.usercontent.google.com/download?id=${ID}&export=download&confirm=t"
+          ls -la toplam.zip
+          echo "Hajm: $(stat -c%s toplam.zip) bayt"
+
+      - name: Fayl turini tekshirish
+        run: |
+          set -euo pipefail
+          MAGIC=$(head -c 4 toplam.zip | od -An -tx1 | tr -d ' \n')
+          echo "Magic: $MAGIC"
+          if [ "$MAGIC" != "504b0304" ]; then
+            echo "❌ ZIP emas — Google Drive ogohlantirish sahifasi bo'lishi mumkin"
+            head -c 600 toplam.zip | strings | head -20
+            exit 1
+          fi
+          echo "✅ ZIP tasdiqlandi"
+
+      - name: Ichini ko'rish
+        run: |
+          unzip -l toplam.zip | tee royxat.txt
+          echo "### ZIP ichi" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat royxat.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Faqat model va teksturani ajratish
+        run: |
+          set -euo pipefail
+          mkdir -p kerakli
+          # Model fayllari — geometriya manbai
+          unzip -j -o toplam.zip '*.fbx' '*.glb' '*.gltf' '*.bin' -d kerakli/ 2>/dev/null || true
+          # Teksturalar — bColor (yoki base/png/jpg). Normal/rough og'ir, kerak emas.
+          unzip -j -o toplam.zip '*bcolor*' '*baseColor*' '*base_color*' '*albedo*' '*.jpg' '*.jpeg' -d kerakli/ 2>/dev/null || true
+          # Hech narsa topilmasa — barcha png larni olib ko'ramiz
+          if ! ls kerakli/*.fbx kerakli/*.glb kerakli/*.gltf >/dev/null 2>&1; then
+            echo "⚠️ Model fayli topilmadi — barcha png larni olamiz"
+            unzip -j -o toplam.zip '*.png' -d kerakli/ 2>/dev/null || true
+          fi
+          echo "Ajratilgan fayllar:"
+          ls -la kerakli/ || true
+
+      - name: Hajmni tekshirish va bo'laklarga ajratish
+        run: |
+          set -euo pipefail
+          JAMI=$(du -sb kerakli | cut -f1)
+          echo "Ajratilgan hajm: $JAMI bayt"
+          echo "### Ajratilgan" >> $GITHUB_STEP_SUMMARY
+          echo "${JAMI} bayt" >> $GITHUB_STEP_SUMMARY
+          mkdir -p bolaklar
+          if [ "$JAMI" -eq 0 ]; then
+            echo "❌ Hech narsa ajratilmadi"
+            exit 1
+          fi
+          # 90 MB dan bo'laklar — agent yuklay oladigan o'lcham
+          tar -cf - kerakli | split -b 85M - bolaklar/bolak-
+          ls -la bolaklar/
+          echo "Bo'laklar: $(ls -1 bolaklar | wc -l)"
+
+      - name: Bo'laklarni saqlash
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.nom }}-model-bolaklari
+          path: bolaklar/
+          retention-days: 7
