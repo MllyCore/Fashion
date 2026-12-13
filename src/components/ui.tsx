@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
-import { useAppStore } from "../store/useAppStore";
+import { useFactoryStore } from "../store/useFactoryStore";
+
+/** Shared text-input styling */
+export const INPUT =
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-800 outline-none transition-pro focus:border-slate-900 disabled:bg-slate-100 disabled:text-slate-400";
 
 /* ——— Logotip: qo‘lda chizilgan igna-ip monogrammasi (SVG) ——— */
 export function Logo({ size = 36 }: { size?: number }) {
@@ -38,6 +42,7 @@ const ICONS: Record<string, ReactNode> = {
   layers: <path d="M12 4l8 4-8 4-8-4 8-4zM4 13l8 4 8-4M4 17l8 4 8-4" />,
   box: <path d="M4 8l8-4 8 4v8l-8 4-8-4V8zM4 8l8 4 8-4M12 12v8" />,
   users: <path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 6a3 3 0 010 6M17 15c2 .5 4 2 4 5" />,
+  search: <path d="M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20" />,
 };
 
 export function Icon({ name, className = "h-4 w-4" }: { name: keyof typeof ICONS | string; className?: string }) {
@@ -156,7 +161,7 @@ export function Stat({
 }) {
   const tones = { ink: "text-ink", gold: "text-gold", ok: "text-ok", muted: "text-slate-500" };
   return (
-    <div className="border border-line bg-white px-4 py-3 rounded-md">
+    <div className="rounded-2xl border border-slate-200/70 bg-white px-4 py-3">
       <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</div>
       <div className={`mt-1.5 flex items-baseline gap-1 ${tones[tone]}`}>
         <span className="idx text-2xl font-semibold leading-none tnum">{value}</span>
@@ -169,8 +174,8 @@ export function Stat({
 
 /* ——— Toast xabarnomalar ——— */
 export function Toasts() {
-  const toasts = useAppStore((s) => s.toasts);
-  const drop = useAppStore((s) => s.dropToast);
+  const toasts = useFactoryStore((s) => s.toasts);
+  const drop = useFactoryStore((s) => s.dismissToast);
   const tone = { ok: "border-l-ok", warn: "border-l-gold", info: "border-l-ink" };
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[min(92vw,340px)] flex-col gap-2">
@@ -209,5 +214,39 @@ export function Pill({ children, className = "" }: { children: ReactNode; classN
     <span className={`idx inline-flex items-center gap-1 rounded-sm border border-line bg-paper px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-slate-500 ${className}`}>
       {children}
     </span>
+  );
+}
+
+/* ——— Qidiruv maydoni (bo'limlarda qayta ishlatiladi) ——— */
+export function Search({
+  value,
+  onChange,
+  placeholder = "Qidirish...",
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <label className="relative block w-full sm:w-80">
+      <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <input
+        className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-9 text-[13px] font-medium text-slate-800 outline-none transition-pro focus:border-slate-900"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Qidiruvni tozalash"
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-[16px] leading-none text-slate-400 hover:text-slate-900"
+        >
+          ×
+        </button>
+      )}
+    </label>
   );
 }

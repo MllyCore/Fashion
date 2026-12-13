@@ -1,0 +1,21 @@
+[Unit]
+Description=ATELIER.OS database backup
+
+[Service]
+Type=oneshot
+User=texflow
+Group=texflow
+Environment=DB_PATH=/var/lib/texflow/texflow.db
+Environment=BACKUP_DIR=/var/lib/texflow/backups
+Environment=BACKUP_KEEP_DAYS=14
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning /srv/texflow/server/dist/backup.js
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
+ReadWritePaths=/var/lib/texflow

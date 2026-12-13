@@ -1,0 +1,56 @@
+[Unit]
+Description=ATELIER.OS Factory API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=texflow
+Group=texflow
+WorkingDirectory=/srv/texflow/server
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3000
+Environment=DB_PATH=/var/lib/texflow/texflow.db
+Environment=BACKUP_DIR=/var/lib/texflow/backups
+Environment=FILES_DIR=/var/lib/atelier-os
+Environment=FILES_QUOTA_MB=500
+Environment=MAX_FILE_MB=50
+Environment=COOKIE_SECURE=true
+Environment=SEED_DEMO=true
+EnvironmentFile=-/etc/texflow/env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning /srv/texflow/server/dist/index.js
+Restart=on-failure
+RestartSec=3
+
+# Hardening: the service can only write to its data directory.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0077
+ReadWritePaths=/var/lib/texflow /var/lib/atelier-os
+MemoryMax=300M
+MemoryHigh=250M
+CPUQuota=80%
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

@@ -2,7 +2,8 @@
  * TexFlow CAD Studio — Pro Station
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import * as THREE from "three";
 import { useStudioStore, totalUnits } from "../../store/useStudioStore";
 import { useUIStore } from "../../store/useUIStore";
@@ -110,6 +111,16 @@ function build3D(type: GarmentType, color: string, tex: THREE.CanvasTexture): TH
   return g;
 }
 
+/* Keeps a WebGL failure inside the 3D panel instead of blanking the whole page. */
+class Scene3DBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (this.state.failed) return <div className="flex h-full w-full items-center justify-center px-6 text-center text-[11px] font-bold uppercase tracking-widest text-slate-500">3D render unavailable — WebGL is not supported in this browser</div>;
+    return this.props.children;
+  }
+}
+
 function Scene3D({ canvas, garment, color }: { canvas: HTMLCanvasElement; garment: GarmentType; color: string }) {
   const host = useRef<HTMLDivElement>(null);
   const S = useRef<{ r?: THREE.WebGLRenderer; sc?: THREE.Scene; cam?: THREE.PerspectiveCamera; grp?: THREE.Group; tex?: THREE.CanvasTexture; raf?: number; ry: number; rx: number; ty: number; tx: number; drag: boolean; zoom: number; tz: number }>({ ry: -0.5, rx: 0.1, ty: -0.5, tx: 0.1, drag: false, zoom: 4.5, tz: 4.5 });
@@ -119,9 +130,9 @@ function Scene3D({ canvas, garment, color }: { canvas: HTMLCanvasElement; garmen
     r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.35; el.appendChild(r.domElement);
     const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, el.clientWidth / el.clientHeight, 0.1, 100); cam.position.set(0, 0.2, 4.5);
     sc.add(new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.4));
-    sc.add(Object.assign(new THREE.DirectionalLight(0xffffff, 4.0), { position: new THREE.Vector3(5, 12, 8), castShadow: true }));
-    sc.add(Object.assign(new THREE.PointLight(0x3b82f6, 3, 20), { position: new THREE.Vector3(-8, 6, -8) }));
-    sc.add(Object.assign(new THREE.PointLight(0xffedd5, 1.8, 15), { position: new THREE.Vector3(-10, 4, 10) }));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 4.0); keyLight.position.set(5, 12, 8); keyLight.castShadow = true; sc.add(keyLight);
+    const fillLight = new THREE.PointLight(0x3b82f6, 3, 20); fillLight.position.set(-8, 6, -8); sc.add(fillLight);
+    const rimLight = new THREE.PointLight(0xffedd5, 1.8, 15); rimLight.position.set(-10, 4, 10); sc.add(rimLight);
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = r.capabilities.getMaxAnisotropy();
     const s = S.current; s.r = r; s.sc = sc; s.cam = cam; s.tex = tex;
     const dom = r.domElement;
@@ -235,7 +246,7 @@ export function Studio() {
           <div className="pointer-events-none absolute left-6 top-6"><Badge className="bg-slate-900/80 border-slate-800 text-slate-400 py-2 px-4 shadow-2xl backdrop-blur-xl"><span className="h-1.5 w-1.5 rounded-full bg-gold led mr-2" /> Elite CAD v2.0</Badge></div>
         </div>
         <div className="flex w-96 shrink-0 flex-col border-l border-slate-800/50 bg-[#020617] dark-panel">
-          <div className="relative h-1/2 overflow-hidden bg-gradient-to-b from-[#020617] to-[#0f172a]"><Scene3D canvas={sharedCanvas} garment={store.garmentType} color={store.fabricColorHex} /><div className="absolute top-4 left-4"><Badge className="bg-slate-950/60 text-emerald-400 border-emerald-500/20 px-3 py-1.5 backdrop-blur-md"><span className="h-1 w-1 rounded-full bg-emerald-500 mr-2 shadow-[0_0_10px_#10b981]" /> 3D RENDER ACTIVE</Badge></div></div>
+          <div className="relative h-1/2 overflow-hidden bg-gradient-to-b from-[#020617] to-[#0f172a]"><Scene3DBoundary><Scene3D canvas={sharedCanvas} garment={store.garmentType} color={store.fabricColorHex} /><div className="absolute top-4 left-4"><Badge className="bg-slate-950/60 text-emerald-400 border-emerald-500/20 px-3 py-1.5 backdrop-blur-md"><span className="h-1 w-1 rounded-full bg-emerald-500 mr-2 shadow-[0_0_10px_#10b981]" /> 3D RENDER ACTIVE</Badge></div></Scene3DBoundary></div>
           <div className="flex-1 overflow-y-auto p-8 space-y-6">
             <div className="space-y-4"><div className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em]">Garment System</div><div className="grid grid-cols-3 gap-2">{(Object.keys(GARMENTS) as GarmentType[]).map(g => (<button key={g} onClick={() => store.setGarmentType(g)} className={`h-12 rounded-2xl text-[11px] font-black transition-pro uppercase tracking-tighter ${store.garmentType === g ? "bg-slate-100 text-slate-950 shadow-pro" : "bg-slate-900/50 text-slate-500 hover:bg-slate-800"}`}>{GARMENTS[g].labelUz}</button>))}</div></div>
             {sp && (<div className="animate-slide-up rounded-3xl bg-slate-900/40 p-6 border border-slate-800/50 shadow-2xl"><div className="flex justify-between items-center mb-4 border-b border-slate-800/50 pb-3"><div className="text-[12px] font-black text-amber-500 uppercase tracking-widest">{sp.label}</div><div className="idx text-[10px] font-bold text-slate-500">PROPERTIES</div></div><div className="grid grid-cols-2 gap-3">{[ { l: "WIDTH", v: `${Math.round(bbox(sp).w)}mm` }, { l: "HEIGHT", v: `${Math.round(bbox(sp).h)}mm` }, { l: "ALLOWANCE", v: `${sp.seamAllowance}mm` }, { l: "SURFACE", v: sp.closed ? `${(polygonArea(sp.anchors) / 10000).toFixed(0)} cm²` : "DRAFT" } ].map(x => (<div key={x.l} className="bg-slate-950/60 p-3 rounded-2xl border border-slate-800/30"><div className="text-[8px] font-black text-slate-600 uppercase tracking-widest mb-1">{x.l}</div><div className="text-slate-100 text-[14px] font-black tnum">{x.v}</div></div>))}</div></div>)}

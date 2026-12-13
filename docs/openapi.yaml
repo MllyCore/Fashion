@@ -1,0 +1,413 @@
+openapi: 3.1.0
+info:
+  title: ATELIER.OS — machine API
+  version: 1.0.0
+  description: |
+    Machine-to-machine endpoints of the factory side. Two groups:
+
+    * **intake** — the design side posts finished design packages (`POST /api/v1/jobs`).
+    * **plotter** — the bridge program on the plotter computer picks up cut jobs.
+
+    Both use an API key in the `X-API-Key` header. A key has one scope only:
+    an intake key cannot use the plotter endpoints and the other way round.
+    Keys are created on the server with `cli.js create-api-key <name> <intake|plotter>`
+    and can be revoked with `cli.js revoke-api-key <name>`.
+
+    Limits that apply to every request: 50 MB per file (configurable), 30 files per
+    request, and the server's upload quota (500 MB by default).
+
+servers:
+  - url: https://54-206-19-175.sslip.io
+    description: Production
+
+security:
+  - ApiKeyAuth: []
+
+paths:
+  /api/v1/jobs:
+    post:
+      tags: [intake]
+      summary: Send one finished design package
+      description: |
+        `multipart/form-data` with file parts only (no text fields).
+
+        **Accepted files**
+
+        | Part | Required | Extensions | Notes |
+        |---|---|---|---|
+        | `job` | yes | `.json` | The job sheet, as a JSON file. Must be the first thing validated. |
+        | `preview` | yes | `.pdf`, `.svg` | What workers inspect. Content must match the extension. |
+        | `cut` | yes | `.dxf`, `.plt` | One part per marker, up to 20 parts. |
+        | `source` | no | `.cdr`, `.ai`, `.eps`, `.psd` | Stored only; never shown to workers. |
+        | `thumbnail` | no | `.png` | Content must be a real PNG. |
+
+        **Order of checks** (the first failure decides the status): API key (401) →
+        job part present and valid JSON (422) → job sheet rules (422) → `preview` and
+        `cut` present (422) → file extensions and content (422) → file size (413) →
+        server quota (507) → duplicate design version (200 with a warning).
+
+        **Idempotency**: the pair `designCode` + `version` identifies a design version.
+        Sending it again returns `200` with the existing job instead of creating a second one.
+      operationId: createJob
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [job, preview, cut]
+              properties:
+                job:
+                  type: string
+                  format: binary
+                  description: job sheet (JSON file)
+                preview:
+                  type: string
+                  format: binary
+                  description: PDF or SVG
+                cut:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: string
+                    format: binary
+                  description: DXF or PLT, one per marker
+                source:
+                  type: string
+                  format: binary
+                  description: CDR, AI, EPS or PSD
+                thumbnail:
+                  type: string
+                  format: binary
+                  description: PNG
+            encoding:
+              job:
+                contentType: application/json
+              preview:
+                contentType: application/pdf, image/svg+xml
+              cut:
+                contentType: application/dxf, application/plt
+              source:
+                contentType: application/octet-stream
+              thumbnail:
+                contentType: image/png
+      responses:
+        "201":
+          description: The design package was stored as a new job.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobReceipt" }
+              example:
+                id: a1b2c3d4e5f6
+                holat: yangi
+                qabul: "2026-01-12T09:41:00.000+00:00"
+                files:
+                  - { nom: job.json, tur: job, hajm: 612 }
+                  - { nom: design.pdf, tur: preview, hajm: 284120 }
+                  - { nom: marker.dxf, tur: cut, hajm: 96400 }
+                ogohlantirish: []
+        "200":
+          description: This design version was already received; nothing was duplicated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobReceipt" }
+        "401":
+          description: Missing or wrong API key, or a key with the wrong scope.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: A file is larger than the limit (50 MB).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: |
+            The request is not acceptable. The message says which rule failed, for example
+            `preview fayli yuborilmagan` (no preview), `job sheet noto'g'ri: sizes: kamida
+            bitta o'lchamda miqdor bo'lishi kerak` (no pieces in any size) or
+            `preview: fayl mazmuni .pdf formatiga mos emas` (content is not a PDF).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: Too many requests (more than 60 per minute from one address). The body may be an HTML page from the web server.
+        "507":
+          description: The server's upload quota is full. Retry later and tell the factory side.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/v1/plotter/jobs:
+    get:
+      tags: [plotter]
+      summary: List cut jobs
+      operationId: listPlotterJobs
+      parameters:
+        - name: state
+          in: query
+          required: false
+          description: Which jobs to return. Defaults to the waiting ones.
+          schema:
+            type: string
+            enum: [navbatda, yuborildi, xato, bekor]
+            default: navbatda
+      responses:
+        "200":
+          description: Up to 50 jobs, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobs]
+                properties:
+                  jobs:
+                    type: array
+                    items: { $ref: "#/components/schemas/PlotterJob" }
+        "401":
+          description: Missing or wrong API key, or a key with the wrong scope.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/v1/plotter/jobs/{id}/file:
+    get:
+      tags: [plotter]
+      summary: Download the cut file of a job
+      operationId: getPlotterFile
+      parameters:
+        - $ref: "#/components/parameters/PlotterJobId"
+      responses:
+        "200":
+          description: The cut file, sent as an attachment. Compare its SHA-256 with `file.sha256`.
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing or wrong API key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such job, or its file is missing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/v1/plotter/jobs/{id}/result:
+    post:
+      tags: [plotter]
+      summary: Report what happened to a cut job
+      operationId: reportPlotterResult
+      parameters:
+        - $ref: "#/components/parameters/PlotterJobId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [state]
+              properties:
+                state:
+                  type: string
+                  enum: [yuborildi, xato]
+                  description: "`yuborildi` = sent to the plotter, `xato` = failed"
+                note:
+                  type: string
+                  maxLength: 300
+      responses:
+        "200":
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean, const: true }
+        "401":
+          description: Missing or wrong API key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such job.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: The job is not waiting; a result was already reported.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The body does not match the schema.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  parameters:
+    PlotterJobId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Human-readable reason.
+
+    JobReceipt:
+      type: object
+      required: [id, holat, qabul, files, ogohlantirish]
+      properties:
+        id:
+          type: string
+          pattern: "^[0-9a-f]{12}$"
+          description: Job id; use it when asking the factory side about a job.
+        holat:
+          type: string
+          enum: [yangi, tayyor, rad, kesishda, bajarildi]
+          description: "`yangi` new, `tayyor` ready to produce, `rad` rejected, `kesishda` cutting, `bajarildi` done"
+        qabul:
+          type: string
+          format: date-time
+          description: When the job was received (UTC).
+        files:
+          type: array
+          items:
+            type: object
+            required: [nom, tur, hajm]
+            properties:
+              nom: { type: string, description: file name }
+              tur: { type: string, enum: [job, preview, cut, source, thumbnail] }
+              hajm: { type: integer, description: size in bytes }
+        ogohlantirish:
+          type: array
+          items: { type: string }
+          description: Warnings; empty when everything matched the job sheet.
+
+    PlotterJob:
+      type: object
+      required: [id, designJobId, designCode, name, version, file, state, createdAt]
+      properties:
+        id: { type: integer }
+        designJobId: { type: string }
+        designCode: { type: string }
+        name: { type: string }
+        version: { type: integer }
+        file:
+          type: object
+          required: [id, name, size, sha256]
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            size: { type: integer }
+            sha256: { type: string, description: checksum of the file to download }
+        state: { type: string, enum: [navbatda, yuborildi, xato, bekor] }
+        machine: { type: string }
+        note: { type: string }
+        requestedBy: { type: [string, "null"] }
+        createdAt: { type: integer, description: milliseconds since the Unix epoch }
+        updatedAt: { type: integer }
+
+    JobSheet:
+      type: object
+      description: |
+        The JSON file sent as the `job` part. Unknown fields are rejected.
+      additionalProperties: false
+      required: [designCode, name, version, designer, garmentType, sizes, fabric, consumption, marker, files]
+      properties:
+        designCode:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: "^[A-Za-z0-9._-]+$"
+          description: Unique design code; letters, digits and `. _ -` only.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        version:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          description: Bump on every change; `designCode` + `version` must be unique.
+        designer:
+          type: string
+          minLength: 1
+          maxLength: 80
+        garmentType:
+          type: string
+          enum: [tshirt, shirt, jacket]
+        sizes:
+          type: object
+          additionalProperties: false
+          required: [XS, S, M, L, XL, XXL]
+          description: Pieces per size. All six keys are required and at least one must be above zero.
+          properties:
+            XS: { type: integer, minimum: 0, maximum: 1000000 }
+            S: { type: integer, minimum: 0, maximum: 1000000 }
+            M: { type: integer, minimum: 0, maximum: 1000000 }
+            L: { type: integer, minimum: 0, maximum: 1000000 }
+            XL: { type: integer, minimum: 0, maximum: 1000000 }
+            XXL: { type: integer, minimum: 0, maximum: 1000000 }
+        fabric:
+          type: object
+          additionalProperties: false
+          required: [type, colorName, colorHex, widthCm]
+          properties:
+            type: { type: string, minLength: 1, maxLength: 80, description: "Fabric construction, e.g. Oxford cotton" }
+            colorName: { type: string, minLength: 1, maxLength: 40 }
+            colorHex: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+            widthCm: { type: number, exclusiveMinimum: 0, maximum: 1000 }
+        consumption:
+          type: object
+          additionalProperties: false
+          required: [metersPerUnit, wastePercent]
+          properties:
+            metersPerUnit: { type: number, exclusiveMinimum: 0, maximum: 1000 }
+            wastePercent: { type: number, minimum: 0, maximum: 100 }
+        marker:
+          type: object
+          additionalProperties: false
+          required: [ratio, lengthMeters]
+          properties:
+            ratio: { type: string, minLength: 1, maxLength: 80, description: "Size ratio of the marker, e.g. 1:2:3:1:1" }
+            lengthMeters: { type: number, exclusiveMinimum: 0, maximum: 100000 }
+        notes:
+          type: string
+          maxLength: 2000
+          description: Seam allowance, notch locations and similar remarks. Optional.
+        files:
+          type: object
+          additionalProperties: false
+          required: [preview, cut]
+          description: The exact file names sent with the job. A mismatch is accepted with a warning.
+          properties:
+            preview: { type: string, maxLength: 200 }
+            cut: { type: string, maxLength: 200 }
+            source: { type: string, maxLength: 200 }

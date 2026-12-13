@@ -157,4 +157,4 @@ export interface Toast {
 }
 
 /* ─── App State ─── */
-export type AppPage = "studio" | "academy";
+export type AppPage = "studio" | "academy" | "workshop" | "qc" | "warehouse";
