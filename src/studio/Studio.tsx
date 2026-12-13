@@ -21,9 +21,9 @@ import { ExportOynasi } from './components/ExportOynasi.tsx';
 import { ImportOynasi } from './components/ImportOynasi.tsx';
 import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
 import { kiyimYasa, KIYIMLAR, ASOSIY_KIYIMLAR, type KiyimTuri } from './lib/kiyimlar.ts';
-import { andozadan3D, manequinQur } from './lib/kiyim2d.ts';
+import { andozadan3D } from './lib/kiyim2d.ts';
 import { ModelLab } from './components/ModelLab.tsx';
-import { glbYukla, glbManzil, glbTayyorla, glbToliqTana, glbBalandlik, GLB_MODELLAR } from './lib/glb.ts';
+import { glbYukla, glbManzil, glbTayyorla, glbBalandlik, manekenUla, GLB_MODELLAR } from './lib/glb.ts';
 
 /**
  * 3D kiyimni qurish.
@@ -43,7 +43,6 @@ function build3D(
   ozChizgan = false
 ): THREE.Group {
   let g: THREE.Group;
-  let kokrak = 0.62;
 
   /* Andoza FAQAT foydalanuvchi o'zi chizganda. Shablon `defaultPieces`
      bilan 3D qurish — aynan "hamma joyda bir xil shakl" muammosi edi. */
@@ -52,16 +51,18 @@ function build3D(
   if (andoza) {
     /* 1-ustuvorlik: foydalanuvchi 2D da chizgan andoza — u ANIQ manba */
     g = andoza.group;
-    kokrak = andoza.olcham.kokrak;
   } else {
     /* 2-ustuvorlik: chizma yo'q — procedural model (keyin GLB bilan
        almashtiriladi, pastdagi effektga qarang) */
     g = kiyimYasa(type as KiyimTuri, color, tex);
   }
 
-  /* Manequin — kiyim ostidagi tana. O'lchami kiyimga moslashadi. */
-  const tana = manequinQur(kokrak);
-  g.add(tana);
+  /* DIQQAT: procedural maneken BU YERDA qo'shilmaydi.
+     Haqiqiy GLB maneken `Scene3D` effektida asinxron yuklanadi
+     (`manekenYukla()`), chunki `build3D` sinxron funksiya.
+     Ilgari bu yerda `manequinQur(kokrak)` chaqirilardi — kapsula +
+     silindr + shar. U o'yinchoq ko'rinardi; foydalanuvchi aynan shu
+     "maneken"ni olib tashlashni so'radi. */
 
   return g;
 }
@@ -190,15 +191,28 @@ function Scene3D({
           });
         }
         const tayyor = glbTayyorla(model, color, glbBalandlik(garment));
-        /* Manequin — faqat kiyim-only model uchun. To'liq tana modelida
-           (puffer) tana allaqachon ichida; qo'shsak ikki tana bo'ladi. */
-        if (!glbToliqTana(garment)) {
-          tayyor.group.add(manequinQur(Math.max(0.2, tayyor.kokrak * 0.42)));
-        }
+
         s.grp = new THREE.Group();
         s.grp.add(tayyor.group);
         s.sc.add(s.grp);
+
+        /* ── HAQIQIY MANEKEN (GLB) ──
+           Har qanday kiyim ostida turadi: bo'yin va bosh bilan.
+           To'liq tana modellari (puffer) o'z tanasini olib keladi —
+           ularga qo'shilsa ikki tana bo'lib qolardi.
+
+           MUHIM: maneken kiyimdan KEYIN qo'shiladi va `renderOrder`
+           yuqori — aks holda maneken matoning orqasidan ko'rinmay
+           qolishi mumkin. Chuqurlik testi o'chiq EMAS (maneken kiyim
+           ichida turadi, to'g'ri kesishadi). */
+        manekenUla(tayyor.group, garment, () => bekor);
       });
+    } else {
+      /* ── GLB YO'Q (procedural yoki chizilgan andoza) ──
+         Ilgari bu tarmoqda maneken umuman qo'shilmasdi: `shirt` va
+         `shorts_chain` yalang'och osilib qolardi. Endi bir xil
+         yordamchi orqali ulanadi. */
+      manekenUla(s.grp, garment, () => bekor);
     }
 
     return () => { bekor = true; };

@@ -390,6 +390,30 @@ function namunalarYasa(): OmmaviyLoyiha[] {
     ozgartirilgan: Date.parse("2026-10-30"),
     sahna: namunaSahna("v_neck_sweater", "#e7d8bf", "Krem"),
   },
+  {
+    /* ── KECHKI LIBOS · 1894 ──
+       Foydalanuvchi Drive'dan yuklagan haqiqiy model
+       (`evening_dress.glb`, 120 076 uchburchak) asosidagi alohida
+       loyiha. Bu shunchaki yana bitta kiyim turi emas — o'z andozasi
+       (lif + yubka + puf yeng + bel pantalon), o'z mato narxi va
+       o'z rangida. */
+    id: "namuna-4",
+    nom: "Kechki libos · 1894 bestido",
+    muallif: "ATELIER Studio",
+    muallifAvatar: "#4c1d95",
+    kiyimTuri: GARMENTS.evening_dress.labelUz,
+    kiyimTuriKodi: "evening_dress",
+    matoRangNomi: "Bordo ipak",
+    matoRangHex: "#5b1f2e",
+    jami: 45,
+    bolaklarSoni: 9,
+    ommaviy: true,
+    nusxaSoni: 3,
+    korishSoni: 67,
+    yaratilgan: Date.parse("2026-11-28"),
+    ozgartirilgan: Date.parse("2026-12-11"),
+    sahna: namunaSahna("evening_dress", "#5b1f2e", "Bordo ipak"),
+  },
   ];
 }
 
@@ -451,7 +475,18 @@ export function migratsiyaV3(holat: any): { loyihalar: OmmaviyLoyiha[] } {
       };
     });
 
-  return { loyihalar: yangi.length > 0 ? yangi : namunalarYasa() };
+  if (yangi.length === 0) return { loyihalar: namunalarYasa() };
+
+  /* ── YANGI NAMUNALARNI QO'SHISH ──
+     Migratsiya faqat mavjud yozuvlarni tuzatadi — yangi namuna
+     (masalan kechki libos) eski foydalanuvchiga hech qachon
+     ko'rinmasdi, chunki ombor allaqachon to'la. Shu sababli yetishmayotgan
+     namuna id'lari shu yerda qo'shiladi. Idempotent: mavjud bo'lsa
+     tegilmaydi, foydalanuvchi o'chirgan bo'lsa qaytmaydi. */
+  const mavjudId = new Set(yangi.map((l: any) => String(l.id)));
+  const yetishmayotgan = namunalarYasa().filter((n) => !mavjudId.has(n.id));
+
+  return { loyihalar: [...yangi, ...yetishmayotgan] };
 }
 
 /* ─────────────────────── Store ─────────────────────── */
@@ -591,7 +626,10 @@ export const useLoyihalarStore = create<LoyihalarHolat>()(
           : joriy.loyihalar;
         return { ...joriy, ...saqlangan, loyihalar: royxat } as any;
       },
-      version: 4,
+      /* v5: `namuna-4` (kechki libos) qo'shildi. Versiya oshmasa
+         `migrate` chaqirilmaydi va mavjud foydalanuvchi yangi
+         namunani hech qachon ko'rmaydi. */
+      version: 5,
       migrate: (holat: any) => migratsiyaV3(holat) as any,
     }
   )

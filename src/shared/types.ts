@@ -7,7 +7,7 @@
 
 /* ─────────────────── KIYIM ─────────────────── */
 
-export type GarmentType = "tshirt" | "shirt" | "jacket" | "puffer_jacket" | "v_neck_sweater" | "shorts_chain";
+export type GarmentType = "tshirt" | "shirt" | "jacket" | "puffer_jacket" | "v_neck_sweater" | "shorts_chain" | "evening_dress";
 
 export interface GarmentMeta {
   key: GarmentType;
@@ -50,6 +50,16 @@ export const GARMENTS: Record<GarmentType, GarmentMeta> = {
     key: "v_neck_sweater", label: "V-Neck Sweater", labelUz: "V-bo'yin sviter",
     fabricBase: 1.05, wasteBase: 5.4, laborCost: 6900, fabricPrice: 52000,
     pieces: ["Old panel", "Orqa panel", "Chap yeng", "O'ng yeng", "V-yoqa", "Etak ribbed"],
+  },
+  evening_dress: {
+    /* 1894 uslubidagi kechki libos (bestido): uzun yubka, puf yeng,
+       bel pantalon, qiyshiq yelka. Atlas/duchesse mato. */
+    key: "evening_dress", label: "Evening Dress", labelUz: "Kechki libos",
+    fabricBase: 3.4, wasteBase: 12.5, laborCost: 14500, fabricPrice: 96000,
+    pieces: [
+      "Old lif", "Orqa lif", "Yubka paneli", "Chap puf yeng", "O'ng puf yeng",
+      "Bel pantalon", "Yelka qiyshiq", "Astar", "Yubka qatlami",
+    ],
   },
 };
 

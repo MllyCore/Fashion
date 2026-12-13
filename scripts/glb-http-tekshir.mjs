@@ -10,8 +10,13 @@
  *   4. HAR primitive indeksi o'z vertex sonidan oshmaydi (buzilish yo'q);
  *   5. uchburchak soni > 0 (bo'sh model emas).
  */
-const BAZA = process.env.BAZA || "http://127.0.0.1:4173";
-const MODELLAR = ["v_neck_sweater", "puffer_jacket", "t_shirt", "denim_jacket"];
+/* IPv6 muammosi: Node'ning `fetch` i 127.0.0.1 ni ba'zan ::1 ga hal qiladi
+   va vite faqat IPv4 da eshitadi → ECONNREFUSED. `localhost` ishonchli. */
+const BAZA = process.env.BAZA || "http://localhost:4173";
+const MODELLAR = [
+  "v_neck_sweater", "puffer_jacket", "t_shirt", "denim_jacket",
+  "evening_dress", "mannequin",
+];
 
 let ot = 0, yiq = 0;
 const t = (nom, ok, izoh = "") => {

@@ -347,11 +347,30 @@ function shortsZanjirli(
     { t: 0.90, r: belR + 0.003 },
     { t: 1.0, r: belR - 0.006 },// bel bog'ichi
   ];
-  const tanaGeo = ovalLathe(profil(tana, H, 0, 96), 0.66, 72);
+  /* Tana — son qismidan belga qadar (oyoqlar alohida qo'shiladi) */
+  const tanaGeo = ovalLathe(profil(tana, H * 0.62, H * 0.38, 96), 0.66, 72);
   const tanaMesh = new THREE.Mesh(tanaGeo, mat);
   tanaMesh.castShadow = true;
   tanaMesh.receiveShadow = true;
   g.add(tanaMesh);
+
+  /* ── IKKI OYOQ ──
+     Ilgari butun shorts bitta silindr edi — "chelak" ko'rinardi.
+     Endi son ostidan ikki oyoq tushadi (shorts uzunligi H*0.38). */
+  const oyoqProfil: ProfilNuqta[] = [
+    { t: 0, r: 0.128 },        // etak — kengroq
+    { t: 0.30, r: 0.132 },
+    { t: 0.70, r: 0.138 },
+    { t: 1, r: 0.142 },        // son uchi
+  ];
+  const oyoqH = H * 0.38;
+  const oyoqGeo = ovalLathe(profil(oyoqProfil, oyoqH, 0, 48), 0.92, 40);
+  [-1, 1].forEach((yon) => {
+    const oyoq = new THREE.Mesh(oyoqGeo, mat);
+    oyoq.position.set(yon * 0.115, 0, 0);
+    oyoq.castShadow = true;
+    g.add(oyoq);
+  });
 
   /* ── Oyoq ajratgich (crotch seam) — old va orqa markazda ──
      Ikki ingichka chuqurcha: shortning eng taniqli belgisi. */
@@ -459,6 +478,64 @@ function shortsZanjirli(
   return g;
 }
 
+/**
+ * KECHKI LIBOS (1894) — procedural zaxira.
+ *
+ * Asosiy model `evening_dress.glb` dan yuklanadi. Bu funksiya faqat GLB
+ * yuklangunga qadar (yoki yuklanmasa) ko'rinadigan shakl: tor lif,
+ * bel pantalon, pastga kengaygan A-silhouette yubka va puf yenglar.
+ * Prognoz emas — GLB bilan bir xil proporsiyada (1.05 m).
+ */
+function kechkiLibos(mat: THREE.Material, detalMat: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  const H = 1.05;
+
+  /* Lif — yelkadan belga (tor, belga qarab ingichkalashadi).
+     DIQQAT: `profil()` da t=0 → PAST, t=1 → TEPA. */
+  const lifProfil: ProfilNuqta[] = [
+    { t: 0.00, r: 0.128 }, // bel — eng tor (pastda)
+    { t: 0.38, r: 0.170 },
+    { t: 0.72, r: 0.190 }, // ko'krak
+    { t: 1.00, r: 0.175 }, // yelka
+  ];
+  const lifH = H * 0.34;
+  const lif = new THREE.Mesh(ovalLathe(profil(lifProfil, lifH, 0, 72), 0.58, 64), mat);
+  lif.position.y = H * 0.58;
+  lif.castShadow = true;
+  g.add(lif);
+
+  /* Bel pantalon */
+  const pantalon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.132, 0.132, 0.045, 48, 1, true), detalMat);
+  pantalon.position.y = H * 0.575;
+  pantalon.scale.set(1, 1, 0.60);
+  g.add(pantalon);
+
+  /* Yubka — beldan polga, A-silhouette (pastga kengayadi) */
+  const yubkaProfil: ProfilNuqta[] = [
+    { t: 0.00, r: 0.378 }, // pol — eng keng (pastda)
+    { t: 0.26, r: 0.310 },
+    { t: 0.55, r: 0.235 },
+    { t: 0.82, r: 0.170 },
+    { t: 1.00, r: 0.148 }, // bel (tepada)
+  ];
+  const yubkaH = H * 0.575;
+  const yubka = new THREE.Mesh(ovalLathe(profil(yubkaProfil, yubkaH, 0, 96), 0.58, 80), mat);
+  yubka.castShadow = true;
+  g.add(yubka);
+
+  /* Puf yenglar — 1894 uslubi: bo'rtib turadi, yelkada o'tiradi */
+  [-1, 1].forEach((yon) => {
+    const puf = new THREE.Mesh(new THREE.SphereGeometry(0.098, 28, 20), mat);
+    puf.position.set(yon * 0.168, H * 0.845, 0);
+    puf.scale.set(1.15, 0.95, 1.0);
+    puf.castShadow = true;
+    g.add(puf);
+  });
+
+  return g;
+}
+
 function sodaKiyim(
   mat: THREE.Material,
   detalMat: THREE.Material,
@@ -488,13 +565,17 @@ function sodaKiyim(
   /* ── Yengi ── */
   const yengUzunligi = tur === "tshirt" ? 0.22 : tur === "shirt" ? 0.44 : 0.46;
   const yengR = tur === "tshirt" ? 0.108 : 0.098;
+  /* Yeng: pastga qarab ingichkalashadi.
+     DIQQAT: `pastki` = -yengUzunligi, shunda lathe Y=0 dan PASTGA
+     o'sadi; yuqorisi yelkaga qo'yiladi. Ilgari `pastki=0` edi —
+     yenglar yelkadan tepaga qarab chiqib ketardi (qo'ltiqdek). */
   const yeng: ProfilNuqta[] = [
     { t: 0, r: yengR },
     { t: 0.4, r: yengR * 0.92 },
     { t: 0.8, r: yengR * 0.74 },
     { t: 1, r: yengR * 0.68 },
   ];
-  const yengGeo = ovalLathe(profil(yeng, yengUzunligi, 0, 56), 0.94, 40);
+  const yengGeo = ovalLathe(profil(yeng, yengUzunligi, -yengUzunligi, 56), 0.94, 40);
 
   [-1, 1].forEach((yon) => {
     const m = new THREE.Mesh(yengGeo, mat);
@@ -536,7 +617,9 @@ function sodaKiyim(
 /* ────────────────────────────────────────────────────────────────
    ASOSIY KIRISH
    ──────────────────────────────────────────────────────────────── */
-export type KiyimTuri = "tshirt" | "shirt" | "jacket" | "puffer_jacket" | "v_neck_sweater" | "shorts_chain";
+export type KiyimTuri =
+  | "tshirt" | "shirt" | "jacket" | "puffer_jacket" | "v_neck_sweater"
+  | "shorts_chain" | "evening_dress";
 
 export interface KiyimMeta {
   id: KiyimTuri;
@@ -633,6 +716,8 @@ export function kiyimYasa(
       return vNeckSviter(mat, detalMat);
     case "shorts_chain":
       return shortsZanjirli(mat, detalMat);
+    case "evening_dress":
+      return kechkiLibos(mat, detalMat);
     default:
       return sodaKiyim(mat, detalMat, tur);
   }

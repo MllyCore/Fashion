@@ -277,6 +277,86 @@ function vYoqa(): PatternPiece {
   };
 }
 
+/**
+ * KECHKI LIBOS LIFI — old yoki orqa.
+ * Bu tor, belga o'ralgan qism (bustier). Yelka chizig'i qiyshiq:
+ * yelka tashqarisida pastroq, bo'yin tomonda balandroq.
+ */
+function kechkiLif(qism: "old" | "orqa"): PatternPiece {
+  return {
+    id: qism === "old" ? "front_bodice" : "back_bodice",
+    label: qism === "old" ? "OLD LIF" : "ORQA LIF",
+    closed: true,
+    fill: qism === "old" ? "rgba(120,80,160,0.10)" : "rgba(100,60,140,0.10)",
+    ox: qism === "old" ? 60 : 380, oy: 60,
+    rotation: 0, seamAllowance: 12, grainAngle: 0,
+    anchors: [
+      { id: uid("a"), x: 150, y: 0 },                       // bo'yin markazi
+      { id: uid("a"), x: 30, y: 40, cpIn: { x: 80, y: 0 } }, // qiyshiq yelka
+      { id: uid("a"), x: 0, y: 140, cpIn: { x: 0, y: 80 } }, // qo'ltiq
+      { id: uid("a"), x: 10, y: 300 },                       // bel
+      { id: uid("a"), x: 290, y: 300 },
+      { id: uid("a"), x: 300, y: 140, cpIn: { x: 300, y: 80 } },
+      { id: uid("a"), x: 270, y: 40, cpOut: { x: 220, y: 0 } },
+    ],
+  };
+}
+
+/**
+ * UZUN YUBKA PANELI — 1100 mm.
+ *
+ * Old/orqa bir xil panel (aylanma kesim), shuning uchun bitta bo'lak
+ * yetarli: `front_` prefiksi bilan belgilanadi — `panelTuri()` shu
+ * bo'yicha tanaydi. Pastga qarab kengayadi (A-silhouette).
+ */
+function kechkiYubka(): PatternPiece {
+  return {
+    id: "front_skirt", label: "YUBKA PANELI", closed: true,
+    fill: "rgba(140,100,180,0.09)", ox: 700, oy: 60,
+    rotation: 0, seamAllowance: 14, grainAngle: 0,
+    anchors: [
+      { id: uid("a"), x: 120, y: 0 },
+      { id: uid("a"), x: 300, y: 0 },
+      { id: uid("a"), x: 420, y: 1100, cpIn: { x: 400, y: 600 } },
+      { id: uid("a"), x: 0, y: 1100, cpIn: { x: 20, y: 600 } },
+    ],
+  };
+}
+
+/** PUF YENG — 1894 uslubidagi bo'rtib turuvchi yeng. */
+function pufYeng(taraf: "L" | "R"): PatternPiece {
+  return {
+    id: `sleeve_${taraf.toLowerCase()}`,
+    label: `PUF YENG · ${taraf === "L" ? "CHAP" : "O'NG"}`,
+    closed: true,
+    fill: "rgba(160,120,200,0.09)",
+    ox: taraf === "L" ? 60 : 380, oy: 420,
+    rotation: 0, seamAllowance: 10, grainAngle: 45,
+    anchors: [
+      { id: uid("a"), x: 90, y: 0 },
+      { id: uid("a"), x: 200, y: 90, cpOut: { x: 230, y: 30 } },
+      { id: uid("a"), x: 180, y: 220, cpIn: { x: 220, y: 170 } },
+      { id: uid("a"), x: 60, y: 260, cpIn: { x: 100, y: 260 } },
+      { id: uid("a"), x: 10, y: 130, cpIn: { x: -20, y: 90 } },
+    ],
+  };
+}
+
+/** BEL PANTALON — lif va yubkani birlashtiruvchi tor belbog'. */
+function belPantalon(): PatternPiece {
+  return {
+    id: "waistband", label: "BEL PANTALON", closed: true,
+    fill: "rgba(90,50,130,0.12)", ox: 1200, oy: 60,
+    rotation: 0, seamAllowance: 8, grainAngle: 90,
+    anchors: [
+      { id: uid("a"), x: 0, y: 0 },
+      { id: uid("a"), x: 300, y: 0 },
+      { id: uid("a"), x: 300, y: 60 },
+      { id: uid("a"), x: 0, y: 60 },
+    ],
+  };
+}
+
 /* ─────────────────── Asosiy eksport funksiyasi ─────────────────── */
 
 /**
@@ -322,6 +402,17 @@ export function defaultPieces(tur: GarmentType): PatternPiece[] {
         torPanel(futbolkaOrqa(), 0.92),
         yeng("tshirt", "L"), yeng("tshirt", "R"),
         vYoqa(), trikotajEtagi(),
+      ];
+    case "evening_dress":
+      /* Kechki libos (bestido, 1894): uzun yubka + lif (old/orqa) +
+         puf yeng + bel pantalon. Yubka 1100 mm — futbolka panelidan
+         (695 mm) ancha uzun, shuning uchun bo'laklar to'plami ham,
+         uzunligi ham boshqalardan farq qiladi. */
+      return [
+        kechkiLif("old"), kechkiLif("orqa"),
+        kechkiYubka(),
+        pufYeng("L"), pufYeng("R"),
+        belPantalon(),
       ];
     case "shorts_chain":
       /* Short: ikkita qisqa oyoq paneli + ikkita yon cho'ntak + zanjir.

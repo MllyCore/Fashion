@@ -112,6 +112,25 @@ const SHORTS: Silvaet = {
   ],
 };
 
+/** Kechki libos (1894) — tor lif, bel pantalon, pastga kengaygan uzun yubka */
+const KECHKI: Silvaet = {
+  yol: [
+    /* Qiyshiq yelka → tor lif → bel → A-silhouette yubka → pol */
+    "M46 12 L34 18 L38 34 L50 40 L50 62 L46 78 L32 128 L88 128 L74 78 " +
+      "L70 62 L70 40 L82 34 L86 18 L74 12 L60 26 Z",
+  ],
+  chiziq: [
+    "M40 72 H80",              // bel pantalon (tepa)
+    "M40 78 H80",              // bel pantalon (past)
+    "M50 40 L50 74",           // lif o'rta chok
+    "M70 40 L70 74",
+    "M60 78 L60 128",          // yubka o'rta chok
+    "M46 18 Q42 24 38 30",     // puf yeng (chap)
+    "M74 18 Q78 24 82 30",     // puf yeng (o'ng)
+    "M36 122 Q60 118 84 122",  // etak qiyshiq
+  ],
+};
+
 const SILUETLAR: Record<GarmentType, Silvaet> = {
   tshirt: TSHRT,
   shirt: SHIRT,
@@ -119,6 +138,7 @@ const SILUETLAR: Record<GarmentType, Silvaet> = {
   puffer_jacket: PUFFER,
   v_neck_sweater: VNECK,
   shorts_chain: SHORTS,
+  evening_dress: KECHKI,
 };
 
 /**

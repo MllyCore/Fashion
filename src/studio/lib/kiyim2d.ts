@@ -369,40 +369,21 @@ export function andozadan3D(
   return { group: g, olcham, panellar };
 }
 
-/* ─────────────────── 3D manequin (tana) ─────────────────── */
+/* ─────────────────── 3D manequin ─────────────────── */
 
-/**
- * Manequin tanasi — kiyim ostidagi sokin, neytral figura.
- * Chizilgan kiyim qanchalik keng bo'lsa, tana shunchalik ichkarida
- * qoladi va kiyim «kiyilgan» ko'rinadi.
+/*
+ * DIQQAT: procedural `manequinQur()` funksiyasi OLIB TASHLANDI.
+ *
+ * Ilgari tana shu yerda qurilardi: CapsuleGeometry (ko'krak) +
+ * CylinderGeometry (bo'yin) + SphereGeometry (bosh). Natija o'yinchoq
+ * ko'rinardi.
+ *
+ * Endi haqiqiy GLB maneken ishlatiladi:
+ *   `src/studio/lib/glb.ts` → `manekenYukla()`
+ *   `public/models/mannequin.glb` (4 343 vertex · 489 kB)
+ *
+ * U bo'yin va bosh bilan birga keladi — har qanday kiyim ostida
+ * turadi (puffer kabi to'liq tana modellari bundan mustasno).
  */
-export function manequinQur(kokrakKengligi: number): THREE.Group {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
-    color: "#cfd4dc",
-    roughness: 0.42,
-    metalness: 0.35,
-  });
 
-  /* Ko'krak — ellips kesimli, kiyimdan ichkarida */
-  const r = Math.max(0.09, kokrakKengligi * 0.42);
-  const tana = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.92, 0.52, 12, 24), mat);
-  tana.position.set(0, 0.52, 0);
-  tana.scale.set(1, 1, 0.68);
-  tana.castShadow = true;
-  g.add(tana);
-
-  /* Bo'yin */
-  const boyin = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.28, r * 0.32, 0.1, 20), mat);
-  boyin.position.set(0, 0.88, 0);
-  g.add(boyin);
-
-  /* Bosh */
-  const bosh = new THREE.Mesh(new THREE.SphereGeometry(r * 0.44, 28, 20), mat);
-  bosh.position.set(0, 1.0, 0);
-  bosh.scale.set(0.92, 1.2, 0.95);
-  bosh.castShadow = true;
-  g.add(bosh);
-
-  return g;
-}
+/* ─────────────────── Yordamchi: birlashtiruvchi eksport ─────────────────── */

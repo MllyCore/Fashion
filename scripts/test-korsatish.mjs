@@ -18,6 +18,8 @@
 import { korsatishMaydonlari, migratsiyaV3, sahnaYaroqli } from "../src/modules/loyihalar/store.ts";
 import { muqovaFoni } from "../src/shared/KiyimSilueti.tsx";
 
+const shart = (v, m) => { if (!v) throw new Error(m); };
+
 const blok = (id) => ({
   id, label: id,
   anchors: [ { id: "1", x: 0, y: 0 }, { id: "2", x: 9, y: 9 }, { id: "3", x: 0, y: 9 } ],
@@ -64,9 +66,12 @@ t("muqova hech qachon 'undefined' emas", () => {
 });
 
 console.log("\n── B. Har xil loyiha → har xil ko'rinish ──");
-const turlar = ["tshirt", "shirt", "jacket", "puffer_jacket", "shorts_chain", "v_neck_sweater"];
-const ranglar = ["#2c2c2c", "#be123c", "#0369a1", "#7c3aed", "#15803d", "#e7d8bf"];
-t("6 xil kiyim → 6 xil muqova", () => {
+const turlar = [
+  "tshirt", "shirt", "jacket", "puffer_jacket", "shorts_chain",
+  "v_neck_sweater", "evening_dress",
+];
+const ranglar = ["#2c2c2c", "#be123c", "#0369a1", "#7c3aed", "#15803d", "#e7d8bf", "#5b1f2e"];
+t("7 xil kiyim → 7 xil muqova", () => {
   const n = turlar.map((tur, i) => {
     const k = korsatishMaydonlari({ id: "x", sahna: sahna(tur, ranglar[i]) });
     return `${k.kiyimTuriKodi}|${muqovaFoni(k.matoRangHex, k.kiyimTuriKodi)}`;
@@ -83,7 +88,11 @@ t("eski loyihalar yo'qolmaydi va normallashadi", () => {
     sahna: sahna(tur, ranglar[i]),
   }));
   const r = migratsiyaV3({ loyihalar: eski });
-  teng(r.loyihalar.length, 6, "soni");
+  /* 6 ta foydalanuvchi loyihasi + yetishmayotgan namunalar.
+     `namunalarYasa()` 4 ta namuna beradi (kechki libos — namuna-4) — Bu ataylab: yangi namuna mavjud
+     foydalanuvchiga ham ko'rinishi kerak. */
+  teng(r.loyihalar.length, turlar.length + 4, "soni");
+  shart(r.loyihalar.some((l) => l.id === "namuna-4"), "kechki libos namunasi yo'q");
   for (const l of r.loyihalar) {
     if (!l.kiyimTuriKodi) throw new Error(l.id + " kodsiz");
     if (!/^#[0-9a-f]{6}$/i.test(String(l.matoRangHex))) throw new Error(l.id + " hexsiz");

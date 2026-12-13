@@ -23,8 +23,9 @@ import * as THREE from "three";
 import type { GarmentType, PatternPiece } from "../../shared/types.ts";
 import { GARMENTS } from "../../shared/types.ts";
 import { Icon } from "../../shared/ui.tsx";
-import { andozadan3D, manequinQur } from "../lib/kiyim2d.ts";
-import { glbYukla, glbManzil, glbTayyorla, glbToliqTana, glbBalandlik } from "../lib/glb.ts";
+import { andozadan3D } from "../lib/kiyim2d.ts";
+import { kiyimYasa } from "../lib/kiyimlar.ts";
+import { glbYukla, glbManzil, glbTayyorla, glbBalandlik, manekenUla } from "../lib/glb.ts";
 
 /* ─────────────────────── Ko'rinish presetlari ─────────────────────── */
 
@@ -168,7 +169,8 @@ export function ModelLab({
 
     if (andoza) {
       g.add(andoza.group);
-      g.add(manequinQur(andoza.olcham.kokrak));
+      /* Haqiqiy GLB maneken — bo'yin va bosh bilan */
+      manekenUla(g, garment, () => bekor);
       setStat({
         panellar: andoza.panellar,
         kokrak: Math.round(andoza.olcham.kokrak * 100),
@@ -176,16 +178,12 @@ export function ModelLab({
         manba: "andoza",
       });
     } else {
-      /* Zaxira: kiyim turiga mos oddiy tana — baribir ko'rsatiladi */
-      const mat = new THREE.MeshStandardMaterial({
-        map: tekstura, color: new THREE.Color(rang), roughness: 0.88, side: THREE.DoubleSide,
-      });
-      const tana = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.55, 12, 32), mat);
-      tana.position.set(0, 0.5, 0);
-      tana.scale.set(1, 1, 0.66);
-      tana.castShadow = true;
-      g.add(tana);
-      g.add(manequinQur(0.6));
+      /* Zaxira: procedural kiyim + haqiqiy GLB maneken.
+         ILGARI bu yerda `CapsuleGeometry` dan yasalgan "tana" bor edi —
+         foydalanuvchi aynan shu o'yinchoq manekenni olib tashlashni
+         so'ragan edi. Endi faqat haqiqiy model. */
+      g.add(kiyimYasa(garment, rang, tekstura));
+      manekenUla(g, garment, () => bekor);
       setStat({ panellar: 0, kokrak: 0, uzunlik: 115, manba: "zaxira" });
     }
 
@@ -209,10 +207,9 @@ export function ModelLab({
         });
 
         const tayyor = glbTayyorla(model, rang, glbBalandlik(garment));
-        /* Manequin faqat kiyim-only modelda kerak (puffer — to'liq tana) */
-        if (!glbToliqTana(garment)) {
-          tayyor.group.add(manequinQur(Math.max(0.2, tayyor.kokrak * 0.42)));
-        }
+        /* Maneken: bo'yin va bosh bilan. To'liq tana modellari (puffer)
+           o'z tanasini olib keladi — `manekenUla` ularni o'tkazib yuboradi. */
+        manekenUla(tayyor.group, garment, () => bekor);
 
         /* Yangi guruh — render halqasi `g` ni aylantiradi, shuning uchun
            uning ichiga qo'yamiz. */
