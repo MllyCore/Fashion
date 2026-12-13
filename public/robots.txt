@@ -1,0 +1,6 @@
+# TexFlow CAD — kiyim dizayni platformasi
+User-agent: *
+Allow: /
+
+# Qidiruv tizimlariga ruxsat
+Sitemap: https://texflow-cad.vercel.app/sitemap.xml

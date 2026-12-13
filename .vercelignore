@@ -1,0 +1,21 @@
+# Vercel deploy ga yuborilmaydigan fayllar
+
+# Dokumentatsiya — build ga kerak emas
+docs/
+README.md
+
+# Git
+.git/
+.gitignore
+
+# Lokal muhit (Vercel Dashboard dan beriladi)
+.env
+.env.*
+!.env.example
+
+# Lokal artefaktlar
+node_modules/
+dist/
+.vercel/
+*.log
+.DS_Store

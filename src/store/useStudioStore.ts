@@ -1,0 +1,197 @@
+/**
+ * TexFlow CAD — Studio Holati (Zustand)
+ * =======================================
+ * Faqat 3D Studio / CAD moduliga tegishli holat.
+ * Backend bilan aloqa faqat services/api.ts orqali o'tadi.
+ */
+
+import { create } from "zustand";
+import type {
+  PatternPiece,
+  FreeStroke,
+  GarmentType,
+  SizeMap,
+  CalcResult,
+  AnchorPoint,
+} from "../types";
+import { SIZE_KEYS } from "../types";
+import { defaultPieces } from "./defaultPieces";
+
+/** Standart razmer matritsasi */
+const STANDART_RAZMERLAR: SizeMap = {
+  XS: 0, S: 40, M: 80, L: 90, XL: 50, XXL: 20,
+};
+
+interface StudioState {
+  /* ── Kiyim konfiguratsiyasi ── */
+  garmentType: GarmentType;        // Kiyim turi
+  fabricColorHex: string;          // Mato rangi (hex)
+  fabricColorName: string;         // Mato rangi nomi
+  sizes: SizeMap;                  // Razmer matritsasi
+
+  /* ── CAD lekalo bo'laklari ── */
+  pieces: PatternPiece[];          // Lekalo bo'laklari
+  selectedPieceId: string | null;  // Tanlangan bo'lak ID
+  selectedAnchorIdx: number;       // Tanlangan nuqta indeksi
+
+  /* ── Erkin chiziqlar ── */
+  strokes: FreeStroke[];           // Freehand chiziqlar
+
+  /* ── ML natija ── */
+  calcResult: CalcResult | null;   // Hisoblash natijasi
+  calcBusy: boolean;               // Hisoblash jarayondami
+
+  /* ── Ko'rsatish sozlamalari ── */
+  showSeamAllowance: boolean;      // Chok paylayi ko'rsatish
+  showGrainlines: boolean;         // Ip yo'nalishi ko'rsatish
+  showGrid: boolean;               // Grid ko'rsatish
+  showMeasurements: boolean;       // O'lchovlar ko'rsatish
+
+  /* ── Amallar ── */
+  setGarmentType: (tur: GarmentType) => void;
+  setFabricColor: (hex: string, nom: string) => void;
+  setSizes: (yangilar: Partial<SizeMap>) => void;
+
+  setPieces: (bo_laklar: PatternPiece[]) => void;
+  updatePiece: (id: string, ozgarish: Partial<PatternPiece>) => void;
+  updateAnchor: (bo_lakId: string, idx: number, ozgarish: Partial<AnchorPoint>) => void;
+  addAnchor: (bo_lakId: string, nuqta: AnchorPoint) => void;
+  deleteAnchor: (bo_lakId: string, idx: number) => void;
+  closePiece: (id: string) => void;
+  selectPiece: (id: string | null) => void;
+  selectAnchor: (idx: number) => void;
+
+  addStroke: (chiziq: FreeStroke) => void;
+  updateLastStrokePoint: (nuqta: { x: number; y: number }) => void;
+  deleteStrokesNear: (x: number, y: number, radius: number) => void;
+  clearStrokes: () => void;
+
+  setCalcResult: (natija: CalcResult | null, band?: boolean) => void;
+
+  toggleSeam: () => void;
+  toggleGrain: () => void;
+  toggleGrid: () => void;
+  toggleMeasure: () => void;
+
+  resetProject: () => void;
+}
+
+export const useStudioStore = create<StudioState>((set) => ({
+  garmentType: "tshirt",
+  fabricColorHex: "#ece8df",
+  fabricColorName: "Raw Cotton",
+  sizes: { ...STANDART_RAZMERLAR },
+  pieces: defaultPieces("tshirt"),
+  selectedPieceId: "front",
+  selectedAnchorIdx: -1,
+  strokes: [],
+  calcResult: null,
+  calcBusy: false,
+  showSeamAllowance: true,
+  showGrainlines: true,
+  showGrid: true,
+  showMeasurements: false,
+
+  /* Kiyim turini o'zgartirish — lekalo bo'laklari qayta yuklanadi */
+  setGarmentType: (tur) => set({
+    garmentType: tur,
+    pieces: defaultPieces(tur),
+    selectedPieceId: "front",
+    selectedAnchorIdx: -1,
+  }),
+
+  /* Mato rangini o'zgartirish */
+  setFabricColor: (hex, nom) => set({ fabricColorHex: hex, fabricColorName: nom }),
+
+  /* Razmer matritsasini yangilash */
+  setSizes: (yangilar) => set((h) => ({
+    sizes: { ...h.sizes, ...yangilar } as SizeMap,
+  })),
+
+  setPieces: (bo_laklar) => set({ pieces: bo_laklar }),
+
+  /* Bo'lak xususiyatlarini yangilash */
+  updatePiece: (id, ozgarish) => set((h) => ({
+    pieces: h.pieces.map(b => b.id === id ? { ...b, ...ozgarish } : b),
+  })),
+
+  /* Anchor nuqtasini yangilash */
+  updateAnchor: (bo_lakId, idx, ozgarish) => set((h) => ({
+    pieces: h.pieces.map(b =>
+      b.id === bo_lakId
+        ? { ...b, anchors: b.anchors.map((n, i) => i === idx ? { ...n, ...ozgarish } : n) }
+        : b
+    ),
+  })),
+
+  /* Yangi anchor nuqta qo'shish */
+  addAnchor: (bo_lakId, nuqta) => set((h) => ({
+    pieces: h.pieces.map(b =>
+      b.id === bo_lakId ? { ...b, anchors: [...b.anchors, nuqta] } : b
+    ),
+  })),
+
+  /* Anchor nuqtani o'chirish */
+  deleteAnchor: (bo_lakId, idx) => set((h) => ({
+    pieces: h.pieces.map(b =>
+      b.id === bo_lakId
+        ? { ...b, anchors: b.anchors.filter((_, i) => i !== idx) }
+        : b
+    ),
+    selectedAnchorIdx: -1,
+  })),
+
+  /* Lekalo konturini yopish */
+  closePiece: (id) => set((h) => ({
+    pieces: h.pieces.map(b => b.id === id ? { ...b, closed: true } : b),
+  })),
+
+  selectPiece: (id) => set({ selectedPieceId: id, selectedAnchorIdx: -1 }),
+  selectAnchor: (idx) => set({ selectedAnchorIdx: idx }),
+
+  /* Erkin chiziq qo'shish */
+  addStroke: (chiziq) => set((h) => ({ strokes: [...h.strokes, chiziq] })),
+
+  /* Oxirgi chiziqqa yangi nuqta qo'shish */
+  updateLastStrokePoint: (nuqta) => set((h) => {
+    if (!h.strokes.length) return h;
+    const yangilangan = [...h.strokes];
+    const oxirgi = { ...yangilangan[yangilangan.length - 1] };
+    oxirgi.points = [...oxirgi.points, nuqta];
+    yangilangan[yangilangan.length - 1] = oxirgi;
+    return { strokes: yangilangan };
+  }),
+
+  /* Yaqin chiziqlarni o'chirish */
+  deleteStrokesNear: (x, y, radius) => set((h) => ({
+    strokes: h.strokes.filter(ch =>
+      !ch.points.some(n => Math.hypot(n.x - x, n.y - y) < radius)
+    ),
+  })),
+
+  clearStrokes: () => set({ strokes: [] }),
+
+  /* ML hisoblash natijasini yangilash */
+  setCalcResult: (natija, band = false) => set({ calcResult: natija, calcBusy: band }),
+
+  /* Ko'rsatish sozlamalari */
+  toggleSeam:    () => set(h => ({ showSeamAllowance: !h.showSeamAllowance })),
+  toggleGrain:   () => set(h => ({ showGrainlines: !h.showGrainlines })),
+  toggleGrid:    () => set(h => ({ showGrid: !h.showGrid })),
+  toggleMeasure: () => set(h => ({ showMeasurements: !h.showMeasurements })),
+
+  /* Loyihani boshlang'ich holatga qaytarish */
+  resetProject: () => set((h) => ({
+    pieces: defaultPieces(h.garmentType),
+    strokes: [],
+    selectedPieceId: "front",
+    selectedAnchorIdx: -1,
+    calcResult: null,
+  })),
+}));
+
+/* ─────────────────── Yordamchi funksiyalar ─────────────────── */
+
+/** Jami dona sonini hisoblash */
+export const totalUnits = (razmerlar: SizeMap): number =>
+  SIZE_KEYS.reduce((s, k) => s + (razmerlar[k] ?? 0), 0);

@@ -1,0 +1,28 @@
+# TexFlow CAD — Kod egalari (CODEOWNERS)
+# ========================================
+# Har bir sektor alohida jamoa tomonidan boshqariladi.
+# PR ochilganda GitHub avtomatik review so'raydi.
+
+# ─────────────── Bizning mas'uliyat ───────────────
+/src/sectors/studio/     @MllyCore
+/src/sectors/edtech/     @MllyCore
+/src/types/              @MllyCore
+/src/services/           @MllyCore
+
+# ─────────────── Tashqi jamoalar ───────────────
+# Quyidagi qatorlarga har bir jamoaning GitHub username ni qo'shing:
+
+/src/sectors/workshop/   @MllyCore
+/src/sectors/qc/         @MllyCore
+/src/sectors/warehouse/  @MllyCore
+
+# ─────────────── Umumiy fayllar (kelishilgan o'zgarish) ───────────────
+/src/sectors/registry.ts @MllyCore
+/src/App.tsx             @MllyCore
+/src/components/ui.tsx   @MllyCore
+/src/store/              @MllyCore
+
+# Deploy konfiguratsiyasi
+/vercel.json             @MllyCore
+/vite.config.ts          @MllyCore
+/package.json            @MllyCore
