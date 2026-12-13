@@ -14,6 +14,7 @@ import { useProfilStore } from "../modules/profile/store.ts";
 import { useStudioStore } from "../studio/store.ts";
 import { loyihaOchish } from "../studio/lib/loyiha.ts";
 import { bulutLoyihalari, bulutUlangan, type BulutMeta } from "../shared/cloud.ts";
+import { namunaYarat, NAMUNA_ID } from "../shared/namuna.ts";
 import {
   faoliyatRoyxati, faoliyatQosh, faoliyatTozala,
   oxirgiOchilganlar, ochilganQosh, vaqtMatni, type Faoliyat,
@@ -48,10 +49,12 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
   const familiya = useProfilStore((s) => s.familiya);
   const avatarRang = useProfilStore((s) => s.avatarRang);
 
-  /* Loyihalarni yuklash */
+  /* Loyihalarni yuklash (avval namuna tarkib) */
   const yukla = () => {
     setYuklanmoqda(true);
-    bulutLoyihalari()
+    namunaYarat()
+      .catch(() => undefined)
+      .then(() => bulutLoyihalari())
       .then(setLoyihalar)
       .finally(() => setYuklanmoqda(false));
   };
@@ -302,11 +305,15 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
                       <span className="absolute left-2 top-2 rounded-full bg-white/85 px-2 py-0.5 text-[9px] font-bold text-ink">
                         {l.kiyimTuri || "—"}
                       </span>
-                      {l.designerId && (
+                      {l.designerId === NAMUNA_ID ? (
+                        <span className="absolute right-2 top-2 rounded-full bg-gold/90 px-1.5 py-0.5 text-[8px] font-bold text-white">
+                          namuna
+                        </span>
+                      ) : l.designerId ? (
                         <span className="idx absolute right-2 top-2 rounded-full bg-ink/70 px-1.5 py-0.5 text-[8px] font-semibold text-white">
                           {l.designerId}
                         </span>
-                      )}
+                      ) : null}
                     </div>
                     <div className="p-3">
                       <div className="truncate text-[12px] font-semibold text-ink">{l.nom}</div>

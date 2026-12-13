@@ -3,7 +3,7 @@
  * Ilova qobig'ini keshlaydi — dastur sifatida o'rnatilib,
  * internetsiz ham ochiladi (app shell).
  */
-const KESH = "atelier-os-v1";
+const KESH = "atelier-os-v2";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
