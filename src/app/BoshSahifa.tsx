@@ -57,8 +57,15 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
       .then(() => bulutLoyihalari())
       .then(setLoyihalar)
       .finally(() => setYuklanmoqda(false));
+    setFaoliyat(faoliyatRoyxati());
   };
-  useEffect(yukla, []);
+  useEffect(() => {
+    yukla();
+    /* Boshqa sahifada saqlash qilinsa — qaytganda avtomatik yangilanadi */
+    const yangila = () => { bulutLoyihalari().then(setLoyihalar); setFaoliyat(faoliyatRoyxati()); };
+    window.addEventListener("focus", yangila);
+    return () => window.removeEventListener("focus", yangila);
+  }, []);
 
   /* PWA o'rnatish taklifi */
   useEffect(() => {
@@ -270,6 +277,10 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
               <h2 className="text-[15px] font-bold text-ink">Loyihalar</h2>
               <Badge tone="accent">{korinadigan.length} ta</Badge>
               <div className="ml-auto flex items-center gap-2">
+                <button onClick={yukla} title="Yangilash"
+                  className="smooth flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface text-mute hover:text-ink">
+                  <Icon name="refresh" className="h-3.5 w-3.5" />
+                </button>
                 <input value={filter} onChange={(e) => setFilter(e.target.value)}
                   placeholder="Qidirish…"
                   className="h-8 w-40 rounded-full border border-line bg-surface px-3 text-[11px] text-ink outline-none smooth focus:border-accent" />
