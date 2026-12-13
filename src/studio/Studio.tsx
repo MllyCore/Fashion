@@ -17,7 +17,7 @@ import { snap, polygonArea, totalPieceArea, bbox } from './lib/geometry.ts';
 import { drawPiece } from './lib/draw.ts';
 import { YorliqlarOynasi } from './components/YorliqlarOynasi.tsx';
 import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
-import { kiyimYasa, KIYIMLAR, type KiyimTuri } from './lib/kiyimlar.ts';
+import { kiyimYasa, KIYIMLAR, ASOSIY_KIYIMLAR, type KiyimTuri } from './lib/kiyimlar.ts';
 
 function build3D(type: GarmentType, color: string, tex: THREE.CanvasTexture): THREE.Group {
   /* Kiyim geometriyasi ./lib/kiyimlar.ts da.
@@ -136,9 +136,22 @@ export interface SaqlanadiganLoyiha {
 }
 
 export function Studio({
+  rejim = "yangi",
+  loyihaNomi,
   loyihaSaqlash,
+  yangiLoyiha,
+  loyihalarOchish,
 }: {
-  loyihaSaqlash?: (loyiha: SaqlanadiganLoyiha) => void;
+  /** yangi = bo'sh sahna · korish = faqat o'qish · tahrirlash = nusxa */
+  rejim?: "yangi" | "korish" | "tahrirlash";
+  /** Ochiq loyiha nomi (sarlavhada ko'rsatiladi) */
+  loyihaNomi?: string;
+  /** Saqlash — faqat nom beriladi, sahna Studio'ning o'zidan olinadi */
+  loyihaSaqlash?: (nom: string) => void;
+  /** Yangi bo'sh loyiha */
+  yangiLoyiha?: () => void;
+  /** Loyihalar bo'limini ochish */
+  loyihalarOchish?: () => void;
 } = {}) {
   const store = useStudioStore(); const ui = useUIStore();
   const [tool, setTool] = useState<ToolId>("pointer"); const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]); const [drawSize, setDrawSize] = useState(4); const [cursor, setCursor] = useState<Vec2>({ x: 0, y: 0 });
@@ -1102,21 +1115,38 @@ export function Studio({
     ui.toast("Sahna tozalandi", "Yangi loyiha boshlandi", "info");
   };
 
+  /* ── Saqlash: nom modal orqali ──
+     «ko'rish» rejimida saqlash bloklanadi — foydalanuvchi avval
+     nusxa yaratishi kerak (aks holda boshqaning loyihasi o'zgarardi). */
+  const [galereyaOchiq, setGalereyaOchiq] = useState(false);
+  const [saqlaOchiq, setSaqlaOchiq] = useState(false);
+  const [saqlaNom, setSaqlaNom] = useState("");
+
   const saqla = () => {
+    if (rejim === "korish") {
+      ui.toast(
+        "Faqat ko'rish rejimi",
+        "Tahrirlash uchun Loyihalar bo'limida «Nusxalash» ni bosing",
+        "warn"
+      );
+      return;
+    }
     if (!total) {
       ui.toast("Razmer tanlanmagan", "Kamida bitta razmer kiriting", "warn");
       return;
     }
-    const kod = generateProjectCode();
-    loyihaSaqlash?.({
-      nom: `${GARMENTS[store.garmentType].labelUz} · ${kod}`,
-      kiyimTuri: GARMENTS[store.garmentType].labelUz,
-      matoRangNomi: store.fabricColorName,
-      matoRangHex: store.fabricColorHex,
-      jami: total,
-      bo_laklarSoni: store.pieces.length,
-    });
-    ui.toast("Loyiha saqlandi", "Profilda ko'rish mumkin", "ok");
+    setSaqlaNom(loyihaNomi ?? `${GARMENTS[store.garmentType].labelUz} · ${generateProjectCode()}`);
+    setSaqlaOchiq(true);
+  };
+
+  const saqlashniTasdiqla = () => {
+    const nom = saqlaNom.trim();
+    if (!nom) {
+      ui.toast("Nom kiriting", "Loyiha nomi bo'sh bo'lmasin", "warn");
+      return;
+    }
+    loyihaSaqlash?.(nom);
+    setSaqlaOchiq(false);
   };
 
 
@@ -1205,6 +1235,48 @@ export function Studio({
 
   return (
     <div className="flex h-[calc(100vh-116px)] min-h-[600px] flex-col overflow-hidden rounded-xl border border-cad-line bg-cad-bg text-cad-text shadow-[0_24px_64px_-24px_rgba(20,22,26,0.5)]">
+
+      {/* ══════════════ REJIM BANNERI ══════════════
+          Foydalanuvchi qaysi rejimda ekanini doim biladi:
+          «ko'rish» da saqlash bloklangan, «tahrirlash» da ruxsat etilgan. */}
+      {rejim !== "yangi" && (
+        <div
+          className={`flex h-8 shrink-0 items-center gap-2 border-b px-3 text-[10px] ${
+            rejim === "korish"
+              ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+          }`}
+        >
+          <Icon name={rejim === "korish" ? "eye" : "edit"} className="h-3 w-3 shrink-0" />
+          <span className="font-semibold">
+            {rejim === "korish" ? "Faqat ko'rish" : "Tahrirlash"}
+          </span>
+          <span className="truncate opacity-75">{loyihaNomi}</span>
+          {rejim === "korish" && (
+            <span className="ml-auto shrink-0 opacity-75">
+              Saqlash uchun nusxa yarating
+            </span>
+          )}
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {loyihalarOchish && (
+              <button
+                onClick={loyihalarOchish}
+                className="smooth rounded px-1.5 py-0.5 text-[9.5px] font-semibold underline-offset-2 hover:underline"
+              >
+                Loyihalar
+              </button>
+            )}
+            {yangiLoyiha && (
+              <button
+                onClick={yangiLoyiha}
+                className="smooth rounded bg-black/20 px-1.5 py-0.5 text-[9.5px] font-semibold hover:bg-black/30"
+              >
+                + Yangi
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ══════════════ MENUBAR ══════════════ */}
       <div className="flex h-9 shrink-0 items-center gap-0.5 border-b border-cad-line bg-cad-surface px-2">
@@ -1935,16 +2007,33 @@ export function Studio({
 
           {/* Docker pastki paneli */}
           <div className="shrink-0 border-t border-cad-line bg-cad-surface p-2.5">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="idx text-[8px] font-bold uppercase tracking-[0.14em] text-cad-faint">
+                Kiyim turi
+              </span>
+              <button
+                onClick={() => setGalereyaOchiq(true)}
+                className="idx flex items-center gap-1 rounded px-1.5 py-0.5 text-[8px] font-semibold text-accent-bright smooth hover:bg-accent-bright/10"
+              >
+                <Icon name="grid" className="h-2.5 w-2.5" />
+                Galereya
+              </button>
+            </div>
             <div className="mb-2 flex flex-wrap gap-1">
               {KIYIMLAR.map((k) => (
                 <button key={k.id} onClick={() => store.setGarmentType(k.id as GarmentType)}
-                  title={k.tavsif}
-                  className={`idx h-6 flex-1 rounded border text-[8.5px] font-semibold uppercase tracking-wider smooth ${
+                  title={`${k.nom} — ${k.tavsif}`}
+                  className={`group relative flex h-7 flex-1 flex-col items-center justify-center gap-0 rounded border smooth ${
                     store.garmentType === k.id
                       ? "border-accent-bright/50 bg-accent-bright/15 text-accent-bright"
                       : "border-cad-line text-cad-mute hover:bg-cad-raised hover:text-cad-text"
                   }`}>
-                  {k.nom}
+                  <span className="idx text-[8.5px] font-semibold uppercase leading-tight tracking-wider">
+                    {k.nom}
+                  </span>
+                  {store.garmentType === k.id && (
+                    <span className="absolute -top-0.5 right-0.5 h-1 w-1 rounded-full bg-accent-bright" />
+                  )}
                 </button>
               ))}
             </div>
@@ -2010,6 +2099,223 @@ export function Studio({
 
       {/* Yorliqlar oynasi */}
       {yorliqlarOchiq && <YorliqlarOynasi onClose={() => setYorliqlarOchiq(false)} />}
+      {/* ══════════════ KIYIM GALEREYASI ══════════════
+          Drive'dan kelgan 3 ta asosiy kiyim — rang variantlari bilan.
+          Har qanday foydalanuvchi ochib ko'rishi mumkin. */}
+      {galereyaOchiq && (
+        <div
+          className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => setGalereyaOchiq(false)}
+        >
+          <div
+            className="flex max-h-[85%] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-cad-line bg-cad-surface shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Sarlavha */}
+            <div className="flex shrink-0 items-center gap-2 border-b border-cad-line px-4 py-3">
+              <Icon name="grid" className="h-4 w-4 text-accent-bright" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[12px] font-bold text-white">Kiyim galereyasi</div>
+                <div className="text-[9.5px] text-cad-faint">
+                  Drive to&apos;plamidan {ASOSIY_KIYIMLAR.length} ta model · rang variantlari bilan
+                </div>
+              </div>
+              <button
+                onClick={() => setGalereyaOchiq(false)}
+                className="smooth flex h-6 w-6 items-center justify-center rounded text-cad-mute hover:bg-cad-raised hover:text-white"
+                aria-label="Yopish"
+              >
+                <Icon name="close" className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {/* Ro'yxat */}
+            <div className="overflow-y-auto p-4">
+              {/* Asosiy 3 ta */}
+              <div className="mb-1.5 text-[8.5px] font-bold uppercase tracking-[0.14em] text-cad-faint">
+                Asosiy modellar
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {ASOSIY_KIYIMLAR.map((k) => (
+                  <div
+                    key={k.id}
+                    className={`overflow-hidden rounded-lg border smooth ${
+                      store.garmentType === k.id
+                        ? "border-accent-bright/50 bg-accent-bright/10"
+                        : "border-cad-line bg-cad-bg hover:border-cad-line-2"
+                    }`}
+                  >
+                    {/* Rang ko'rinishi */}
+                    <button
+                      onClick={() => { store.setGarmentType(k.id as GarmentType); setGalereyaOchiq(false); }}
+                      className="block h-20 w-full"
+                      style={{ background: `linear-gradient(135deg, ${k.ranglar[0]} 0%, ${k.ranglar[1]} 55%, ${k.ranglar[2]} 100%)` }}
+                      aria-label={`${k.nom} ni tanlash`}
+                    >
+                      {/* Kiyim silueti */}
+                      <svg viewBox="0 0 100 60" className="h-full w-full p-3" style={{ opacity: 0.3 }}>
+                        <path
+                          d="M35 8 L20 16 L14 30 L22 33 L26 26 L26 54 L74 54 L74 26 L78 33 L86 30 L80 16 L65 8 Q50 16 35 8 Z"
+                          fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round"
+                        />
+                      </svg>
+                    </button>
+
+                    <div className="p-2.5">
+                      <div className="flex items-start justify-between gap-1">
+                        <div className="min-w-0">
+                          <div className="idx truncate text-[10px] font-bold text-white">{k.nom}</div>
+                          <div className="text-[8.5px] text-cad-faint">{k.mato}</div>
+                        </div>
+                        {store.garmentType === k.id && (
+                          <Icon name="check" className="h-3 w-3 shrink-0 text-accent-bright" />
+                        )}
+                      </div>
+
+                      <p className="mt-1 text-[8.5px] leading-snug text-cad-mute">{k.tavsif}</p>
+
+                      {/* Rang nuqtalari */}
+                      <div className="mt-1.5 flex items-center gap-1">
+                        {k.ranglar.map((r) => (
+                          <button
+                            key={r}
+                            onClick={() => {
+                              store.setGarmentType(k.id as GarmentType);
+                              store.setFabricColor(r, r === "#2c2c2c" ? "Grafit" : r === "#7597b3" ? "Moviy" : "Krem");
+                            }}
+                            className="h-3.5 w-3.5 rounded-full border border-cad-line-2 smooth hover:scale-110"
+                            style={{ background: r }}
+                            title={r}
+                            aria-label={`Rang ${r}`}
+                          />
+                        ))}
+                        <span className="idx ml-auto text-[7.5px] text-cad-faint">{k.nomEn}</span>
+                      </div>
+
+                      <button
+                        onClick={() => { store.setGarmentType(k.id as GarmentType); setGalereyaOchiq(false); }}
+                        className="smooth mt-2 flex h-6 w-full items-center justify-center gap-1 rounded bg-accent-bright text-[9px] font-bold text-cad-deep hover:bg-accent-bright/85"
+                      >
+                        Tanlash
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Qolgan kiyimlar */}
+              <div className="mt-4 mb-1.5 text-[8.5px] font-bold uppercase tracking-[0.14em] text-cad-faint">
+                Boshqa turlar
+              </div>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-3">
+                {KIYIMLAR.filter((k) => !k.manba).map((k) => (
+                  <button
+                    key={k.id}
+                    onClick={() => { store.setGarmentType(k.id as GarmentType); setGalereyaOchiq(false); }}
+                    className={`flex flex-col gap-1 rounded-lg border p-2 text-left smooth ${
+                      store.garmentType === k.id
+                        ? "border-accent-bright/50 bg-accent-bright/10"
+                        : "border-cad-line bg-cad-bg hover:border-cad-line-2"
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <div className="flex gap-0.5">
+                        {k.ranglar.map((r) => (
+                          <span key={r} className="h-2.5 w-2.5 rounded-full border border-cad-line-2" style={{ background: r }} />
+                        ))}
+                      </div>
+                      {store.garmentType === k.id && <Icon name="check" className="ml-auto h-2.5 w-2.5 text-accent-bright" />}
+                    </div>
+                    <div className="idx truncate text-[9.5px] font-semibold text-cad-text">{k.nom}</div>
+                    <div className="truncate text-[8px] text-cad-faint">{k.mato}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Pastki izoh */}
+            <div className="shrink-0 border-t border-cad-line bg-cad-bg/40 px-4 py-2">
+              <p className="text-[8.5px] leading-snug text-cad-faint">
+                Barcha modellar procedural — {KIYIMLAR.length} ta kiyim, har biri 19–43 ming uchburchak.
+                Rangni tanlaganda 3D manequin darhol yangilanadi.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════ SAQLASH MODALI ══════════════ */}
+      {saqlaOchiq && (
+        <div
+          className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={() => setSaqlaOchiq(false)}
+        >
+          <div
+            className="w-full max-w-sm overflow-hidden rounded-xl border border-cad-line bg-cad-surface shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 border-b border-cad-line px-4 py-3">
+              <Icon name="save" className="h-4 w-4 text-accent-bright" />
+              <span className="text-[12px] font-bold text-white">
+                {loyihaNomi ? "Loyihani yangilash" : "Yangi loyiha saqlash"}
+              </span>
+            </div>
+
+            <div className="p-4">
+              <label className="mb-1.5 block text-[9px] font-bold uppercase tracking-[0.14em] text-cad-mute">
+                Loyiha nomi
+              </label>
+              <input
+                autoFocus
+                value={saqlaNom}
+                onChange={(e) => setSaqlaNom(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") saqlashniTasdiqla();
+                  if (e.key === "Escape") setSaqlaOchiq(false);
+                }}
+                className="h-9 w-full rounded-lg border border-cad-line bg-cad-bg px-2.5 text-[12px] text-white outline-none smooth focus:border-accent-bright"
+              />
+
+              <div className="mt-3 rounded-lg border border-cad-line/60 bg-cad-bg/50 p-2.5">
+                <div className="grid grid-cols-2 gap-1.5 text-[9.5px]">
+                  <span className="text-cad-faint">Kiyim</span>
+                  <span className="text-right font-semibold text-cad-text">{GARMENTS[store.garmentType].labelUz}</span>
+                  <span className="text-cad-faint">Bo&apos;laklar</span>
+                  <span className="idx text-right font-semibold text-cad-text tnum">{store.pieces.length}</span>
+                  <span className="text-cad-faint">Jami dona</span>
+                  <span className="idx text-right font-semibold text-cad-text tnum">{total}</span>
+                  <span className="text-cad-faint">Mato</span>
+                  <span className="flex items-center justify-end gap-1 text-right font-semibold text-cad-text">
+                    <span className="h-2.5 w-2.5 rounded border border-cad-line" style={{ background: store.fabricColorHex }} />
+                    {store.fabricColorName}
+                  </span>
+                </div>
+              </div>
+
+              <p className="mt-2.5 text-[9.5px] leading-snug text-cad-faint">
+                Loyiha <b className="text-cad-mute">Loyihalar</b> bo&apos;limiga ommaviy qo&apos;shiladi.
+                Boshqalar ko&apos;ra oladi, tahrirlash uchun nusxa yaratadi.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-cad-line bg-cad-bg/40 px-4 py-2.5">
+              <button
+                onClick={() => setSaqlaOchiq(false)}
+                className="smooth rounded-lg px-3 py-1.5 text-[10.5px] font-semibold text-cad-mute hover:text-white"
+              >
+                Bekor
+              </button>
+              <button
+                onClick={saqlashniTasdiqla}
+                className="smooth flex items-center gap-1.5 rounded-lg bg-accent-bright px-3.5 py-1.5 text-[10.5px] font-bold text-cad-deep hover:bg-accent-bright/85"
+              >
+                <Icon name="check" className="h-3 w-3" />
+                Saqlash
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -2060,6 +2366,7 @@ function Menyu({ nom, bandlar }: { nom: string; bandlar: MenyuBand[] }) {
           </div>
         </>
       )}
+
     </div>
   );
 }

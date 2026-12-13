@@ -505,5 +505,135 @@ Bu 8 burchakni tekshiradi — `intersectsBox` dan qat'iyroq.
 
 ---
 
+---
+
+## 11. LOYIHALAR ARXITEKTURASI — nusxa (clone) qoidasi
+
+### 11.1 Muammo (tuzatilgunga qadar)
+
+Uchta jiddiy xato bor edi:
+
+1. **Loyiha "ommaviy" emas edi.** `loyihalar` faqat `localStorage` da va
+   faqat metadata (`nom`, `jami`, `matoRangHex`) — sahna saqlanmasdi.
+   Boshqa odam loyihani ko'ra olmasdi, ochib ham bo'lmasdi.
+2. **Bitta global sahna.** Butun ilova uchun bitta `atelier-os-sahna` kaliti.
+   Ikkinchi loyihani ochish birinchisini yo'q qilardi.
+3. **Profil kartasi o'lik.** Bosilganda hech narsa ochilmasdi — ma'lumot
+   bor, sahna yo'q.
+
+### 11.2 Yechim — loyiha = to'liq sahna nusxasi
+
+```
+src/modules/loyihalar/store.ts    ← ombor (loyihalar ro'yxati + to'liq sahna)
+src/modules/loyihalar/Loyihalar.tsx ← galereya UI
+src/studio/lib/sahna.ts            ← adaptyor (ikkinchi store'lar orasida)
+```
+
+**Yo'nalish bir tomonlama** — import sikli yo'q:
+
+```
+loyihalar (ombor)  →  sahna (Studio)     ochish / tahrirlash
+sahna (Studio)     →  loyihalar (ombor)  saqlash / yangilash
+```
+
+### 11.3 NUSXA QOIDASI — eng muhim qism
+
+Boshqa foydalanuvchining loyihasini **tahrirlab bo'lmaydi**. «Tahrirlash»
+bosilsa:
+
+```ts
+// 1. Chuqur nusxa yaratiladi
+const nusxa = loyihaNusxalash(aslId, `${nom} (nusxa)`, joriyMuallif, avatar);
+
+// 2. Sahna nusxalanadi — JSON orqali, umumiy obyekt qolmasin
+sahna: sahnaNusxasi(asl.sahna)  // JSON.parse(JSON.stringify(...))
+
+// 3. Nusxa Studio'ga yuklanadi
+sahnaYuklash(nusxa.sahna);
+
+// 4. ASL loyiha hech qachon o'zgarmaydi
+```
+
+**Tekshiruv:** asl sahna JSON snapshot'i nusxalashdan oldin va keyin
+**bayt-baytga teng** bo'lishi shart. Bu test `sys.mjs` da bor.
+
+### 11.4 Rejimlar — foydalanuvchi doim biladi
+
+| Rejim | Saqlash | Nima qiladi |
+|---|---|---|
+| `yangi` | ✓ yangi loyiha | Bo'sh sahna |
+| `korish` | ✗ **bloklangan** | Boshqaning loyihasi, faqat o'qish |
+| `tahrirlash` | ✓ mavjudni yangilaydi | O'z nusxasi |
+
+Studio yuqorisida rangli banner ko'rsatiladi. `korish` da saqlashga urinish
+ogohlantirish beradi va nusxa yaratishni taklif qiladi.
+
+### 11.5 IKKI XIL XATO — takrorlanmasin
+
+**Xato 1: `setSizes` birlashtiradi, almashtirmaydi.**
+
+```ts
+// ✗ XATO — eski razmerlar qolib ketadi
+store.setSizes(sahna.sizes);
+// Natija: { S: 500, XXL: 999, ...sahna } → «Jami dona» 190 (30 emas)
+
+// ✓ TO'G'RI — to'liq almashtirish
+useStudioStore.setState({ sizes: sahna.sizes });
+```
+
+`setSizes` UI uchun birlashtiruvchi — foydalanuvchi bitta razmerni
+o'zgartiradi. Sahna yuklashda esa **almashtirish** kerak.
+
+**Xato 2: `selectedPieceId` eski ID ni saqlaydi.**
+
+Sahna almashganda eski bo'lak ID si qolsa, keyingi render `undefined`
+xususiyatini o'qiydi va qulaydi. `sahnaYuklash` uni `null` ga tushiradi.
+
+### 11.6 Sahna validatsiyasi
+
+Ombordan kelgan ma'lumot **hech qachon ishonchli emas** — localStorage
+qo'lda tahrirlanishi, eski versiyadan qolishi yoki kvota sababli kesilishi
+mumkin. `sahnaYaroqli()` qat'iy tekshiradi:
+
+```ts
+- pieces: massiv, har birida id string + anchors >= 2, hammasi finite
+- strokes: massiv, har birida points >= 1, hammasi finite
+- sizes: obyekt
+- garmentType: GARMENTS da mavjud
+- fabricColorHex: /^#[0-9a-fA-F]{6}$/
+```
+
+Bittasi buzilgan bo'lsa — loyiha ochilmaydi, foydalanuvchiga xabar beriladi.
+**Ilova qulamaydi.**
+
+### 11.7 Modul chegarasi
+
+`src/modules/loyihalar/store.ts` **Studio'ni bilmaydi**. Studio ham
+`loyihalar` ni bilmaydi. Ular faqat `src/studio/lib/sahna.ts` orqali
+gaplashadi. Shu sababli:
+
+* import sikli yo'q
+* loyihalar modulini alohida test qilish mumkin
+* backend chiqsa — faqat ombor `store.ts` o'zgaradi
+
+---
+
+## 12. KIYIMLAR — 3 ta asosiy model
+
+Drive'dan kelgan 3 ta to'plam procedural modelga aylantirildi.
+`KIYIMLAR` massivida `manba` maydoni bor — galereyada "asosiy" deb
+belgilanadi.
+
+| Kiyim | `manba` | Mesh | Tri | Ranglar |
+|---|---|---|---|---|
+| Puffer jaket | `puffer_jacket.zip` | 18 | 42,576 | grafit / moviy / krem |
+| V-bo'yin sviter | `shorts-with-chains-and-wool-pullover.zip` | 21 | 32,688 | krem / och ko'k / binafsha |
+| Short + zanjir | `shorts-with-chains-and-wool-pullover.zip` | 29 | 18,960 | grafit / kulrang / to'q ko'k |
+
+Galereya: Studio → pastki panel → «Galereya» tugmasi.
+Har bir karta 3 ta rang nuqtasi bilan — bosilganda 3D darhol yangilanadi.
+
+---
+
 *Oxirgi yangilanish: 2026-12-13 · ATELIER.OS Core Studio jamoasi*
 *Deploy tasdiqlangan: `18e2f7f` → `dpl_JaTDvvytdcfK6WNYG8qgUsppArZJ` (READY/PROMOTED)*

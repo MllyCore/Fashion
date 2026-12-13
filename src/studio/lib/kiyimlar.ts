@@ -535,14 +535,63 @@ function sodaKiyim(
    ──────────────────────────────────────────────────────────────── */
 export type KiyimTuri = "tshirt" | "shirt" | "jacket" | "puffer_jacket" | "v_neck_sweater" | "shorts_chain";
 
-export const KIYIMLAR: { id: KiyimTuri; nom: string; nomEn: string; tavsif: string }[] = [
-  { id: "tshirt", nom: "Futbolka", nomEn: "T-Shirt", tavsif: "Klassik qisqa yeng, yumshoq mato" },
-  { id: "shirt", nom: "Ko'ylak", nomEn: "Shirt", tavsif: "Tugmali, uzun yeng, rasmiy" },
-  { id: "jacket", nom: "Jaket", nomEn: "Jacket", tavsif: "Zamokli, sport-uslub" },
-  { id: "puffer_jacket", nom: "Puffer jaket", nomEn: "Puffer Jacket", tavsif: "Hajmli, issiq, pufakli choklar" },
-  { id: "v_neck_sweater", nom: "V-bo'yin sviter", nomEn: "V-Neck Sweater", tavsif: "Trikotaj, V kesim, jun" },
-  { id: "shorts_chain", nom: "Short + zanjir", nomEn: "Chain Shorts", tavsif: "Belbog'li, metall zanjirlar, yon cho'ntaklar" },
+export interface KiyimMeta {
+  id: KiyimTuri;
+  nom: string;
+  nomEn: string;
+  tavsif: string;
+  /** Drive'dan kelgan asl to'plam nomi (namuna loyihalarda ko'rsatiladi) */
+  manba?: string;
+  /** Ranglar palitrasi — galereyada oldindan ko'rish uchun */
+  ranglar: string[];
+  /** Trikotaj yoki to'qima */
+  mato: string;
+}
+
+export const KIYIMLAR: KiyimMeta[] = [
+  {
+    id: "tshirt", nom: "Futbolka", nomEn: "T-Shirt",
+    tavsif: "Klassik qisqa yeng, yumshoq mato",
+    ranglar: ["#f1f5f9", "#2c2c2c", "#0f4c5c"],
+    mato: "Paxta",
+  },
+  {
+    id: "shirt", nom: "Ko'ylak", nomEn: "Shirt",
+    tavsif: "Tugmali, uzun yeng, rasmiy",
+    ranglar: ["#ffffff", "#a8c0d8", "#1e293b"],
+    mato: "Poplin",
+  },
+  {
+    id: "jacket", nom: "Jaket", nomEn: "Jacket",
+    tavsif: "Zamokli, sport-uslub",
+    ranglar: ["#374151", "#7c3aed", "#dc2626"],
+    mato: "Softshell",
+  },
+  {
+    id: "puffer_jacket", nom: "Puffer jaket", nomEn: "Puffer Jacket",
+    tavsif: "Hajmli, issiq, pufakli choklar",
+    manba: "puffer_jacket.zip",
+    ranglar: ["#2c2c2c", "#7597b3", "#e7d8bf"],
+    mato: "Ripstop + sintepon",
+  },
+  {
+    id: "v_neck_sweater", nom: "V-bo'yin sviter", nomEn: "V-Neck Sweater",
+    tavsif: "Trikotaj, V kesim, jun",
+    manba: "shorts-with-chains-and-wool-pullover.zip",
+    ranglar: ["#e7d8bf", "#8b9dc3", "#4c1d95"],
+    mato: "Merinos jun",
+  },
+  {
+    id: "shorts_chain", nom: "Short + zanjir", nomEn: "Chain Shorts",
+    tavsif: "Belbog'li, metall zanjirlar, yon cho'ntaklar",
+    manba: "shorts-with-chains-and-wool-pullover.zip",
+    ranglar: ["#2c2c2c", "#4a5568", "#1e3a5f"],
+    mato: "Denim + metall",
+  },
 ];
+
+/** Drive to'plamidan kelgan asosiy 3 ta kiyim — galereyada birinchi */
+export const ASOSIY_KIYIMLAR = KIYIMLAR.filter((k) => k.manba);
 
 /**
  * Kiyim geometriyasini quradi.

@@ -1,12 +1,17 @@
 /**
  * ATELIER.OS — Asosiy qobiq
  * ==========================
- * 5 ta ishlaydigan sahifa:
- *   studio · dashboard · academy · profile · design-system
- * + modullar (jamoa taqsimoti / handoff)
+ * Sahifalar: studio · loyihalar · dashboard · academy · profil
+ *            + tizim (dizayn tizimi) · modullar (jamoa taqsimoti)
  *
- * AI Studio — bizning asosiy modul. Qolgan modullar ham to'liq ishlaydi,
- * lekin ularning egalari boshqa jamoalar (registry.ts ga qarang).
+ * LOYIHALAR OQIMI
+ * ---------------
+ *   1. Studio'da lekalo tayyorlanadi
+ *   2. «Loyihani saqlash» -> `loyihalar` omboriga to'liq sahna nusxasi yoziladi
+ *   3. «Loyihalar» bo'limida hamma ko'radi (ommaviy)
+ *   4. «Tahrirlash» bosilsa loyiha NUSXALANADI va nusxa Studio'ga yuklanadi
+ *      — asl loyiha o'zgarmaydi, boshqalar ko'rishda davom etadi
+ *   5. Profil'da faqat o'ziniki ko'rinadi
  */
 
 import { useEffect, useState } from "react";
@@ -18,6 +23,13 @@ import { Profil } from "../modules/profile/Profile.tsx";
 import { Dashboard } from "../modules/dashboard/Dashboard.tsx";
 import { Library } from "../modules/design-system/Library.tsx";
 import { Modullar } from "../modules/Modullar.tsx";
+import { Loyihalar } from "../modules/loyihalar/Loyihalar.tsx";
+import {
+  useLoyihalarStore,
+  sahnaYaroqli,
+  type OmmaviyLoyiha,
+} from "../modules/loyihalar/store.ts";
+import { sahnaOl, sahnaYuklash, sahnaBosh } from "../studio/lib/sahna.ts";
 import { useAcademyStore, CERT_THRESHOLD } from "../modules/academy/store.ts";
 import { useProfilStore, boshHarflar } from "../modules/profile/store.ts";
 import { useUIStore } from "../shared/uiStore.ts";
@@ -27,10 +39,11 @@ import { isBackendConnected } from "../shared/api.ts";
    SAHIFALAR
    ═══════════════════════════════════════════════════════════════ */
 
-type Sahifa = "studio" | "dashboard" | "academy" | "profil" | "tizim" | "modullar";
+type Sahifa = "studio" | "loyihalar" | "dashboard" | "academy" | "profil" | "tizim" | "modullar";
 
 const NAV: { id: Sahifa; nom: string; ikon: string; bizniki?: boolean }[] = [
   { id: "studio",    nom: "Studio",    ikon: "palette", bizniki: true },
+  { id: "loyihalar", nom: "Loyihalar", ikon: "layers" },
   { id: "dashboard", nom: "Boshqaruv", ikon: "home" },
   { id: "academy",   nom: "Akademiya", ikon: "book" },
   { id: "profil",    nom: "Profil",    ikon: "users" },
@@ -46,6 +59,10 @@ const SAHIFA_META: Record<Sahifa, { nom: string; tavsif: string }> = {
   studio: {
     nom: "AI Studio",
     tavsif: "Vektor muharrir: qatlamlar, Bezier konturlar, o'lchov asboblari va real vaqtda 3D fitting.",
+  },
+  loyihalar: {
+    nom: "Loyihalar",
+    tavsif: "Ommaviy loyihalar ombori: ko'rish, nusxalash va tahrirlash. Har bir loyiha to'liq sahnani o'z ichiga oladi.",
   },
   dashboard: {
     nom: "Boshqaruv",
@@ -82,13 +99,107 @@ export default function App() {
   const profilIsm = useProfilStore((s) => s.ism);
   const profilFamiliya = useProfilStore((s) => s.familiya);
   const profilRang = useProfilStore((s) => s.avatarRang);
-  const loyihaQosh = useProfilStore((s) => s.loyihaQosh);
   const xabarKor = useUIStore((s) => s.toast);
+
+  /* ── Loyihalar ombori ── */
+  const loyihaSaqlash = useLoyihalarStore((s) => s.loyihaSaqlash);
+  const loyihaNusxalash = useLoyihalarStore((s) => s.loyihaNusxalash);
+  const loyihaYangilash = useLoyihalarStore((s) => s.loyihaYangilash);
+  const korishBelgila = useLoyihalarStore((s) => s.korishBelgila);
+
+  /* Joriy foydalanuvchi nomi */
+  const muallif = `${profilIsm} ${profilFamiliya}`.trim() || "Foydalanuvchi";
+
+  /**
+   * Studio qaysi rejimda:
+   *   yangi     — bo'sh sahna, saqlash yangi loyiha yaratadi
+   *   korish    — loyiha ochilgan, faqat o'qish (saqlash bloklangan)
+   *   tahrirlash — nusxa ochilgan, «Saqlash» nusxani yangilaydi
+   */
+  const [rejim, setRejim] = useState<{
+    tur: "yangi" | "korish" | "tahrirlash";
+    loyihaId?: string;
+    nom?: string;
+  }>({ tur: "yangi" });
 
   const sertifikat = xp >= CERT_THRESHOLD;
   const xpFoiz = Math.min(100, Math.round((xp / CERT_THRESHOLD) * 100));
   const boshlar = boshHarflar(profilIsm, profilFamiliya);
   const meta = SAHIFA_META[sahifa];
+
+  /* ═══════════════ LOYIHA OQIMI ═══════════════ */
+
+  /** Loyihani ochish — O'QISH uchun. Sahnaga nusxa yuklanadi. */
+  const loyihaOch = (l: OmmaviyLoyiha) => {
+    if (!sahnaYaroqli(l.sahna)) {
+      xabarKor("Loyiha buzilgan", `${l.nom} — sahna ma'lumoti yaroqsiz`, "error");
+      return;
+    }
+    sahnaYuklash(l.sahna, { standartBolaklar: true });
+    korishBelgila(l.id);
+    setRejim({ tur: "korish", loyihaId: l.id, nom: l.nom });
+    setSahifa("studio");
+    xabarKor("Loyiha ochildi", `${l.nom} · faqat ko'rish`, "info");
+  };
+
+  /**
+   * Loyihani tahrirlash — NUSXA yaratib ochadi.
+   * Asl loyiha hech qachon o'zgarmaydi.
+   */
+  const loyihaTahrirla = (l: OmmaviyLoyiha) => {
+    if (!sahnaYaroqli(l.sahna)) {
+      xabarKor("Loyiha buzilgan", `${l.nom} — sahna ma'lumoti yaroqsiz`, "error");
+      return;
+    }
+    const nusxa = loyihaNusxalash(
+      l.id,
+      `${l.nom} (nusxa)`,
+      muallif,
+      profilRang
+    );
+    if (!nusxa) {
+      xabarKor("Nusxa yaratilmadi", "Loyiha topilmadi", "error");
+      return;
+    }
+    sahnaYuklash(nusxa.sahna, { standartBolaklar: true });
+    setRejim({ tur: "tahrirlash", loyihaId: nusxa.id, nom: nusxa.nom });
+    setSahifa("studio");
+    xabarKor("Nusxa yaratildi", `${nusxa.nom} · asl loyiha o'zgarmadi`, "ok");
+  };
+
+  /** Yangi bo'sh loyiha */
+  const yangiLoyiha = () => {
+    setRejim({ tur: "yangi" });
+    setSahifa("studio");
+  };
+
+  /** Studio «Saqlash» bosganda */
+  const loyihaniSaqlash = (nom: string) => {
+    const sahna = sahnaOl();
+    if (sahnaBosh(sahna)) {
+      xabarKor("Sahna bo'sh", "Avval lekalo chizing yoki razmer kiriting", "warn");
+      return;
+    }
+
+    if (rejim.tur === "tahrirlash" && rejim.loyihaId) {
+      /* Mavjud nusxani yangilash */
+      loyihaYangilash(rejim.loyihaId, sahna, nom);
+      setRejim({ ...rejim, nom });
+      xabarKor("Loyiha yangilandi", nom, "ok");
+      return;
+    }
+
+    /* Yangi loyiha (yoki «ko'rish» rejimidan saqlash — bu ham nusxa beradi) */
+    const yangi = loyihaSaqlash({
+      nom: nom || `Loyiha · ${new Date().toLocaleDateString("uz-UZ")}`,
+      muallif,
+      muallifAvatar: profilRang,
+      sahna,
+      ommaviy: true,
+    });
+    setRejim({ tur: "tahrirlash", loyihaId: yangi.id, nom: yangi.nom });
+    xabarKor("Loyiha saqlandi", `${yangi.nom} → Loyihalar bo'limi`, "ok");
+  };
 
   /* Klaviatura: 1–6 */
   useEffect(() => {
@@ -254,15 +365,30 @@ export default function App() {
         <XatolikChegarasi nom={meta.nom} key={sahifa} saqlanganHolatniTozala={sahifa === "studio"}>
           {sahifa === "studio" && (
             <Studio
-              loyihaSaqlash={(loyiha) => {
-                loyihaQosh(loyiha);
-                xabarKor("Loyiha saqlandi", `${loyiha.nom} → Profil`, "ok");
-              }}
+              rejim={rejim.tur}
+              loyihaNomi={rejim.nom}
+              loyihaSaqlash={(nom) => loyihaniSaqlash(nom)}
+              yangiLoyiha={yangiLoyiha}
+              loyihalarOchish={() => setSahifa("loyihalar")}
+            />
+          )}
+          {sahifa === "loyihalar" && (
+            <Loyihalar
+              muallif={muallif}
+              muallifAvatar={profilRang}
+              loyihaOchish={loyihaOch}
+              loyihaTahrirlash={loyihaTahrirla}
             />
           )}
           {sahifa === "dashboard" && <Dashboard ochish={setSahifa} />}
           {sahifa === "academy" && <EdTech />}
-          {sahifa === "profil" && <Profil />}
+          {sahifa === "profil" && (
+            <Profil
+              loyihaOchish={loyihaOch}
+              loyihaTahrirlash={loyihaTahrirla}
+              loyihalarOchish={() => setSahifa("loyihalar")}
+            />
+          )}
           {sahifa === "tizim" && <Library />}
           {sahifa === "modullar" && (
             <Modullar
