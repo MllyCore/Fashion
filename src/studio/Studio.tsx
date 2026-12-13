@@ -462,10 +462,33 @@ export function Studio({
 
      «ko'rish» rejimida tiklash ishlamaydi — foydalanuvchi loyihani
      aynan saqlangandek ko'rishi kerak. */
-  const tiklandiRef = useRef(false);
+  /**
+   * Har bir `rejim` uchun BIR MARTA tiklash.
+   *
+   * ILGARI `useRef(false)` edi: butun komponent umri davomida tiklash
+   * faqat bir marta ishlardi. `Studio` esa sahifalar orasida qayta mount
+   * bo'lmaydi — faqat `rejim` prop o'zgaradi. Natijada foydalanuvchi
+   * «Yangi loyiha» bosganda OLDINGI loyihaning sahnasi (kiyimi, rangi,
+   * bo'laklari) sahnada qolib ketardi va yangi loyiha ham o'sha ko'rinishda
+   * saqlanardi — hamma loyiha bir xil bo'lar edi.
+   *
+   * Endi kalit `rejim` + `loyihaId` dan iborat: har o'tishda qayta tiklanadi.
+   */
+  const tiklandiRef = useRef<string | null>(null);
+  const rejimKaliti = `${rejim ?? "yangi"}:${loyihaId ?? ""}`;
+
   useEffect(() => {
-    if (tiklandiRef.current) return;
-    tiklandiRef.current = true;
+    if (tiklandiRef.current === rejimKaliti) return;
+    tiklandiRef.current = rejimKaliti;
+
+    /* ── YANGI loyiha — sahna TOZALANADI ──
+       Busiz yangi loyiha oldingi loyihaning kiyimi va rangi bilan
+       boshlanadi (yuqoridagi izohga qarang). */
+    if (rejim === "yangi") {
+      /* `resetProject` endi turni, rangni, razmerlarni — HAMMASINI tiklaydi */
+      store.resetProject();
+      return;
+    }
 
     if (rejim === "korish") return;
 
