@@ -36,6 +36,8 @@ export interface Ish extends IshVaraqasi {
   qabul: string;
   holat: "yangi" | "korildi" | "qabul" | "rad";
   ogohlantirish: string[];
+  /** Dizayner ID kartasi raqami (studio yuborganida) */
+  designerId?: string;
 }
 
 /* ─────────────────── Sozlamalar ─────────────────── */
@@ -81,6 +83,7 @@ const MOCK_ISHLAR: Ish[] = [
     qabul: new Date().toISOString(),
     holat: "yangi",
     ogohlantirish: [],
+    designerId: "ATL-DES-DEMO",
   },
 ];
 

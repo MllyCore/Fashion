@@ -144,6 +144,20 @@ def test_royxat_va_tafsilot(client):
     assert tafsilot.json()["designCode"] == "TX-2501"
 
 
+def test_dizayner_id_karta(client):
+    """Studio yuboradi: X-Designer-Id manifestga muhrlanadi."""
+    javob = client.post("/api/v1/jobs", files=toliq_sorov(), headers={**HEADERS, "X-Designer-Id": "ATL-DES-TEST"})
+    assert javob.status_code == 201, javob.text
+    job_id = javob.json()["id"]
+    tafsilot = client.get(f"/api/v1/jobs/{job_id}", headers=HEADERS).json()
+    assert tafsilot["designerId"] == "ATL-DES-TEST"
+    # ID kartasiz ham ishlaydi (tashqi dizayn tizimi uchun)
+    javob2 = client.post("/api/v1/jobs", files=toliq_sorov(), headers=HEADERS)
+    assert javob2.status_code == 201
+    tafsilot2 = client.get(f"/api/v1/jobs/{javob2.json()['id']}", headers=HEADERS).json()
+    assert tafsilot2["designerId"] == ""
+
+
 def test_fayl_yuklab_olish(client):
     javob = client.post("/api/v1/jobs", files=toliq_sorov(), headers=HEADERS)
     job_id = javob.json()["id"]

@@ -76,6 +76,7 @@ def ish_saqla(
     sheet: JobSheet,
     fayllar: list[tuple[str, str, bytes]],
     ogohlantirish: list[str],
+    designer_id: str = "",
 ) -> dict:
     """(nom, tur, baytlar) ro'yxatini disklarga yozadi, manifest qaytaradi."""
     job_id = yangi_id()
@@ -94,6 +95,7 @@ def ish_saqla(
         "name": sheet.name,
         "version": sheet.version,
         "designer": sheet.designer,
+        "designerId": designer_id,
         "garmentType": sheet.garmentType,
         "sizes": sheet.sizes,
         "fabric": sheet.fabric.model_dump(),

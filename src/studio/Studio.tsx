@@ -18,6 +18,7 @@ import { drawPiece } from './lib/draw.ts';
 import { YorliqlarOynasi } from './components/YorliqlarOynasi.tsx';
 import { ImportOynasi } from './components/ImportOynasi.tsx';
 import { ExportOynasi } from './components/ExportOynasi.tsx';
+import { PechatOynasi } from './components/PechatOynasi.tsx';
 import { svgYasash, yuklabOl } from './lib/export.ts';
 import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
 
@@ -964,6 +965,7 @@ export function Studio({
   const [kontekst, setKontekst] = useState<{ x: number; y: number } | null>(null);
   const [importOchiq, setImportOchiq] = useState(false);
   const [eksportOchiq, setEksportOchiq] = useState(false);
+  const [pechatOchiq, setPechatOchiq] = useState(false);
   const [loyihaKodi] = useState(() => generateProjectCode());
 
   /* ═══════════ OBYEKT AMALLARI ═══════════ */
@@ -1120,6 +1122,7 @@ export function Studio({
         { nom: "Yangi loyiha", belgi: "⌘N", amal: () => { store.resetProject(); ui.toast("Yangi loyiha", "Sahna tozalandi", "info"); } },
         { nom: "Fayl import qilish…", belgi: "⌘O", amal: () => setImportOchiq(true) },
         { nom: "Loyihani saqlash", belgi: "⌘S", amal: saqla },
+        { nom: "Pechatga yuborish… (ID karta bilan)", belgi: "⇧⌘P", amal: () => setPechatOchiq(true) },
         { ajratgich: true },
         { nom: "Eksport… (SVG · PDF · EPS · AI · PSD)", belgi: "⇧⌘E", amal: () => setEksportOchiq(true) },
         { nom: "Tez SVG", belgi: "⌘E", amal: eksportSVG },
@@ -1952,6 +1955,10 @@ export function Studio({
               className="smooth mt-1.5 flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-accent-bright text-[10px] font-bold text-cad-deep hover:bg-accent-bright/85 disabled:opacity-30">
               <Icon name="save" className="h-3 w-3" /> Loyihani saqlash
             </button>
+            <button onClick={() => setPechatOchiq(true)} disabled={!total}
+              className="smooth mt-1.5 flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-accent-bright/50 bg-accent-bright/15 text-[10px] font-bold text-accent-bright hover:bg-accent-bright/25 disabled:opacity-30">
+              <Icon name="arrow" className="h-3 w-3" /> Pechatga yuborish (ID karta)
+            </button>
           </div>
         </aside>
       </div>
@@ -2011,6 +2018,18 @@ export function Studio({
           onClose={() => setEksportOchiq(false)}
           pieces={store.pieces}
           manba={cvRef.current}
+          w={CW}
+          h={CH}
+          sizes={store.sizes}
+          garmentType={store.garmentType}
+          mato={{ nom: store.fabricColorName, hex: store.fabricColorHex }}
+          loyihaKodi={loyihaKodi}
+        />
+      )}
+      {pechatOchiq && (
+        <PechatOynasi
+          onClose={() => setPechatOchiq(false)}
+          pieces={store.pieces}
           w={CW}
           h={CH}
           sizes={store.sizes}

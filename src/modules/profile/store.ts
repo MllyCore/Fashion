@@ -74,6 +74,8 @@ interface ProfilHolat {
   shahar: string;
   kasb: string;
   tajribaYil: number;
+  /** Dizayner ID kartasi raqami — ish yuborishda muhrlanadi */
+  dizaynerId: string;
 
   /* ── Ko'nikmalar / tajriba / sertifikatlar ── */
   konikmalar: Konikma[];
@@ -134,6 +136,7 @@ export const useProfilStore = create<ProfilHolat>()(
       shahar: "Toshkent",
       kasb: "Katta kiyim dizayneri",
       tajribaYil: 6,
+      dizaynerId: `ATL-DES-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
 
       konikmalar: [
         { nom: "Lekalo CAD", foiz: 92, daraja: "Ekspert" },

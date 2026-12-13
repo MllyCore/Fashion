@@ -20,7 +20,7 @@ import json
 import os
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
@@ -113,6 +113,8 @@ async def ish_qabul(
     cut: list[UploadFile] = File(..., description="Cut — DXF — MAJBURIY (har marker uchun bitta)"),
     source: UploadFile | None = File(None, description="Manba — .cdr/.ai/.eps/.psd (ixtiyoriy)"),
     thumbnail: UploadFile | None = File(None, description="PNG miniatyura (ixtiyoriy)"),
+    x_designer_id: str = Header(default="", alias="X-Designer-Id",
+                                description="Dizayner ID kartasi raqami (ixtiyoriy, studio yuboradi)"),
     _: str = Depends(talab_qilinadigan_api_key),
 ) -> JSONResponse:
     """
@@ -190,7 +192,7 @@ async def ish_qabul(
         fayllar.append((n, "cut", b))
     fayllar.extend(qolgan)
 
-    manifest = ish_saqla(sheet, fayllar, ogohlantirish)
+    manifest = ish_saqla(sheet, fayllar, ogohlantirish, designer_id=x_designer_id)
 
     javob = {
         "id": manifest["id"],

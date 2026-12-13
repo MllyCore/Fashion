@@ -248,7 +248,11 @@ export function Workspace() {
                 right={<Badge tone={tanlangan.holat === "yangi" ? "gold" : "neutral"}>{tanlangan.holat}</Badge>}
               >
                 <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 text-[12px] md:grid-cols-3">
-                  <Maydon q="Dizayner" b={tanlangan.designer || "—"} />
+                  <Maydon q="Dizayner" b={
+                    tanlangan.designerId
+                      ? `${tanlangan.designer || "—"} · ${tanlangan.designerId}`
+                      : (tanlangan.designer || "—")
+                  } />
                   <Maydon q="Kiyim turi" b={tanlangan.garmentType} />
                   <Maydon q="Qabul" b={sanaMatni(tanlangan.qabul)} />
                   <Maydon q="Mato" b={`${tanlangan.fabric.type || "—"} · ${tanlangan.fabric.colorName}`} />
