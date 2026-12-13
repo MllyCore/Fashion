@@ -330,6 +330,7 @@ SHA sini tekshiring. Push "succeeded" degani kod hali joyida degani emas.
 | Jaket | 5 | ~23k | ✓ |
 | Puffer jaket | 18 | ~43k | ✓ maqbul |
 | V-bo'yin sviter | 21 | ~33k | ✓ |
+| Short + zanjir | 29 | ~19k | ✓ (ko'p mesh, kam tri) |
 
 **Umumiy chegara:** bitta sahna < 150k tri. Undan oshsa mobil qurilmalar
 sekinlashadi. `LatheGeometry` segmentlari (96–110) shu chegaraga mos.
@@ -368,7 +369,7 @@ Drive'da tayyor modellar bor edi (Sketchfab eksporti):
 
 - ~2 kB kod, 0 kB asset
 - Rang/mato darhol o'zgaradi
-- Har bir kiyim 4–21 mesh, 23–43k tri
+- Har bir kiyim 4–29 mesh, 19–43k tri
 - Balandligi kafolatlangan (kamera sig'adi)
 
 Agar kelajakda GLB kerak bo'lsa, optimallashtirish shart:
@@ -444,4 +445,65 @@ Mos emas → `main` force-push qilingan. Qayta qo'llang.
 
 ---
 
+---
+
+## 9. DRIVE MODELLARI — nima bo'ldi
+
+Drive'da uchta tayyor to'plam bor edi:
+
+| To'plam | Hajm | Natija |
+|---|---|---|
+| `v_neck_sweater_gltf.zip` | 18 MB | GLB 18 MB → optimallashtirildi 709 kB, lekin **procedural** tanlandi |
+| `puffer_jacket.zip` | 92 MB | FBX geometriyasi **buzilgan** (int16 saturatsiya), teksturadan faqat rang olindi |
+| `shorts-with-chains-and-wool-pullover.zip` | 195 MB | Ish maydoni chegarasidan katta — yuklab bo'lmadi, **procedural** yasaldi |
+
+**Puffer FBX buzilishi tafsiloti** (kelajakda qayta urinmaslik uchun):
+barcha 3 geometriya vertikalari barcha o'qlarda ±32767/32768 ga teng —
+bu int16 saturatsiya. Fayl `Encoding=1` deb e'lon qiladi, lekin haqiqiy
+ma'lumot float32 (12 B/vertex) talab qiladi. float32 dekod esa −3.68e19
+kabi axlat beradi. **Bu fayl tuzatib bo'lmaydi.**
+
+Shuning uchun uchta kiyim ham `kiyimlar.ts` da procedural yasaldi:
+
+* **Puffer jaket** — 7 pufak profili, 5 gorizontal chok halqasi, yon choklar,
+  qiyshiq yenglar + manjetlar, tik yoqa, zamok + metall yugurdak,
+  slash cho'ntaklar, etak bog'ichi.
+* **V-bo'yin sviter** — yumshoq profil, V-lentalar, torus yoqa,
+  uzun ingichka yenglar, ribbed etak, 12 to'qima chizig'i.
+* **Short + zanjir** — belbog' + tugma, 2×8 halqali metall zanjirlar
+  (zigzag burilish), slant cho'ntaklar, yon/crotch choklar, etak qaytimasi.
+
+---
+
+## 10. KAMERA MATEMATIKASI — nusxa ko'chirish uchun
+
+```js
+// Eng baland kiyim (puffer + bosh) = 1.44 m
+// fov 30°, z = 3.55
+const KORINADIGAN = 2 * Math.tan((30 / 2) * Math.PI / 180) * 3.55; // = 1.90 m
+// 1.90 > 1.44 ✓ — 0.46 m zaxira
+
+cam.position.set(0, 0.70, 3.55);   // markaz: kiyim + bosh o'rtasi
+cam.lookAt(0, 0.70, 0);            // ⚠ MAJBURIY
+```
+
+Zoom chegaralari: `Math.max(2.0, Math.min(7.0, ...))`.
+`2.0` dan yaqin — figura kesiladi. `7.0` dan uzoq — figura yo'qoladi.
+
+**Tekshirish kodi** (Node'da ishlaydi, brauzer kerak emas):
+
+```js
+const nuqtalar = [];
+for (const x of [box.min.x, box.max.x])
+  for (const y of [box.min.y, box.max.y])
+    for (const z of [box.min.z, box.max.z])
+      nuqtalar.push(new THREE.Vector3(x, y, z));
+const korinadi = nuqtalar.every(n => frustum.containsPoint(n));
+```
+
+Bu 8 burchakni tekshiradi — `intersectsBox` dan qat'iyroq.
+
+---
+
 *Oxirgi yangilanish: 2026-12-13 · ATELIER.OS Core Studio jamoasi*
+*Deploy tasdiqlangan: `18e2f7f` → `dpl_JaTDvvytdcfK6WNYG8qgUsppArZJ` (READY/PROMOTED)*
