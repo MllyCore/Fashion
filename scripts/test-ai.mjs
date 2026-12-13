@@ -7,7 +7,7 @@ import { aiTahlil, nisbatDonalari, CHIQINDI_NORMA } from '../src/studio/lib/aiTa
 import { aiVaraqaTahlil } from '../src/studio/lib/aiVaraqa.ts';
 import { buyruqTahlil } from '../src/studio/lib/aiBuyruq.ts';
 import { bashoratQil, bashoratOqitish, bashoratKoeff, STANDART_KOEFFITSIENT } from '../src/studio/lib/aiBashorat.ts';
-import { manzilXavfsiz } from '../src/shared/ai.ts';
+import { manzilXavfsiz, matnOchir } from '../src/shared/ai.ts';
 
 let ok = 0, fail = 0;
 const t = (nom, shart, qosh = '') => {
@@ -177,6 +177,16 @@ t('Xavfsiz: tashqi AI RAD', manzilXavfsiz('https://api.openai.com') === false);
 t('Xavfsiz: tashqi domen RAD', manzilXavfsiz('https://evil.example.com') === false);
 t('Xavfsiz: noto\'g\'ri URL RAD', manzilXavfsiz('ftp://localhost') === false);
 t('Xavfsiz: javascript: RAD', manzilXavfsiz('javascript:alert(1)') === false);
+
+/* ── Gemini redaktlash (matnOchir) — maxfiy matn chiqmaydi ── */
+t('Ochir: dizayn kodi [KOD]', matnOchir('TX-2501 haqida yozing').includes('[KOD]'));
+t('Ochir: kod matnda yo\'q', !matnOchir('TX-2501 haqida yozing').includes('TX-2501'));
+t('Ochir: ID karta', !matnOchir('men ATL-DES-7K2M ga yubordim').includes('ATL-DES'));
+t('Ochir: email', !matnOchir('yozing aziza@atelier.os manziliga').includes('aziza@'));
+t('Ochir: telefon', !matnOchir('qo\'ng\'iroq: +998 90 123 45 67').includes('123 45'));
+t('Ochir: katta son (narx)', !matnOchir('narxi 16166880 so\'m').includes('16166880'));
+t('Ochir: oddiy matn saqlanadi', matnOchir('chok paylayi nima?') === 'chok paylayi nima?');
+t('Ochir: 2000 belgidan oshmaydi', matnOchir('a'.repeat(5000)).length === 2000);
 
 console.log(`\n${ok} o'tdi, ${fail} xato`);
 process.exit(fail > 0 ? 1 : 0);

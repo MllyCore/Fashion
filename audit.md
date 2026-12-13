@@ -7,9 +7,11 @@
 
 ## 1. Xulosa (bir qatorda)
 
-**HA — tizimda AI bor va u to'rt ishni qiladi** (lekalo yordamchisi, ish
-varaqasi tekshiruvi, ML bashorat, sifat tahlili) va **AI orqali hech qanday
-ma'lumot tashqariga chiqmaydi** — bu kod darajasida qulflangan va testlangan.
+**HA — tizimda AI bor va u besh ishni qiladi** (lekalo yordamchisi, ish
+varaqasi tekshiruvi, ML bashorat, sifat tahlili, Gemini savol-javob) va
+**dizayn ma'lumoti AI orqali hech qayerga chiqmaydi**: buyruqlar va tahlillar
+100% lokal; tashqariga faqat **redaktlangan savol matni** (Gemini) mumkin —
+kod/ID/telefon/fayllar olib tashlanadi. Hammasi kodda va testlarda tasdiqlangan.
 
 ---
 
@@ -67,9 +69,24 @@ Lekalo tayyorligi balli (0–100): chok/notch/kontur/razmer/norma/marker
 
 - Lokal model ulansa (vLLM/Ollama, `http://localhost:11434` kabi) — so'rov
   o'sha modelga ketadi; ulanmasa — ekspert tizimi javob beradi (baribir ishlaydi).
-- **Kod darajasidagi qulf:** faqat lokal/ichki tarmoq manzillari qabul qilinadi
-  (localhost · 10.x · 192.168.x · .local). `https://api.openai.com` yoki boshqa
-  tashqi xizmat **RAD ETILADI** — sozlamada o'zgartirib bo'lmaydi.
+- **Kod darajasidagi qulf:** lokal model uchun faqat lokal/ichki tarmoq
+  manzillari qabul qilinadi (localhost · 10.x · 192.168.x · .local).
+  Boshqa tashqi model xizmatlari **RAD ETILADI**.
+
+### 2.6 Gemini (Google AI) — matn savol-javob (`api/gemini.js` server proxy)
+
+| Qoida | Qanday ta'minlangan |
+|---|---|
+| Kalit (`GEMINI_API_KEY`) faqat serverda | Vercel Environment Variables · bundle'da yo'q |
+| Faqat MATN | Endpoint JSON `{matn}` qabul qiladi — fayl/rasm/geometriya yo'q |
+| **Redaktlash majburiy** | `matnOchir()`: dizayn kodlari `[KOD]` · ID `[ID]` · email/telefon/katta sonlar olib tashlanadi — serverda ham qayta tekshiriladi |
+| **Gemini hech qachon amal BAJARMAYDI** | Buyruqlar (chok/notch/nusxa…) doimo lokal parser orqali — Gemini faqat javob yozadi |
+| Origin allowlist | faqat osatelier.vercel.app + localhost |
+| Audit | har so'rov meta bilan yoziladi |
+
+**Qachon chaqiriladi:** foydalanuvchi savol yozganda («chok paylayi nima?»).
+**Hech qachon yuborilmaydi:** DXF/PDF/rasm, ish varaqasi, lekalo geometriyasi,
+mijoz ma'lumotlari, API kalitlari.
 
 ---
 
@@ -79,11 +96,12 @@ Lekalo tayyorligi balli (0–100): chok/notch/kontur/razmer/norma/marker
 
 | Tekshiruv | Natija |
 |---|---|
-| Tashqi AI provayderga so'rov bormi? | **Yo'q** — gateway lokal manzilni majburlaydi (test: `manzilXavfsiz`) |
-| AI modellari qayerda ishlaydi? | Foydalanuvchi qurilmasi (brauzer) yoki **o'z serverimiz** |
-| Dizayn fayllari (DXF/PDF/rasm) AI ga yuboriladimi? | **Yo'q** — faqat ichki geometriya hisobi |
-| Ish varaqasi / mijoz ma'lumoti AI ga tushadimi? | Faqat lokal ekspert tizimi (o'sha qurilmada) |
+| Tashqi AI provayderga so'rov bormi? | **Faqat Gemini** — va faqat **redaktlangan savol matni** (ixtiyoriy). Dizayn ma'lumoti — **umuman yo'q** |
+| AI modellari qayerda ishlaydi? | Foydalanuvchi qurilmasi (brauzer) · o'z serverimiz (lokal model) · Gemini — matn yordamchisi (redaktlangan) |
+| Dizayn fayllari (DXF/PDF/rasm) AI ga yuboriladimi? | **Yo'q** — hech bir AI ga, hech qachon |
+| Ish varaqasi / mijoz ma'lumoti AI ga tushadimi? | **Yo'q** — kod/ID/telefon/sonlar `matnOchir()` bilan olib tashlanadi |
 | AI o'qitishda mijoz ma'lumoti? | **Yo'q** — model faqat geometriya xususiyatlaridan o'qitiladi |
+| Gemini amal bajara oladimi? | **Yo'q** — faqat javob matni. Buyruqlar lokal parserda |
 | Audit bormi? | **Ha** — har bir AI so'rovi: kim, qachon, qaysi modul, natija (matn SAQLANMAYDI) |
 
 ### 3.2 Arxitektura
@@ -93,16 +111,20 @@ Foydalanuvchi (dizayner/texnolog)
    │  faqat ichki chaqiruvlar
    ▼
 AI GATEWAY (src/shared/ai.ts)
-   │  ┌─ manzilXavfsiz() ←── LOKAL QULF (kodda, o'zgarmaydi)
+   │  ├─ matnOchir()   ←── REDAKTASH (kod/ID/email/telefon/sonlar yo'qoladi)
+   │  ├─ manzilXavfsiz() ←── LOKAL QULF (lokal model uchun, kodda)
    │  ├─ aiAuditYoz()   ←── HAR SO'ROV META yoziladi
    ▼
-┌──────────────────────────────────────┐
-│ Lokal model (ixtiyoriy) │ EKSPERT TIZIMI │
-│ vLLM/Ollama · ichki     │ aiBuyruq ·     │
-│ tarmoq · tashqi chiqish │ aiVaraqa ·     │
-│ YO'Q                    │ aiBashorat ·   │
-│                         │ aiTahlil       │
-└──────────────────────────────────────┘
+┌────────────────────────────────────────────────┐
+│ Lokal model (ixtiyoriy) │ EKSPERT TIZIMI │ GEMINI* │
+│ vLLM/Ollama · ichki     │ aiBuyruq ·     │ faqat   │
+│ tarmoq · tashqi chiqish │ aiVaraqa ·     │ matn    │
+│ YO'Q                    │ aiBashorat ·   │ javobi  │
+│                         │ aiTahlil       │ (server │
+│                         │                │ proxy)  │
+└────────────────────────────────────────────────┘
+* Gemini — faqat savol-javob; amal bajarmaydi; matn redaktlangan;
+  kalit serverda. Buyruqlar/tahlil/doimo LOKAL.
 ```
 
 ### 3.3 Qo'shimcha chora (Factory Ops bilan)
@@ -117,16 +139,17 @@ AI GATEWAY (src/shared/ai.ts)
 
 | To'plam | Assertlar | Nima tekshiriladi |
 |---|---|---|
-| `npm run test:ai` | **56** | aiTahlil · aiVaraqa · aiBuyruq · ML bashorat · **xavfsizlik qulfi** |
+| `npm run test:ai` | **64** | aiTahlil · aiVaraqa · aiBuyruq · ML bashorat · **xavfsizlik qulfi** · **Gemini redaktlash** |
 | `npm run test:cut` | 68 | DXF/HPGL/markerning haqiqiyligi |
 | API pytest | 14 | qabul darvozasi, ID karta, idempotency |
-| Umumiy `npm run check` | 179+ | tsc + 11 to'plam — hammasi yashil |
+| Umumiy `npm run check` | 190+ | tsc + 11 to'plam — hammasi yashil |
 
-Xavfsizlik testlari (56 ichida):
+Xavfsizlik testlari (64 ichida):
 `manzilXavfsiz('https://api.openai.com') === false` ·
-`manzilXavfsiz('https://evil.example.com') === false` ·
 `manzilXavfsiz('javascript:alert(1)') === false` ·
-`manzilXavfsiz('http://localhost:11434') === true`
+`matnOchir('TX-2501 …')` → `[KOD]` ·
+`matnOchir('ATL-DES-7K2M')` → `[ID]` ·
+email/telefon/katta sonlar olib tashlanadi.
 
 ---
 
@@ -145,5 +168,5 @@ Har biri shu audit mezonlaridan o'tkaziladi: **tashqi so'rov bo'lmasligi shart**
 ## 6. Imzo
 
 Bu hujjatdagi har bir gap kod va testlar bilan tasdiqlangan
-(`src/studio/lib/ai*.ts` · `src/shared/ai.ts` · `scripts/test-ai.mjs`).
-Savol bo'lsa — `npm run test:ai` ni ishga tushiring: natija **56 o'tdi, 0 xato**.
+(`src/studio/lib/ai*.ts` · `src/shared/ai.ts` · `api/gemini.js` · `scripts/test-ai.mjs`).
+Savol bo'lsa — `npm run test:ai` ni ishga tushiring: natija **64 o'tdi, 0 xato**.

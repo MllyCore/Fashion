@@ -17,12 +17,29 @@ export type AiModul = "varaqa" | "buyruq" | "bashorat" | "savol";
 
 export interface AiJavob {
   /** Kim javob berdi */
-  manba: "lokal-model" | "ekspert-tizimi";
+  manba: "lokal-model" | "gemini" | "ekspert-tizimi";
   javob: string;
   /** Modulga xos tafsilot (topilmalar, amallar, …) */
   tafsilot?: unknown;
   /** Model rad etilsa — sabab */
   radSabab?: string;
+}
+
+/* ═══════════ Redaktlash — tashqariga faqat tozalangan matn ═══════════ */
+
+/**
+ * Maxfiy naqshlarni olib tashlash — Gemini'ga yuborishdan OLDIN chaqiriladi.
+ * Dizayn kodlari, ID kartalar, email/telefon, katta sonlar (narx/buyurtma)
+ * hech qachon tashqariga chiqmaydi.
+ */
+export function matnOchir(matn: string): string {
+  return String(matn)
+    .slice(0, 2000)
+    .replace(/\b[A-Z]{2,4}-[A-Z0-9]{3,8}\b/g, "[KOD]")
+    .replace(/\bATL-DES-[A-Z0-9]+\b/gi, "[ID]")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[EMAIL]")
+    .replace(/\+?\d[\d\s-]{7,14}\d/g, "[TELEFON]")
+    .replace(/\b\d{5,}\b/g, "[SON]");
 }
 
 /* ═══════════ Xavfsizlik: faqat lokal manzil ═══════════ */
@@ -90,7 +107,7 @@ export interface AiAuditYozuv {
   id: string;
   vaqt: number;
   modul: AiModul;
-  manba: "lokal-model" | "ekspert-tizimi" | "rad";
+  manba: "lokal-model" | "gemini" | "ekspert-tizimi" | "rad";
   natija: "ok" | "rad" | "xato";
   foydalanuvchi: string;
   izoh: string;
@@ -182,4 +199,53 @@ export async function aiSoRa(
 /** Model ulanmaganligi rad etilgan holatlar uchun audit */
 export function aiAuditRad(modul: AiModul, sabab: string, foydalanuvchi = "noma'lum"): void {
   aiAuditYoz({ modul, manba: "rad", natija: "rad", foydalanuvchi, izoh: sabab });
+}
+
+/* ═══════════ Gemini (Google AI) — faqat matn yordamchisi ═══════════ */
+
+/**
+ * Gemini orqali matn javobi. Xavfsizlik tartibi (qat'iy):
+ *   1. Matn avval REDAKTLANADI (matnOchir) — kod/ID/email/telefon chiqmaydi
+ *   2. Faqat /api/gemini (server proxy) — kalit serverda, bundle'da yo'q
+ *   3. Fayl/geometriya/ish varaqasi UMAUMAN yuborilmaydi — faqat foydalanuvchi
+ *      yozgan savol matni
+ *   4. Audit majburiy
+ *
+ * MUHIM: Gemini faqat JAVOB BERADI — hech qachon amal bajarmaydi.
+ * Buyruqlar (chok/notch/…) doimo lokal ekspert parser orqali bajariladi.
+ */
+export async function geminiSoRa(
+  matn: string,
+  foydalanuvchi = "noma'lum",
+): Promise<{ ok: boolean; javob: string }> {
+  const toza = matnOchir(matn).trim();
+  if (!toza) {
+    aiAuditRad("savol", "bo'sh matn (redaktiyadan keyin)", foydalanuvchi);
+    return { ok: false, javob: "Yuborish uchun matn qolmadi (maxfiy ma'lumotlar olib tashlandi)." };
+  }
+  try {
+    const javob = await fetch("/api/gemini", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ matn: toza }),
+    });
+    if (!javob.ok) {
+      let sabab = `Gemini: ${javob.status}`;
+      try {
+        const d = await javob.json();
+        if (d?.error) sabab = String(d.error);
+      } catch { /* standart */ }
+      aiAuditYoz({ modul: "savol", manba: "rad", natija: "rad", foydalanuvchi, izoh: sabab });
+      return { ok: false, javob: sabab };
+    }
+    const data = await javob.json();
+    aiAuditYoz({
+      modul: "savol", manba: "gemini", natija: "ok",
+      foydalanuvchi, izoh: `${toza.length} belgi (redaktlangan)`,
+    });
+    return { ok: true, javob: String(data.javob ?? "").trim() };
+  } catch (e) {
+    aiAuditYoz({ modul: "savol", manba: "rad", natija: "xato", foydalanuvchi, izoh: (e as Error).message });
+    return { ok: false, javob: `Gemini ulanmadi: ${(e as Error).message}` };
+  }
 }

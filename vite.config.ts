@@ -9,26 +9,34 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 /**
- * Lokal dev: /api/uzat → Factory Ops (server tomonida kalit bilan).
- * Vercel Function (api/uzat.js) bilan bir xil mantiq — kalit .env da.
+ * Lokal dev: /api/uzat → Factory Ops, /api/gemini → Gemini.
+ * Vercel Functionlar (api/uzat.js, api/gemini.js) bilan bir xil mantiq —
+ * kalitlar .env da (gitga kirmaydi).
  */
-function factoryProxy(mode: string): Plugin {
+function aiProxy(mode: string): Plugin {
   const env = loadEnv(mode, __dirname, "");
+
+  const tananiOqi = (req: import("http").IncomingMessage): Promise<Buffer> =>
+    new Promise((resolve) => {
+      const qismlar: Buffer[] = [];
+      req.on("data", (q) => qismlar.push(q));
+      req.on("end", () => resolve(Buffer.concat(qismlar)));
+    });
+
   return {
-    name: "factory-proxy",
+    name: "ai-proxy",
     configureServer(server) {
+      /* ── Factory Ops uzatish ── */
       server.middlewares.use("/api/uzat", (req, res, next) => {
         if (req.method !== "POST") return next();
-        const kalit = env.FACTORY_API_KEY || env.VITE_PRODUCTION_TOKEN || "";
+        const kalit = env.FACTORY_API_KEY || "";
         if (!kalit) {
           res.statusCode = 500;
           res.setHeader("Content-Type", "application/json");
           res.end(JSON.stringify({ error: ".env da FACTORY_API_KEY sozlanmagan" }));
           return;
         }
-        const qismlar: Buffer[] = [];
-        req.on("data", (q) => qismlar.push(q));
-        req.on("end", async () => {
+        tananiOqi(req).then(async (tana) => {
           try {
             const sarlavhalar: Record<string, string> = {
               "X-API-Key": kalit,
@@ -39,7 +47,7 @@ function factoryProxy(mode: string): Plugin {
             }
             const javob = await fetch("https://54-206-19-175.sslip.io/api/v1/jobs", {
               method: "POST",
-              body: Buffer.concat(qismlar),
+              body: new Uint8Array(tana),
               headers: sarlavhalar,
             });
             const matn = await javob.text();
@@ -53,13 +61,74 @@ function factoryProxy(mode: string): Plugin {
           }
         });
       });
+
+      /* ── Gemini (faqat matn + redaktlash) ── */
+      server.middlewares.use("/api/gemini", (req, res, next) => {
+        if (req.method !== "POST") return next();
+        const kalit = env.GEMINI_API_KEY || "";
+        if (!kalit) {
+          res.statusCode = 503;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ error: "Gemini ulanmagan (.env: GEMINI_API_KEY)" }));
+          return;
+        }
+        tananiOqi(req).then(async (tana) => {
+          try {
+            const data = JSON.parse(tana.toString("utf8") || "{}");
+            /* Redaktlash — bir xil mantiq (api/gemini.js bilan) */
+            const ochir = (m: unknown) => String(m ?? "")
+              .slice(0, 2000)
+              .replace(/\b[A-Z]{2,4}-[A-Z0-9]{3,8}\b/g, "[KOD]")
+              .replace(/\bATL-DES-[A-Z0-9]+\b/gi, "[ID]")
+              .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[EMAIL]")
+              .replace(/\+?\d[\d\s-]{7,14}\d/g, "[TELEFON]")
+              .replace(/\b\d{5,}\b/g, "[SON]");
+            const matn = ochir(data.matn).trim();
+            if (!matn) {
+              res.statusCode = 422;
+              res.setHeader("Content-Type", "application/json");
+              res.end(JSON.stringify({ error: "Bo'sh matn" }));
+              return;
+            }
+            const model = env.GEMINI_MODEL || "gemini-2.0-flash";
+            const javob = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(kalit)}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  systemInstruction: {
+                    parts: [{ text: "Sen ATELIER.OS yordamchisan — kiyim lekalo dizayni platformasi. Javoblar o'zbek tilida, qisqa va aniq." }],
+                  },
+                  contents: [{ role: "user", parts: [{ text: matn }] }],
+                  generationConfig: { maxOutputTokens: 400, temperature: 0.4 },
+                }),
+              },
+            );
+            const javobMatn = await javob.text();
+            res.statusCode = javob.status;
+            res.setHeader("Content-Type", "application/json");
+            if (javob.ok) {
+              const j = JSON.parse(javobMatn);
+              const matn2 = j?.candidates?.[0]?.content?.parts?.map((p: { text: string }) => p.text).join("")?.trim() ?? "";
+              res.end(JSON.stringify({ javob: matn2 || "Javob bo'sh keldi", manba: "gemini" }));
+            } else {
+              res.end(javobMatn);
+            }
+          } catch (e) {
+            res.statusCode = 502;
+            res.setHeader("Content-Type", "application/json");
+            res.end(JSON.stringify({ error: `Gemini ga ulanib bo'lmadi: ${(e as Error).message}` }));
+          }
+        });
+      });
     },
   };
 }
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), viteSingleFile(), factoryProxy(mode)],
+  plugins: [react(), tailwindcss(), viteSingleFile(), aiProxy(mode)],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

@@ -10,7 +10,7 @@ import { useRef, useState } from "react";
 import { useStudioStore } from "../store.ts";
 import { useUIStore } from "../../shared/uiStore.ts";
 import { useProfilStore } from "../../modules/profile/store.ts";
-import { aiSoRa, aiHolati, type AiJavob } from "../../shared/ai.ts";
+import { aiSoRa, geminiSoRa, aiHolati, type AiJavob } from "../../shared/ai.ts";
 import { buyruqTahlil, type BuyruqNatija } from "../lib/aiBuyruq.ts";
 import { bashoratQil } from "../lib/aiBashorat.ts";
 import { Icon } from "../../shared/ui.tsx";
@@ -150,13 +150,25 @@ export function AiYordamchi() {
     qosh({ kim: "siz", matn: so_rov });
     setBand(true);
     try {
-      const javob = await aiSoRa(
-        /sarf|tannarx|bashorat|chiqindi/.test(so_rov.toLowerCase()) ? "bashorat" : "buyruq",
-        so_rov,
-        () => ekspert(so_rov),
-        useProfilStore.getState().dizaynerId,
-      );
-      qosh({ kim: "ai", matn: javob.javob, manba: javob.manba });
+      const foydalanuvchi = useProfilStore.getState().dizaynerId;
+      const bolakNomlari = useStudioStore.getState().pieces.map((p) => p.label);
+      const dastlabki = buyruqTahlil(so_rov, bolakNomlari);
+      const amalBor = dastlabki.niyat !== "nomalum" && dastlabki.niyat !== "yordam";
+
+      if (amalBor) {
+        /* BUYRUQLAR doimo lokal — hech qanday AI'ga yuborilmaydi */
+        const javob = await aiSoRa("buyruq", so_rov, () => ekspert(so_rov), foydalanuvchi);
+        qosh({ kim: "ai", matn: javob.javob, manba: javob.manba });
+      } else {
+        /* SAVOLLAR — Gemini (redaktlangan matn), bo'lmasa ekspert */
+        const g = await geminiSoRa(so_rov, foydalanuvchi);
+        if (g.ok) {
+          qosh({ kim: "ai", matn: g.javob, manba: "gemini · redaktlangan" });
+        } else {
+          const javob = await aiSoRa("savol", so_rov, () => ekspert(so_rov), foydalanuvchi);
+          qosh({ kim: "ai", matn: javob.javob, manba: javob.manba });
+        }
+      }
     } catch (e) {
       qosh({ kim: "ai", matn: `Xato: ${(e as Error).message}` });
     } finally {
@@ -176,7 +188,7 @@ export function AiYordamchi() {
               <div>
                 <div className="text-[11px] font-bold text-cad-text">AI Yordamchi</div>
                 <div className="idx text-[8px] text-cad-faint">
-                  {holat.model ? `lokal model · ${holat.manzil}` : "ekspert tizimi · offline"}
+                  {holat.model ? `lokal model · ${holat.manzil}` : "buyruqlar → lokal · savollar → Gemini (redaktlangan)"}
                 </div>
               </div>
             </div>
