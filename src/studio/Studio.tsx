@@ -21,29 +21,48 @@ import { ExportOynasi } from './components/ExportOynasi.tsx';
 import { ImportOynasi } from './components/ImportOynasi.tsx';
 import { BUYRUQLAR, mosKeladi } from './lib/shortcuts.ts';
 import { kiyimYasa, KIYIMLAR, ASOSIY_KIYIMLAR, type KiyimTuri } from './lib/kiyimlar.ts';
+import { andozadan3D, manequinQur } from './lib/kiyim2d.ts';
+import { ModelLab } from './components/ModelLab.tsx';
 
-function build3D(type: GarmentType, color: string, tex: THREE.CanvasTexture): THREE.Group {
-  /* Kiyim geometriyasi ./lib/kiyimlar.ts da.
-     Eski inline lathe kodi olib tashlandi: u faqat 3 xil kiyimni bilar edi. */
-  const g = kiyimYasa(type as KiyimTuri, color, tex);
+/**
+ * 3D kiyimni qurish.
+ *
+ * MUHIM: endi asosiy manba — **foydalanuvchi chizgan andoza** (`pieces`).
+ * Ular `andozadan3D()` orqali tanaga o'ralgan qobiqqa aylantiriladi,
+ * ya'ni 2D da chizilgan shakl 3D manequinda ko'rinadi.
+ *
+ * Andoza bo'sh yoki yaroqsiz bo'lsa — kiyim turiga mos procedural model
+ * ishlatiladi (sahna hech qachon bo'sh qolmaydi).
+ */
+function build3D(
+  type: GarmentType,
+  color: string,
+  tex: THREE.CanvasTexture,
+  pieces?: PatternPiece[]
+): THREE.Group {
+  let g: THREE.Group;
+  let kokrak = 0.62;
 
-  /* Manequin: bosh + bo'yin — kiyim ostidagi tana */
-  const mMat = new THREE.MeshStandardMaterial({ color: "#cfd4dc", roughness: 0.42, metalness: 0.35 });
-  const bosh = new THREE.Mesh(new THREE.SphereGeometry(0.115, 32, 24), mMat);
-  bosh.position.set(0, 1.13, 0);
-  bosh.scale.set(0.92, 1.22, 0.95);
-  bosh.castShadow = true;
-  g.add(bosh);
+  const andoza = pieces && pieces.length > 0 ? andozadan3D(pieces, color, tex) : null;
 
-  const boyin = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.11, 24), mMat);
-  boyin.position.set(0, 1.02, 0);
-  g.add(boyin);
+  if (andoza) {
+    /* Chizilgan andoza — haqiqiy 3D qobiq */
+    g = andoza.group;
+    kokrak = andoza.olcham.kokrak;
+  } else {
+    /* Zaxira — procedural model (chizma yo'q) */
+    g = kiyimYasa(type as KiyimTuri, color, tex);
+  }
+
+  /* Manequin — kiyim ostidagi tana. O'lchami kiyimga moslashadi. */
+  const tana = manequinQur(kokrak);
+  g.add(tana);
 
   return g;
 }
 
 function Scene3D({
-  canvas, garment, color, preset, sahnaKalit,
+  canvas, garment, color, preset, sahnaKalit, pieces,
 }: {
   canvas: HTMLCanvasElement;
   garment: GarmentType;
@@ -51,6 +70,8 @@ function Scene3D({
   preset?: KorinishPreset;
   /** Sahna identifikatori — o'zgarsa model majburan qayta quriladi */
   sahnaKalit?: string;
+  /** Chizilgan andozalar — 3D kiyim shulardan quriladi */
+  pieces?: PatternPiece[];
 }) {
   const host = useRef<HTMLDivElement>(null);
   /* WebGL mavjud bo'lmasa — butun sahifa qulamasligi uchun holat */
@@ -137,9 +158,9 @@ function Scene3D({
       s.grp = undefined;
     }
 
-    s.grp = build3D(garment, color, s.tex);
+    s.grp = build3D(garment, color, s.tex, pieces);
     s.sc.add(s.grp);
-  }, [garment, color, sahnaKalit]);
+  }, [garment, color, sahnaKalit, pieces]);
   /* WebGL ishlamasa — chiroyli fallback (sahifa oq bo'lib qolmaydi) */
   /* Ko'rinish presetlari (old / yon / orqa) */
   useEffect(() => {
@@ -1240,6 +1261,8 @@ export function Studio({
      «ko'rish» rejimida saqlash bloklanadi — foydalanuvchi avval
      nusxa yaratishi kerak (aks holda boshqaning loyihasi o'zgarardi). */
   const [galereyaOchiq, setGalereyaOchiq] = useState(false);
+  /* Model Lab — 3D ni to'liq ekranda ko'rish */
+  const [labOchiq, setLabOchiq] = useState(false);
   const [saqlaOchiq, setSaqlaOchiq] = useState(false);
   const [saqlaNom, setSaqlaNom] = useState("");
 
@@ -1371,6 +1394,7 @@ export function Studio({
   const tanlanganlar = store.pieces.filter((x) => !x.hidden).length;
 
   return (
+    <>
     <div className="flex h-[calc(100vh-116px)] min-h-[600px] flex-col overflow-hidden rounded-xl border border-cad-line bg-cad-bg text-cad-text shadow-[0_24px_64px_-24px_rgba(20,22,26,0.5)]">
 
       {/* ══════════════ REJIM BANNERI ══════════════
@@ -1785,16 +1809,39 @@ export function Studio({
           docker === "layers" || docker === "props" ? "w-[320px]" : "w-[300px]"
         }`}>
 
-          {/* 3D ko'rinish */}
+          {/* 3D ko'rinish — Model Lab ga kattalashtirish mumkin */}
           <div className="relative h-[200px] shrink-0 overflow-hidden border-b border-cad-line bg-gradient-to-b from-[#1e232c] via-cad-panel to-cad-deep">
-            {sharedCanvas && <Scene3D canvas={sharedCanvas} garment={store.garmentType} color={store.fabricColorHex} preset={preset} sahnaKalit={sahnaKaliti} />}
+            {sharedCanvas && (
+              <Scene3D
+                canvas={sharedCanvas}
+                garment={store.garmentType}
+                color={store.fabricColorHex}
+                preset={preset}
+                sahnaKalit={sahnaKaliti}
+                pieces={store.pieces}
+              />
+            )}
 
-            <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1.5 rounded-md border border-cad-line-2/60 bg-black/60 px-2 py-1 backdrop-blur">
+            {/* Kattalashtirish — butun panelni bosish yetarli */}
+            <button
+              onClick={() => setLabOchiq(true)}
+              className="absolute inset-0 z-10 cursor-zoom-in"
+              aria-label="3D Model Lab ni ochish (to'liq ekran)"
+              title="Model Lab — to'liq ekran"
+            />
+
+            <div className="pointer-events-none absolute left-2 top-2 z-20 flex items-center gap-1.5 rounded-md border border-cad-line-2/60 bg-black/60 px-2 py-1 backdrop-blur">
               <span className="h-1.5 w-1.5 rounded-full bg-accent-bright led" />
               <span className="idx text-[8px] font-bold uppercase tracking-[0.12em] text-cad-text">3D real vaqt</span>
             </div>
 
-            <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-cad-line-2/60 bg-black/60 p-0.5 backdrop-blur">
+            {/* Kattalashtirish belgisi */}
+            <div className="pointer-events-none absolute right-2 top-2 z-20 flex h-6 items-center gap-1 rounded-md border border-cad-line-2/60 bg-black/60 px-2 backdrop-blur">
+              <Icon name="box" className="h-3 w-3 text-cad-text" />
+              <span className="idx text-[8px] font-bold uppercase tracking-[0.1em] text-cad-text">Lab</span>
+            </div>
+
+            <div className="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-cad-line-2/60 bg-black/60 p-0.5 backdrop-blur">
               {[
                 { nom: "Old", y: 0, x: 0.05 },
                 { nom: "Yon", y: Math.PI / 2, x: 0.05 },
@@ -2492,6 +2539,19 @@ export function Studio({
         </div>
       )}
     </div>
+      {/* ═══════════ 3D MODEL LAB — to'liq ekran ═══════════ */}
+      {labOchiq && sharedCanvas && (
+        <ModelLab
+          ochiq={labOchiq}
+          yopish={() => setLabOchiq(false)}
+          pieces={store.pieces}
+          garment={store.garmentType}
+          rang={store.fabricColorHex}
+          matoNomi={store.fabricColorName}
+        />
+      )}
+
+    </>
   );
 }
 
@@ -2572,5 +2632,6 @@ function Raqam({
       />
       {birlik && <span className="idx text-[7.5px] text-cad-faint">{birlik}</span>}
     </label>
+
   );
 }
