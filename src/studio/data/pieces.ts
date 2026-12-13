@@ -175,5 +175,17 @@ export function defaultPieces(tur: GarmentType): PatternPiece[] {
         yeng("jacket", "L"), yeng("jacket", "R"),
         astar(), yoqa(1600, 60),
       ];
+    case "puffer_jacket":
+      return [
+        futbolkaOld(), futbolkaOrqa(),
+        yeng("jacket", "L"), yeng("jacket", "R"),
+        yoqa(1600, 90),
+      ];
+    case "v_neck_sweater":
+      return [
+        futbolkaOld(), futbolkaOrqa(),
+        yeng("shirt", "L"), yeng("shirt", "R"),
+        yoqa(1100, 55),
+      ];
   }
 }
