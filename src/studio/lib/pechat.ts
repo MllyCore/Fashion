@@ -39,8 +39,6 @@ export interface Manzil {
   token?: string;
 }
 
-export const STANDART_MANZIL: Manzil = { tur: "ichki", bolim: "tikuv-materiallar" };
-
 /**
  * ATELIER.OS Factory Ops — machine API (intake).
  * Shartnoma: POST /api/v1/jobs · X-API-Key · multipart (job+preview+cut).
@@ -48,6 +46,8 @@ export const STANDART_MANZIL: Manzil = { tur: "ichki", bolim: "tikuv-materiallar
  * Manba: https://54-206-19-175.sslip.io/openapi.yaml
  */
 export const FACTORY_OPS_URL = "/fapi/v1/jobs";
+
+export const STANDART_MANZIL: Manzil = { tur: "tashqi", bolim: "tikuv-materiallar", url: FACTORY_OPS_URL };
 
 /** Tashqi yo'nalish sozlamalari (localStorage) */
 const TASHQI_URL_KALIT = "atelier:tashqi-manzil";
@@ -215,6 +215,6 @@ export async function pechatgaYubor(
   return {
     ok: true,
     fayllar,
-    xabar: `API ulanmagan — paket (${fayllar.join(", ")}) yuklab olindi. ID karta muhri: ${idKarta.dizaynerId}`,
+    xabar: `Ichki API ulanmagan — paket (${fayllar.join(", ")}) yuklab olindi. Asosiy yo'nalish: «Tikuv / materiallar bo'limi» (Factory Ops). ID karta muhri: ${idKarta.dizaynerId}`,
   };
 }

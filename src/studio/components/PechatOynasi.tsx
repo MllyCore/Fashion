@@ -75,6 +75,21 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
       ? { tur: "tashqi", bolim: "tikuv-materiallar", url: tashqiUrl.trim(), token: tashqiToken.trim() }
       : { tur: "ichki", bolim: "tikuv-materiallar" };
     if (manzilTuri === "tashqi") tashqiSozlamaSaqla(tashqiUrl, tashqiToken);
+
+    /* Tashqi rejimda API kaliti majburiy — aniq ko'rsatma bilan */
+    if (manzil.tur === "tashqi" && !manzil.token) {
+      setNatija({
+        ok: false,
+        xabar: "API kaliti kiritilmagan — Factory Ops bergan atk_… kalitini «API kaliti» maydoniga yozing. Bir marta kiritilsa, shu qurilmada saqlanadi.",
+      });
+      setBand(false);
+      return;
+    }
+    if (manzil.tur === "tashqi" && !manzil.url) {
+      setNatija({ ok: false, xabar: "Endpoint manzili kiritilmagan (standart: /fapi/v1/jobs)." });
+      setBand(false);
+      return;
+    }
     try {
       const nat = await pechatgaYubor(
         {
@@ -187,8 +202,10 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
                 <label className="flex items-center gap-2">
                   <span className="idx w-16 shrink-0 text-[9px] text-cad-mute">API kaliti</span>
                   <input value={tashqiToken} onChange={(e) => setTashqiToken(e.target.value)}
-                    type="password" placeholder="atk_…"
-                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
+                    type="password" placeholder="atk_… — shu yerga yozing"
+                    className={`idx h-8 min-w-0 flex-1 rounded-md border bg-cad-deep px-2.5 text-[10px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50 ${
+                      !tashqiToken.trim() ? "border-amber-400/60" : "border-cad-line"
+                    }`} />
                 </label>
                 <div className="idx text-[8.5px] text-cad-faint">
                   Factory Ops machine API · POST multipart (job + preview + cut) · X-API-Key ·
