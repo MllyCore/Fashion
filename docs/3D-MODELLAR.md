@@ -13,6 +13,19 @@
 
 3D galereyada haqiqiy modeli bor kiyimlarda ko'k **3D** belgisi turadi.
 
+### Render — haqiqiy model
+
+Har ikki model `tools/glb-render.py` bilan render qilingan (software
+rasterizator, `public/models/` dagi GLB ning o'zidan):
+
+| V-bo'yin sviter | Puffer jaket |
+|---|---|
+| ![sviter](sviter-render.png) | ![puffer](puffer-render.png) |
+
+Ikkalasi ham **butunlay boshqa geometriya** — biri yengli sviter, ikkinchisi
+panelli puffer jaket. Avvalgi shikoyat («hammaisida bir xil shakl») shu
+bilan hal qilindi.
+
 ## Nega uchinchi ZIP yo'q
 
 `shorts-with-chains-and-wool-pullover.zip` — **195 MB**. Ish muhitiga fayl
