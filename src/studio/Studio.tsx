@@ -19,6 +19,7 @@ import { YorliqlarOynasi } from './components/YorliqlarOynasi.tsx';
 import { KiyimSilueti } from '../shared/KiyimSilueti.tsx';
 import { ExportOynasi } from './components/ExportOynasi.tsx';
 import { PechatOynasi } from './components/PechatOynasi.tsx';
+import { AiYordamchi } from './components/AiYordamchi.tsx';
 import { ImportOynasi } from './components/ImportOynasi.tsx';
 import { loyihaYasash } from './lib/loyiha.ts';
 import { bulutgaSaqla } from '../shared/cloud.ts';
@@ -2554,6 +2555,7 @@ export function Studio({
           loyihaKodi={loyihaKodi}
         />
       )}
+      <AiYordamchi />
 
       {/* ══════════════ IMPORT OYNASI ══════════════ */}
       {importOchiq && (

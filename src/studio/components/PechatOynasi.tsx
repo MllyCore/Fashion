@@ -12,6 +12,7 @@ import type { PatternPiece, SizeMap, GarmentType } from "../../shared/types.ts";
 import { GARMENTS } from "../../shared/types.ts";
 import { useProfilStore, boshHarflar } from "../../modules/profile/store.ts";
 import { aiTahlil } from "../lib/aiTahlil.ts";
+import { aiVaraqaTahlil } from "../lib/aiVaraqa.ts";
 import {
   pechatgaYubor, pechatBackendUlangan,
   STANDART_MANZIL, type PechatNatija, type Manzil,
@@ -63,6 +64,27 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
     w, h, miqyos: 1, fon: true, chokPaylayi: true,
     sarlavha: loyihaKodi.toLowerCase(), kiyimTuri: garmentType,
   };
+
+  /* AI ish varaqasi tekshiruvi (matn ↔ raqamlar mosligi) */
+  const varaqa = aiVaraqaTahlil({
+    designCode: loyihaKodi,
+    name: `${GARMENTS[garmentType]?.labelUz ?? "Dizayn"} · ${loyihaKodi}`,
+    version: 1,
+    designer: `${ism} ${familiya} · ID: ${dizaynerId}`,
+    garmentType,
+    sizes,
+    fabric: { type: mato.nom, colorName: mato.nom, colorHex: mato.hex, widthCm: 150 },
+    consumption: {
+      metersPerUnit: GARMENTS[garmentType]?.fabricBase ?? 1.85,
+      wastePercent: GARMENTS[garmentType]?.wasteBase ?? 7.4,
+    },
+    marker: { ratio: "1:2:3:1:1", lengthMeters: 12.4 },
+    notes: `ID karta: ${dizaynerId} · ${ism} ${familiya}`,
+  }, pieces);
+  const barchaTopilmalar = [...tahlil.topilmalar, ...varaqa.topilmalar];
+  const umumiyBall = Math.min(tahlil.ball, varaqa.ball);
+  const umumiyXulosa = barchaTopilmalar.some((t) => t.holat === "err") ? "tuzatish kerak"
+    : barchaTopilmalar.some((t) => t.holat === "warn") ? "ko'rib chiqish" : "tayyor";
 
   const yubor = async () => {
     setBand(true);
@@ -191,7 +213,7 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
               ["Jami", `${jami} dona`],
               ["Bo'laklar", `${korinadigan.length} ta`],
               ["Mato", `${mato.nom} ${mato.hex}`],
-              ["AI tahlil", `${tahlil.ball}/100 · ${tahlil.xulosa}`],
+              ["AI tahlil", `${umumiyBall}/100 · ${umumiyXulosa}`],
             ].map(([q, b]) => (
               <div key={q} className="rounded-lg border border-cad-line bg-cad-surface/60 px-3 py-2">
                 <div className="idx text-[8.5px] uppercase tracking-wider text-cad-faint">{q}</div>
@@ -211,11 +233,11 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
           </div>
 
           {/* Ogohlantirish */}
-          {tahlil.xulosa !== "tayyor" && (
+          {umumiyXulosa !== "tayyor" && (
             <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2.5">
               <Icon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
               <p className="text-[10px] leading-relaxed text-cad-mute">
-                AI tahlil: {tahlil.topilmalar.filter((t) => t.holat !== "ok").length} ta topilma ochiq.
+                AI tahlil: {barchaTopilmalar.filter((t) => t.holat !== "ok").length} ta topilma ochiq.
                 Yuborish mumkin, lekin ishlab chiqarish ogohlantirish oladi.
               </p>
             </div>

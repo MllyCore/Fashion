@@ -4,6 +4,10 @@
  * Geometriya asosida sarf/chiqindi/marker hisobi, topilmalar, ball.
  */
 import { aiTahlil, nisbatDonalari, CHIQINDI_NORMA } from '../src/studio/lib/aiTahlil.ts';
+import { aiVaraqaTahlil } from '../src/studio/lib/aiVaraqa.ts';
+import { buyruqTahlil } from '../src/studio/lib/aiBuyruq.ts';
+import { bashoratQil, bashoratOqitish, bashoratKoeff, STANDART_KOEFFITSIENT } from '../src/studio/lib/aiBashorat.ts';
+import { manzilXavfsiz } from '../src/shared/ai.ts';
 
 let ok = 0, fail = 0;
 const t = (nom, shart, qosh = '') => {
@@ -101,6 +105,78 @@ const mos = aiTahlil({
 });
 t('Mos sarf: consumption ok',
   mos.topilmalar.find((f) => f.id === 'consumption')?.holat === 'ok');
+
+/* ── AI Yordamchi (buyruq parser) ── */
+const b1 = buyruqTahlil('chok paylayini 12 mm qil');
+t('Buyruq: chok paylayi', b1.niyat === 'chok-paylayi' && b1.qiymat === 12, `(${b1.niyat}, ${b1.qiymat})`);
+const b2 = buyruqTahlil('notch qo\'sh');
+t('Buyruq: notch', b2.niyat === 'notch-qosh');
+const b3 = buyruqTahlil('old panelni yashir', ['OLD PANEL', 'YENG']);
+t('Buyruq: yashir + bo\'lak nomi', b3.niyat === 'yashir' && b3.qidiruv === 'OLD PANEL', `(${b3.qidiruv})`);
+const b4 = buyruqTahlil('yordam');
+t('Buyruq: yordam', b4.niyat === 'yordam' && b4.ishonch === 1);
+const b5 = buyruqTahlil('yengni 90° aylantir', ['YENG']);
+t('Buyruq: aylantirish', b5.niyat === 'aylantir' && b5.qiymat === 90);
+const b6 = buyruqTahlil('nusxa ol');
+t('Buyruq: nusxa', b6.niyat === 'nusxa');
+const b7 = buyruqTahlil('bu nima gap');
+t('Buyruq: noma\'lum', b7.niyat === 'nomalum' && b7.ishonch < 0.5);
+
+/* ── AI Ish varaqasi tekshiruvi ── */
+const varaqaOk = aiVaraqaTahlil({
+  designCode: 'TX-2501', name: 'Oxford shirt', version: 3, designer: 'Dilnoza · ID: ATL-DES-1',
+  garmentType: 'shirt',
+  sizes: { XS: 0, S: 40, M: 80, L: 90, XL: 50, XXL: 20 },
+  fabric: { type: 'Oxford cotton', colorName: 'White', colorHex: '#f1f5f9', widthCm: 150 },
+  consumption: { metersPerUnit: 1.85, wastePercent: 7.4 },
+  marker: { ratio: '1:2:3:1:1', lengthMeters: 12.4 },
+  notes: 'Chok paylayi 10 mm; notches on armhole.',
+}, pieces);
+t('Varaqa: ball hisoblanadi', varaqaOk.ball > 0 && varaqaOk.ball <= 100, `(${varaqaOk.ball})`);
+t('Varaqa: eslatma↔chok mos', varaqaOk.topilmalar.find((f) => f.id === 'seam-matn')?.holat === 'ok');
+t('Varaqa: kod ok', varaqaOk.topilmalar.find((f) => f.id === 'kod')?.holat === 'ok');
+
+const varaqaYomon = aiVaraqaTahlil({
+  designCode: 'TX 2501!', name: 'x', version: 1, designer: '',
+  garmentType: 'shirt',
+  sizes: { XS: 0, S: 0, M: 0, L: 0, XL: 0, XXL: 0 },
+  fabric: { type: '', colorName: 'W', colorHex: '#ffffff', widthCm: 150 },
+  consumption: { metersPerUnit: 4, wastePercent: 12 },
+  marker: { ratio: '1:1:1:1:1:1', lengthMeters: 50 },
+  notes: 'Chok paylayi 12 mm deyilgan',
+}, pieces);
+t('Varaqa: xato kod', varaqaYomon.topilmalar.find((f) => f.id === 'kod')?.holat === 'err');
+t('Varaqa: bo\'sh designer', varaqaYomon.topilmalar.find((f) => f.id === 'designer')?.holat === 'err');
+t('Varaqa: eslatma↔chok NOMOS', varaqaYomon.topilmalar.find((f) => f.id === 'seam-matn')?.holat === 'err');
+t('Varaqa: mato err', varaqaYomon.topilmalar.find((f) => f.id === 'mato')?.holat === 'err');
+t('Varaqa: past ball', varaqaYomon.ball < varaqaOk.ball, `(${varaqaYomon.ball} < ${varaqaOk.ball})`);
+
+/* ── ML bashorat ── */
+const bsh = bashoratQil({ pieces, sizes: { S: 40, M: 80 }, matoEniMm: 1500 });
+t('Bashorat: sarf > 0', bsh.sarfM > 0, `(${bsh.sarfM} m)`);
+t('Bashorat: chiqindi >= 5%', bsh.chiqindiFoiz >= 5, `(${bsh.chiqindiFoiz}%)`);
+t('Bashorat: tannarx > 0', bsh.tannarx > 0);
+t('Bashorat: ishonch 0..1', bsh.ishonch > 0 && bsh.ishonch <= 1);
+t('Bashorat: xususiyatlar shaffof', bsh.xususiyatlar.bolaklarSoni === 2 && bsh.xususiyatlar.jamiYuzaMm2 > 0);
+const kopBolak = bashoratQil({ pieces: [...pieces, ...pieces], sizes: { S: 40 }, matoEniMm: 1500 });
+t('Bashorat: ko\'p bo\'lak → ko\'p sarf', kopBolak.sarfM > bsh.sarfM);
+const kok = bashoratKoeff();
+t('Bashorat: koeff standartdan boshlanadi', kok.samaradorlik === STANDART_KOEFFITSIENT.samaradorlik);
+bashoratOqitish([
+  { jamiYuzaMm2: 240000, jamiPerimetrMm: 2000, matoEniMm: 1500, haqiqiySarf: 0.5 },
+  { jamiYuzaMm2: 240000, jamiPerimetrMm: 2000, matoEniMm: 1500, haqiqiySarf: 0.9 },
+]);
+t('Bashorat: o\'qitish koeff\'ni o\'zgartiradi', bashoratKoeff().samaradorlik !== STANDART_KOEFFITSIENT.samaradorlik);
+
+/* ── AI Gateway xavfsizlik siyosati ── */
+t('Xavfsiz: localhost ✓', manzilXavfsiz('http://localhost:11434'));
+t('Xavfsiz: 127.0.0.1 ✓', manzilXavfsiz('http://127.0.0.1:8080'));
+t('Xavfsiz: 192.168.x ✓', manzilXavfsiz('http://192.168.1.50:8000'));
+t('Xavfsiz: 10.x ✓', manzilXavfsiz('http://10.0.0.7'));
+t('Xavfsiz: tashqi AI RAD', manzilXavfsiz('https://api.openai.com') === false);
+t('Xavfsiz: tashqi domen RAD', manzilXavfsiz('https://evil.example.com') === false);
+t('Xavfsiz: noto\'g\'ri URL RAD', manzilXavfsiz('ftp://localhost') === false);
+t('Xavfsiz: javascript: RAD', manzilXavfsiz('javascript:alert(1)') === false);
 
 console.log(`\n${ok} o'tdi, ${fail} xato`);
 process.exit(fail > 0 ? 1 : 0);

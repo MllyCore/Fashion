@@ -14,7 +14,8 @@ import {
   ishlarRoyxati, ishFayliYuklab, ishBackendUlangan, demoIshYuborish,
   type Ish, type IshFayl,
 } from "./api.ts";
-import { faoliyatQosh } from "../../shared/faoliyat.ts";
+import { faoliyatQosh, vaqtMatni } from "../../shared/faoliyat.ts";
+import { aiAuditRoyxati, aiHolati } from "../../shared/ai.ts";
 
 const TUR_NOMI: Record<IshFayl["tur"], string> = {
   job: "Ish varaqasi",
@@ -344,6 +345,36 @@ export function Workspace() {
           )}
         </div>
       )}
+
+      {/* AI audit jurnali */}
+      <Card idx="AI" title="AI audit jurnali"
+        right={<Badge tone="accent">{aiHolati().siyosat}</Badge>}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-graphite">
+          <span className="flex items-center gap-1.5">
+            <StatusDot tone={aiHolati().model ? "ok" : "idle"} />
+            {aiHolati().model ? `Lokal model: ${aiHolati().manzil}` : "Ekspert tizimi (offline ishlaydi)"}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <StatusDot tone="ok" />
+            Tashqi AI taqiqlangan — ma'lumot chiqmaydi
+          </span>
+        </div>
+        <div className="mt-3 space-y-1">
+          {aiAuditRoyxati().slice(0, 6).map((y) => (
+            <div key={y.id} className="flex items-center gap-2 text-[10px] text-mute">
+              <span className={`idx rounded px-1.5 py-0.5 text-[8px] font-semibold ${
+                y.manba === "lokal-model" ? "bg-accent-soft text-accent" : "bg-surface text-mute"
+              }`}>{y.manba}</span>
+              <span className="idx w-16 shrink-0">{y.modul}</span>
+              <span className="truncate flex-1">{y.izoh}</span>
+              <span className="idx shrink-0 text-faint">{vaqtMatni(y.vaqt)}</span>
+            </div>
+          ))}
+          {aiAuditRoyxati().length === 0 && (
+            <div className="text-[10.5px] text-mute">Hozircha AI so'rovlari bo'lmadi.</div>
+          )}
+        </div>
+      </Card>
 
       {/* API holati */}
       <div className="flex items-center gap-2 px-1 text-[10px] text-mute">
