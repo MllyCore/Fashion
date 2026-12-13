@@ -216,6 +216,44 @@ function eskiStandartMi(sahna: SahnaHolati): boolean {
   return sahna.pieces.every((p, i) => p.id === kutilgan[i]);
 }
 
+/**
+ * Loyihaning KO'RSATISH maydonlarini sahnadan qayta hisoblaydi.
+ *
+ * Nega kerak: `kiyimTuriKodi` / `matoRangHex` / `matoRangNomi` faqat
+ * `loyihaSaqlash` da o'rnatiladi. 06acc35 dan OLDIN saqlangan
+ * loyihalarda bu maydonlar umuman yo'q, v1 dagi `kiyimTuri` esa eski
+ * (noto'g'ri) matn. Natijada:
+ *
+ *   • karta `tur={undefined}` oladi → har doim futbolka silueti;
+ *   • `muqovaFoni(undefined, ...)` → "undefinedf2" → CSS rad etadi →
+ *     fon oq qoladi.
+ *
+ * Ya'ni BARCHA eski loyiha bir xil ko'rinadi. Ildiz sabab shu.
+ *
+ * Yechim: haqiqat manbai — `sahna`. Ro'yxat maydonlari undan
+ * qayta hisoblanadi. `kiyimTuri` matni ham faqat u mavjud bo'lmasa
+ * yoki eski qiymat bilan ziddiyatda bo'lsa yangilanadi.
+ */
+export function korsatishMaydonlari(l: any): Partial<OmmaviyLoyiha> {
+  const sahna = l?.sahna as SahnaHolati | undefined;
+  if (!sahna || !sahnaYaroqli(sahna)) return {};
+
+  const kod = sahna.garmentType as GarmentType;
+  const meta = GARMENTS[kod];
+  const hex = /^#[0-9a-fA-F]{6}$/.test(sahna.fabricColorHex)
+    ? sahna.fabricColorHex
+    : "#8b9dc3";
+
+  return {
+    kiyimTuriKodi: kod,
+    kiyimTuri: meta?.labelUz ?? kod,
+    matoRangHex: hex,
+    matoRangNomi: sahna.fabricColorName || "Mato",
+    bolaklarSoni: sahna.pieces.length,
+    jami: jamiDona(sahna.sizes),
+  };
+}
+
 /** Namunalar har safar yangi obyekt sifatida — umumiy havola bo'lmasin */
 function namunalarYasa(): OmmaviyLoyiha[] {
   return [
@@ -302,17 +340,22 @@ export function migratsiyaV3(holat: any): { loyihalar: OmmaviyLoyiha[] } {
     .filter((l: any) => l && l.sahna && sahnaYaroqli(l.sahna))
     .map((l: any) => {
       const sahna = l.sahna as SahnaHolati;
+      /* KO'RSATISH maydonlari HAR DOIM sahnadan qayta hisoblanadi —
+         eski loyihalarda ular umuman yo'q edi. Bu qadam loyihalar
+         ro'yxati bir xil ko'rinishining asosiy sababini yo'q qiladi. */
+      const korsatish = korsatishMaydonlari(l);
 
       const ozgartirilmagan =
         String(l.id).startsWith("namuna")
           ? sahna.pieces.length === 0
           : eskiStandartMi(sahna);
 
-      if (!ozgartirilmagan) return l;
+      if (!ozgartirilmagan) return { ...l, ...korsatish };
 
       const bloklar = defaultPieces(sahna.garmentType);
       return {
         ...l,
+        ...korsatish,
         bolaklarSoni: bloklar.length,
         sahna: { ...sahna, pieces: bloklar },
       };
@@ -324,7 +367,7 @@ export function migratsiyaV3(holat: any): { loyihalar: OmmaviyLoyiha[] } {
 /* ─────────────────────── Store ─────────────────────── */
 
 export const useLoyihalarStore = create<LoyihalarHolat>()(
-  persist(
+  persist<LoyihalarHolat>(
     (set, get) => ({
       loyihalar: NAMUNALAR,
 
@@ -442,8 +485,24 @@ export const useLoyihalarStore = create<LoyihalarHolat>()(
     }),
     {
       name: "atelier-os-loyihalar",
-      version: 3,
-      migrate: (holat: any) => migratsiyaV3(holat),
+      /**
+       * `migrate` FAQAT versiya oshganda ishlaydi. Agar foydalanuvchi
+       * allaqachon v3 da bo'lsa (bizning oldingi push), maydonlar
+       * `undefined` bo'lib qolaveradi. Shuning uchun har yuklanishda
+       * ham normalizatsiya qilinadi. Arzon: 200 ta yozuv, oddiy map.
+       */
+      merge: (saqlangan: any, joriy: any) => {
+        /* TARTIB MUHIM: saqlangan holat USTUVOR bo'lishi kerak, aks holda
+           `joriy` (boshlang'ich NAMUNALAR) foydalanuvchi loyihalarini
+           bosib ketadi — ro'yxatda doim 3 ta namuna ko'rinadi.
+           Ilgari aynan shu xato bor edi. */
+        const royxat = Array.isArray(saqlangan?.loyihalar)
+          ? saqlangan.loyihalar.map((l: any) => ({ ...l, ...korsatishMaydonlari(l) }))
+          : joriy.loyihalar;
+        return { ...joriy, ...saqlangan, loyihalar: royxat } as any;
+      },
+      version: 4,
+      migrate: (holat: any) => migratsiyaV3(holat) as any,
     }
   )
 );

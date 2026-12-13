@@ -9,11 +9,12 @@
     "preview": "vite preview",
     "check:three": "node scripts/check-three.mjs",
     "test:shortcuts": "vite-node scripts/test-shortcuts.mjs",
-    "check": "tsc --noEmit && npm run check:three && npm run test:shortcuts && npm run test:import && npm run test:export && npm run test:pdf && npm run validate:openapi",
+    "check": "tsc --noEmit && npm run check:three && npm run test:shortcuts && npm run test:export && npm run test:import && npm run test:pdf && npm run test:korsatish && npm run validate:openapi",
     "validate:openapi": "node -e \"const{parse}=require('yaml');const fs=require('fs');try{const d=parse(fs.readFileSync('docs/openapi.yaml','utf8'));if(!d.openapi||!d.paths)throw new Error('openapi yoki paths yoq');console.log('✅ OpenAPI valid ·',Object.keys(d.paths).length,'path ·',Object.keys(d.components.schemas).length,'schema')}catch(e){console.error('❌ OpenAPI:',e.message);process.exit(1)}\"",
-    "test:import": "vite-node scripts/test-import.mjs",
     "test:export": "vite-node scripts/test-export.mjs",
-    "test:pdf": "vite-node scripts/test-pdf.mjs"
+    "test:import": "vite-node scripts/test-import.mjs",
+    "test:pdf": "vite-node scripts/test-pdf.mjs",
+    "test:korsatish": "vite-node scripts/test-korsatish.mjs"
   },
   "dependencies": {
     "chart.js": "^4.6.3",
@@ -34,7 +35,6 @@
     "@types/react-dom": "19.2.3",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "5.1.1",
-    "pdf-lib": "^1.17.1",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
     "vite": "7.3.7",

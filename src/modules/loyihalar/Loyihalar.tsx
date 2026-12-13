@@ -14,6 +14,7 @@ import { useState, useMemo } from "react";
 import { Icon, Badge, EmptyState, Alert } from "../../shared/ui.tsx";
 import { useUIStore } from "../../shared/uiStore.ts";
 import { KiyimSilueti, qorongRang, muqovaFoni } from "../../shared/KiyimSilueti.tsx";
+import { korsatishMaydonlari } from "./store.ts";
 import {
   useLoyihalarStore,
   ommaviyLoyihalar,
@@ -256,9 +257,13 @@ function LoyihaKarta({
   onOchish: () => void;
   onTahrirlash: () => void;
 }) {
-  /* Mato rangidan gradient — vizual "muqova" */
-  const muqova = muqovaFoni(loyiha.matoRangHex, loyiha.kiyimTuriKodi);
-  const qorong = qorongRang(loyiha.matoRangHex);
+  /* KO'RSATISH maydonlari — har render da sahnadan qayta hisoblanadi.
+     Eski loyihalarda `kiyimTuriKodi` / `matoRangHex` yo'q edi, natijada
+     barcha kartalar bitta (futbolka) siluet va oq fon bilan ko'rinardi.
+     Endi karta hech qachon `undefined` bilan ishlamaydi. */
+  const ko = { ...loyiha, ...korsatishMaydonlari(loyiha) };
+  const muqova = muqovaFoni(ko.matoRangHex, ko.kiyimTuriKodi);
+  const qorong = qorongRang(ko.matoRangHex);
 
   return (
     <div className="group flex flex-col overflow-hidden rounded-xl border border-line bg-white shadow-apple smooth hover:border-accent/30 hover:shadow-apple-lg">
@@ -271,7 +276,7 @@ function LoyihaKarta({
       >
         {/* Kiyim silueti — loyiha turiga mos (to'ldirilgan: muqova o'qiladi) */}
         <KiyimSilueti
-          tur={loyiha.kiyimTuriKodi}
+          tur={ko.kiyimTuriKodi}
           rang={qorong ? "#ffffff" : "#0b1220"}
           opasiti={0.55}
           toldirish={qorong ? "rgba(255,255,255,0.13)" : "rgba(11,18,32,0.07)"}
@@ -280,7 +285,7 @@ function LoyihaKarta({
 
         {/* Kiyim turi — pastki chap burchakda, muqovada */}
         <span className="idx absolute bottom-2 left-2 rounded bg-black/25 px-1.5 py-0.5 text-[7.5px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">
-          {loyiha.kiyimTuri}
+          {ko.kiyimTuri}
         </span>
 
         {/* Ommaviy belgisi */}
@@ -303,12 +308,12 @@ function LoyihaKarta({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="idx truncate text-[12px] font-bold text-ink">{loyiha.nom}</div>
-            <div className="mt-0.5 truncate text-[10px] text-mute">{loyiha.kiyimTuri}</div>
+            <div className="mt-0.5 truncate text-[10px] text-mute">{ko.kiyimTuri}</div>
           </div>
           <span
             className="mt-0.5 h-3 w-3 shrink-0 rounded-full border border-line"
-            style={{ background: loyiha.matoRangHex }}
-            title={loyiha.matoRangNomi}
+            style={{ background: ko.matoRangHex }}
+            title={ko.matoRangNomi}
           />
         </div>
 
@@ -326,7 +331,7 @@ function LoyihaKarta({
         {/* Statistika */}
         <div className="mt-2.5 grid grid-cols-3 gap-1">
           {[
-            { l: "Dona", v: loyiha.jami },
+            { l: "Dona", v: ko.jami },
             { l: "Nusxa", v: loyiha.nusxaSoni },
             { l: "Ko'rish", v: loyiha.korishSoni },
           ].map((x) => (
@@ -386,6 +391,10 @@ function LoyihaBatafsil({
   onOchir: () => void;
   onOmmaviylik: () => void;
 }) {
+  /* Batafsil oynada ham ko'rsatish maydonlari sahnadan — eski
+     loyihalarda ular yo'q bo'lishi mumkin. */
+  const ko = { ...loyiha, ...korsatishMaydonlari(loyiha) };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
@@ -398,14 +407,14 @@ function LoyihaBatafsil({
         {/* Muqova */}
         <div
           className="relative h-36 shrink-0"
-          style={{ background: muqovaFoni(loyiha.matoRangHex, loyiha.kiyimTuriKodi) }}
+          style={{ background: muqovaFoni(ko.matoRangHex, ko.kiyimTuriKodi) }}
         >
           {/* Kiyim silueti — batafsil oynada kattaroq */}
           <KiyimSilueti
-            tur={loyiha.kiyimTuriKodi}
-            rang={qorongRang(loyiha.matoRangHex) ? "#ffffff" : "#0b1220"}
+            tur={ko.kiyimTuriKodi}
+            rang={qorongRang(ko.matoRangHex) ? "#ffffff" : "#0b1220"}
             opasiti={0.5}
-            toldirish={qorongRang(loyiha.matoRangHex) ? "rgba(255,255,255,0.12)" : "rgba(11,18,32,0.07)"}
+            toldirish={qorongRang(ko.matoRangHex) ? "rgba(255,255,255,0.12)" : "rgba(11,18,32,0.07)"}
             className="absolute inset-y-0 right-6 h-full w-40"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
@@ -421,7 +430,7 @@ function LoyihaBatafsil({
               {loyiha.ommaviy && <Badge tone="ok">Ommaviy</Badge>}
               {meniki && <Badge tone="accent">Meniki</Badge>}
               <span className="idx rounded-full bg-black/40 px-2 py-0.5 text-[9px] font-semibold text-white backdrop-blur">
-                {loyiha.kiyimTuri}
+                {ko.kiyimTuri}
               </span>
             </div>
             <h2 className="mt-1.5 text-[22px] font-bold tracking-[-0.02em] text-white">
@@ -451,8 +460,8 @@ function LoyihaBatafsil({
           {/* Statistika */}
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
-              { l: "Jami dona", v: loyiha.jami },
-              { l: "Bo'laklar", v: loyiha.bolaklarSoni },
+              { l: "Jami dona", v: ko.jami },
+              { l: "Bo'laklar", v: ko.bolaklarSoni },
               { l: "Nusxalar", v: loyiha.nusxaSoni },
               { l: "Ko'rishlar", v: loyiha.korishSoni },
             ].map((x) => (
@@ -469,12 +478,12 @@ function LoyihaBatafsil({
             <span className="flex items-center gap-1.5">
               <span
                 className="h-4 w-4 rounded border border-line"
-                style={{ background: loyiha.matoRangHex }}
+                style={{ background: ko.matoRangHex }}
               />
               <span className="idx text-[11px] font-semibold text-ink">
-                {loyiha.matoRangNomi}
+                {ko.matoRangNomi}
               </span>
-              <span className="idx text-[9.5px] text-faint">{loyiha.matoRangHex}</span>
+              <span className="idx text-[9.5px] text-faint">{ko.matoRangHex}</span>
             </span>
           </div>
 
