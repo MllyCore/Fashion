@@ -12,7 +12,11 @@ import type { PatternPiece, SizeMap, GarmentType } from "../../shared/types.ts";
 import { GARMENTS } from "../../shared/types.ts";
 import { useProfilStore, boshHarflar } from "../../modules/profile/store.ts";
 import { aiTahlil } from "../lib/aiTahlil.ts";
-import { pechatgaYubor, pechatBackendUlangan, type PechatNatija } from "../lib/pechat.ts";
+import {
+  pechatgaYubor, pechatBackendUlangan,
+  tashqiSozlamaOqi, tashqiSozlamaSaqla,
+  STANDART_MANZIL, type PechatNatija, type Manzil,
+} from "../lib/pechat.ts";
 import type { EksportOpsiya } from "../lib/export.ts";
 import { Icon } from "../../shared/ui.tsx";
 
@@ -39,6 +43,12 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
   const [natija, setNatija] = useState<PechatNatija | null>(null);
   const [muhrlangan, setMuhrlangan] = useState(false);
 
+  /* Yo'nalish — tashqi «Tikuv / materiallar bo'limi» sozlamalari */
+  const [manzilTuri, setManzilTuri] = useState<Manzil["tur"]>(STANDART_MANZIL.tur);
+  const boshSozlama = tashqiSozlamaOqi();
+  const [tashqiUrl, setTashqiUrl] = useState(boshSozlama.url);
+  const [tashqiToken, setTashqiToken] = useState(boshSozlama.token);
+
   const korinadigan = pieces.filter((p) => !p.hidden);
   const jami = Object.values(sizes).reduce((s, n) => s + (Number(n) || 0), 0);
 
@@ -61,6 +71,10 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
   const yubor = async () => {
     setBand(true);
     setNatija(null);
+    const manzil: Manzil = manzilTuri === "tashqi"
+      ? { tur: "tashqi", bolim: "tikuv-materiallar", url: tashqiUrl.trim(), token: tashqiToken.trim() }
+      : { tur: "ichki", bolim: "tikuv-materiallar" };
+    if (manzilTuri === "tashqi") tashqiSozlamaSaqla(tashqiUrl, tashqiToken);
     try {
       const nat = await pechatgaYubor(
         {
@@ -81,6 +95,7 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
         pieces,
         opsiya,
         { ism, familiya, dizaynerId, lavozim: kasb, kompaniya },
+        manzil,
       );
       setNatija(nat);
       if (nat.ok) setMuhrlangan(true);
@@ -135,6 +150,52 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
             <div className="idx mt-2.5 border-t border-cad-line pt-2 text-[9px] text-cad-faint">
               Har bir yuborilgan ish shu karta bilan muhrlanadi: job sheet «designer» maydoni + API X-Designer-Id.
             </div>
+          </div>
+
+          {/* Yo'nalish */}
+          <div className="mt-3">
+            <div className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-cad-faint">Yo'nalish — kim qabul qiladi</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {([
+                ["ichki", "Ish maydoni (ichki)"],
+                ["tashqi", "Tikuv / materiallar bo'limi"],
+              ] as [Manzil["tur"], string][]).map(([tur, nom]) => (
+                <button key={tur} onClick={() => setManzilTuri(tur)}
+                  className={`rounded-lg border p-2.5 text-left smooth ${
+                    manzilTuri === tur
+                      ? "border-accent-bright/60 bg-accent-bright/10"
+                      : "border-cad-line bg-cad-surface/50 hover:bg-cad-surface"
+                  }`}>
+                  <div className={`text-[10.5px] font-semibold ${manzilTuri === tur ? "text-accent-bright" : "text-cad-text"}`}>
+                    {nom}
+                  </div>
+                  <div className="idx mt-0.5 text-[8.5px] text-cad-faint">
+                    {tur === "ichki" ? "Workspace · API ga yuboriladi" : "Tashqi tizim · token bilan"}
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {manzilTuri === "tashqi" && (
+              <div className="mt-2 space-y-2 rounded-lg border border-cad-line bg-cad-surface/60 p-2.5">
+                <label className="flex items-center gap-2">
+                  <span className="idx w-16 shrink-0 text-[9px] text-cad-mute">Endpoint</span>
+                  <input value={tashqiUrl} onChange={(e) => setTashqiUrl(e.target.value)}
+                    placeholder="https://…/api/ish"
+                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
+                </label>
+                <label className="flex items-center gap-2">
+                  <span className="idx w-16 shrink-0 text-[9px] text-cad-mute">Token</span>
+                  <input value={tashqiToken} onChange={(e) => setTashqiToken(e.target.value)}
+                    type="password" placeholder="atk_…"
+                    className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
+                </label>
+                <div className="idx text-[8.5px] text-cad-faint">
+                  Sozlamalar qurilmada saqlanadi. Yuborish: POST multipart (job + preview + cut) ·
+                  Bearer token · X-Designer-Id · X-Department: tikuv-materiallar
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Ish ma'lumotlari */}
@@ -204,7 +265,7 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
               className="smooth h-9 rounded-full border border-cad-line px-4 text-[11px] font-semibold text-cad-mute hover:bg-cad-hover hover:text-cad-text">
               {muhrlangan ? "Yopish" : "Bekor qilish"}
             </button>
-            <button onClick={yubor} disabled={band || jami === 0}
+            <button onClick={yubor} disabled={band || jami === 0 || (manzilTuri === "tashqi" && !tashqiUrl.trim())}
               className="smooth flex h-9 min-w-[190px] items-center justify-center gap-2 rounded-full bg-accent-bright px-4 text-[11.5px] font-bold text-cad-deep hover:bg-[#84dbe8] disabled:opacity-50">
               {band ? (
                 <><span className="h-3 w-3 animate-spin rounded-full border-2 border-cad-deep/30 border-t-cad-deep" /> Yuborilmoqda…</>

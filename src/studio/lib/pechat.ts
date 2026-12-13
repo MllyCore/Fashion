@@ -27,6 +27,43 @@ export interface IdKarta {
   kompaniya: string;
 }
 
+/** Yuborish yo'nalishi */
+export interface Manzil {
+  tur: "ichki" | "tashqi";
+  /** Qabul qiluvchi bo'lim */
+  bolim: "tikuv-materiallar";
+  /** Tashqi tizim endpoint manzili (tashqi uchun) */
+  url?: string;
+  /** Tashqi tizim tokeni (atk_…, tashqi uchun) */
+  token?: string;
+}
+
+export const STANDART_MANZIL: Manzil = { tur: "ichki", bolim: "tikuv-materiallar" };
+
+/** Tashqi yo'nalish sozlamalari (localStorage) */
+const TASHQI_URL_KALIT = "atelier:tashqi-manzil";
+const TASHQI_TOKEN_KALIT = "atelier:tashqi-token";
+
+export function tashqiSozlamaOqi(): { url: string; token: string } {
+  try {
+    return {
+      url: localStorage.getItem(TASHQI_URL_KALIT) ?? (import.meta.env.VITE_PRODUCTION_URL as string | undefined) ?? "",
+      token: localStorage.getItem(TASHQI_TOKEN_KALIT) ?? (import.meta.env.VITE_PRODUCTION_TOKEN as string | undefined) ?? "",
+    };
+  } catch {
+    return { url: "", token: "" };
+  }
+}
+
+export function tashqiSozlamaSaqla(url: string, token: string) {
+  try {
+    localStorage.setItem(TASHQI_URL_KALIT, url.trim());
+    localStorage.setItem(TASHQI_TOKEN_KALIT, token.trim());
+  } catch /* jim */ {
+    /* jim o'tamiz */
+  }
+}
+
 export interface PechatNatija {
   ok: boolean;
   xabar: string;
@@ -40,16 +77,19 @@ export const pechatBackendUlangan = (): boolean => SERVER_URL.length > 0;
 /**
  * Dizaynni pechatga yuborish.
  * @param k — ish varaqasi kiritishi (designer maydoni ID karta bilan almashtiriladi)
+ * @param manzil — yo'nalish: ichki ish maydoni yoki tashqi «Tikuv / materiallar bo'limi»
  */
 export async function pechatgaYubor(
   k: IshVaraqasiKiritish,
   pieces: PatternPiece[],
   o: EksportOpsiya,
   idKarta: IdKarta,
+  manzil: Manzil = STANDART_MANZIL,
 ): Promise<PechatNatija> {
   const muhrlangan: IshVaraqasiKiritish = {
     ...k,
     designer: `${idKarta.ism} ${idKarta.familiya} · ID: ${idKarta.dizaynerId}`,
+    notes: `${k.notes}${k.notes ? " · " : ""}Yo'nalish: ${manzil.bolim === "tikuv-materiallar" ? "Tikuv / materiallar bo'limi" : manzil.bolim}`,
   };
 
   const nomlar = paketNomlari(k.designCode, null);
@@ -67,20 +107,62 @@ export async function pechatgaYubor(
   const pdf = pdfYasash(pieces, opsiyaBlok);
   const dxf = dxfYasash(pieces, o);
 
-  /* ── Backend ulangan: API ga yuborish ── */
+  /* ── Yuboriladigan qismlar (bir xil: tashqi/ichki) ── */
+  const formYasash = () => {
+    const form = new FormData();
+    form.append("job", new Blob([jobJson], { type: "application/json" }), nomlar.job);
+    form.append("preview", new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), nomlar.preview);
+    form.append("cut", new Blob([dxf], { type: "application/dxf" }), nomlar.cut);
+    return form;
+  };
+
+  /* ── Tashqi yo'nalish: «Tikuv / materiallar bo'limi» tizimi ── */
+  if (manzil.tur === "tashqi" && manzil.url) {
+    try {
+      const sarlavhalar: Record<string, string> = {
+        "X-Designer-Id": idKarta.dizaynerId,
+        "X-Department": "tikuv-materiallar",
+      };
+      if (manzil.token) sarlavhalar["Authorization"] = `Bearer ${manzil.token}`;
+
+      const javob = await fetch(manzil.url, {
+        method: "POST",
+        body: formYasash(),
+        headers: sarlavhalar,
+      });
+      if (!javob.ok) {
+        let sabab = `Tashqi tizim xatosi: ${javob.status}`;
+        try {
+          const data = await javob.json();
+          if (data?.detail) sabab = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+          else if (data?.message) sabab = String(data.message);
+        } catch { /* standart xabar */ }
+        return { ok: false, xabar: sabab };
+      }
+      let id: string | undefined;
+      try {
+        const data = await javob.json();
+        id = data?.id ? String(data.id) : undefined;
+      } catch { /* JSON bo'lmasa — muhim emas */ }
+      return {
+        ok: true,
+        jobId: id,
+        xabar: `Tikuv / materiallar bo'limiga yuborildi${id ? ` · #${id}` : ""}`,
+      };
+    } catch (e) {
+      return { ok: false, xabar: `Tashqi tizimga ulanib bo'lmadi: ${(e as Error).message}` };
+    }
+  }
+
+  /* ── Ichki API (ish maydoni) ── */
   if (SERVER_URL) {
     try {
-      const form = new FormData();
-      form.append("job", new Blob([jobJson], { type: "application/json" }), nomlar.job);
-      form.append("preview", new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), nomlar.preview);
-      form.append("cut", new Blob([dxf], { type: "application/dxf" }), nomlar.cut);
-
       const sarlavhalar: Record<string, string> = { "X-Designer-Id": idKarta.dizaynerId };
       if (API_KEY) sarlavhalar["X-API-Key"] = API_KEY;
 
       const javob = await fetch(`${SERVER_URL}/api/v1/jobs`, {
         method: "POST",
-        body: form,
+        body: formYasash(),
         headers: sarlavhalar,
       });
       if (!javob.ok) {
