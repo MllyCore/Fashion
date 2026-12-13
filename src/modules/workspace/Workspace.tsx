@@ -80,6 +80,54 @@ export function Workspace() {
         lekin ishchilarga ko'rsatilmaydi.
       </Alert>
 
+      {/* Jarayondagi o'rni + kim birinchi bosadi */}
+      <div className="grid gap-3 lg:grid-cols-[1fr_380px]">
+        <Card idx="Jarayon" title="Ishlab chiqarish zanjiridagi o'rni" pad="p-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { nom: "Ideya", biz: false },
+              { nom: "Lekalo", biz: true },
+              { nom: "O'lchov / 3D", biz: true },
+              { nom: "Ishlab chiqarish", biz: true },
+              { nom: "Kontent", biz: false },
+              { nom: "Savdo", biz: false },
+            ].map((bosqich, idx) => (
+              <div key={bosqich.nom} className="flex items-center gap-1.5">
+                <div className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ${
+                  bosqich.biz
+                    ? "bg-accent text-white shadow-sm shadow-accent/20"
+                    : "border border-line bg-surface text-mute"
+                }`}>
+                  {bosqich.nom}
+                </div>
+                {idx < 5 && <span className="text-[10px] text-mute/60">→</span>}
+              </div>
+            ))}
+          </div>
+          <p className="mt-2.5 text-[11px] leading-relaxed text-mute">
+            ATELIER.OS <b className="text-ink">Lekalo → O'lchov → Ishlab chiqarish</b> bosqichlarida
+            ishlaydi: konstruktor kundalik lekalo chizadi, tayyor dizaynni ish paketi sifatida
+            topshiradi — texnolog shu yerda qabul qiladi va plotterga yuboradi.
+          </p>
+        </Card>
+
+        <Card idx="Kim" title="Kim birinchi bosadi?" pad="p-4">
+          <div className="space-y-2">
+            {[
+              { kim: "Konstruktor (dizayner)", nima: "Studioda lekaloni ochadi → «Ish paketi» tugmasi", vaqt: "har kuni, lekalo bosqichida" },
+              { kim: "Dizayn tizimi (API)", nima: "Job sheet + fayllarni POST qiladi", vaqt: "dizayn tayyor bo'lganda" },
+              { kim: "Texnolog (ishchi)", nima: "Workspace'da preview ni tekshiradi, cut ni plotterga beradi", vaqt: "ishlab chiqarish oldidan" },
+            ].map((r) => (
+              <div key={r.kim} className="rounded-xl border border-line/70 bg-surface px-3 py-2">
+                <div className="text-[11px] font-semibold text-ink">{r.kim}</div>
+                <div className="mt-0.5 text-[10px] leading-relaxed text-mute">{r.nima}</div>
+                <div className="idx mt-0.5 text-[9px] text-accent">{r.vaqt}</div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+
       {/* Statistika */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Card pad="p-4">

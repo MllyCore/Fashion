@@ -171,6 +171,16 @@ async def ish_qabul(
     if source is not None and not sheet.files.source:
         ogohlantirish.append("Manba fayl yuborildi, lekin ish varaqasida files.source bo'sh")
 
+    # 4b. Ishlab chiqarish normasi (AI qabul tahlili)
+    if sheet.consumption.wastePercent >= 8:
+        ogohlantirish.append(
+            f"Chiqindi {sheet.consumption.wastePercent}% — norma (8%) dan yuqori"
+        )
+    if sum(sheet.sizes.values()) == 0:
+        ogohlantirish.append("Razmerlar bo'yicha dona soni kiritilmagan (hammasi 0)")
+    if sheet.garmentType not in ("tshirt", "shirt", "jacket"):
+        ogohlantirish.append(f"garmentType='{sheet.garmentType}' standart ro'yxatda yo'q (tshirt|shirt|jacket)")
+
     # 5. Saqlash
     fayllar: list[tuple[str, str, bytes]] = [
         (nom_job, "job", bayt_job),

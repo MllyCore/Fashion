@@ -14,6 +14,7 @@ import {
   EKSPORT_FORMATLAR, HOLAT_YORLIGI, type EksportFormat, type EksportOpsiya,
 } from "../lib/export.ts";
 import { dxfYasash, hpglYasash } from "../lib/cut.ts";
+import { aiTahlil, type TopilmaHolat } from "../lib/aiTahlil.ts";
 import {
   paketYasash, jobSheetYasash, paketNomlari, type ManbaFormat, type IshVaraqasiKiritish,
 } from "../lib/jobSheet.ts";
@@ -61,6 +62,20 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
   const korinadigan = useMemo(() => pieces.filter((p) => !p.hidden), [pieces]);
   const cdr = format === "cdr";
   const ishKitobi = format === "job" || format === "paket";
+
+  const tahlil = useMemo(
+    () => aiTahlil({
+      pieces,
+      sizes,
+      consumption: {
+        metersPerUnit: GARMENTS[garmentType]?.fabricBase ?? 1.85,
+        wastePercent: GARMENTS[garmentType]?.wasteBase ?? 7.4,
+      },
+      marker: { ratio: markerNisbat || "1:1", lengthMeters: markerUzunlik },
+      matoEniMm: matoEni * 10,
+    }),
+    [pieces, sizes, garmentType, markerNisbat, markerUzunlik, matoEni],
+  );
 
   const opsiya: EksportOpsiya = {
     w, h, miqyos, fon, chokPaylayi: chok,
@@ -305,6 +320,49 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
                     </button>
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* AI tahlil — ishlab chiqarishga topshirishdan oldin */}
+          {ishKitobi && (
+            <div className="mt-3 rounded-lg border border-cad-line bg-cad-surface/60 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Icon name="spark" className="h-3.5 w-3.5 text-accent-bright" />
+                  <span className="text-[11px] font-semibold text-cad-text">AI tahlil — ish tayyorligi</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`idx rounded px-1.5 py-0.5 text-[9px] font-semibold ${
+                    tahlil.xulosa === "tayyor" ? "text-emerald-400 bg-emerald-400/10"
+                    : tahlil.xulosa === "ko'rib chiqish" ? "text-amber-400 bg-amber-400/10"
+                    : "text-red-400 bg-red-400/10"}`}>
+                    {tahlil.xulosa}
+                  </span>
+                  <span className="idx text-[11px] font-bold text-cad-text">{tahlil.ball}/100</span>
+                </div>
+              </div>
+              <div className="mt-2 space-y-1">
+                {tahlil.topilmalar.map((t) => {
+                  const rang: Record<TopilmaHolat, string> = {
+                    ok: "text-emerald-400", warn: "text-amber-400", err: "text-red-400",
+                  };
+                  return (
+                    <div key={t.id} className="flex items-start gap-1.5 text-[9.5px] leading-relaxed">
+                      <span className={`mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                        t.holat === "ok" ? "bg-emerald-400" : t.holat === "warn" ? "bg-amber-400" : "bg-red-400"
+                      }`} />
+                      <div className="min-w-0">
+                        <span className={`font-semibold ${rang[t.holat]}`}>{t.sarlavha}:</span>{" "}
+                        <span className="text-cad-mute">{t.izoh}</span>
+                        {t.tavsiya && <div className="text-cad-faint">→ {t.tavsiya}</div>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="idx mt-2 border-t border-cad-line pt-2 text-[9px] text-cad-faint">
+                Geometriya bo'yicha: sarf ≈ {tahlil.hisoblanganSarf.toFixed(2)} m/dona · marker sikli ≈ {tahlil.hisoblanganMarker.toFixed(1)} m
               </div>
             </div>
           )}
