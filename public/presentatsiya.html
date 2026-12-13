@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ATELIER.OS — Prezentatsiya · Skill Space · Мода × IT × ИИ</title>
+<style>
+  :root {
+    --bg: #0f1c22; --panel: #14252d; --line: #23414d;
+    --ink: #eef4f6; --mute: #9db4bd; --accent: #7fe3f2; --gold: #f0b429;
+    --ok: #34d399; --warn: #fbbf24; --err: #f87171;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: var(--bg); color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; overflow: hidden; }
+  .slide { display: none; height: 100vh; padding: 5vh 7vw; flex-direction: column; justify-content: center; }
+  .slide.on { display: flex; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  h1 { font-size: clamp(34px, 5.2vw, 68px); line-height: 1.06; letter-spacing: -.02em; }
+  h2 { font-size: clamp(26px, 3.6vw, 46px); letter-spacing: -.01em; margin-bottom: 3vh; }
+  .kicker { color: var(--accent); font-size: clamp(12px, 1.3vw, 17px); font-weight: 700;
+    text-transform: uppercase; letter-spacing: .18em; margin-bottom: 2vh; }
+  .lead { color: var(--mute); font-size: clamp(15px, 1.9vw, 24px); line-height: 1.55; max-width: 60ch; }
+  .grid { display: grid; gap: 1.4vw; margin-top: 3vh; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: 1fr 1fr 1fr; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 2.2vh 1.8vw; }
+  .card h3 { font-size: clamp(15px, 1.7vw, 22px); margin-bottom: 1vh; }
+  .card p, .card li { color: var(--mute); font-size: clamp(12px, 1.35vw, 17px); line-height: 1.6; }
+  .card ul { padding-left: 1.2em; }
+  .num { font-size: clamp(28px, 3.6vw, 52px); font-weight: 800; color: var(--accent); }
+  .gold { color: var(--gold); } .ok { color: var(--ok); } .err { color: var(--err); }
+  .pill { display: inline-block; padding: .35em 1em; border-radius: 999px; font-size: .85em;
+    font-weight: 700; background: rgba(127,227,242,.14); color: var(--accent); margin: .2em .3em .2em 0; }
+  .flow { display: flex; align-items: center; gap: 1vw; flex-wrap: wrap; margin-top: 2vh; }
+  .flow .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 1.6vh 1.4vw; font-size: clamp(13px, 1.5vw, 19px); font-weight: 600; }
+  .flow .arrow { color: var(--gold); font-size: clamp(18px, 2.2vw, 30px); }
+  table { border-collapse: collapse; width: 100%; margin-top: 1.5vh; }
+  th, td { border: 1px solid var(--line); padding: 1.1vh 1vw; text-align: left;
+    font-size: clamp(11px, 1.3vw, 17px); }
+  th { color: var(--accent); background: rgba(127,227,242,.08); }
+  td { color: var(--mute); } td b { color: var(--ink); }
+  .bar { position: fixed; bottom: 0; left: 0; height: 4px; background: var(--accent); transition: width .3s; z-index: 9; }
+  .hud { position: fixed; right: 2vw; bottom: 2vh; color: var(--mute); font-size: 13px; z-index: 9; }
+  .hud kbd { background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    padding: .15em .55em; font-size: 11px; }
+  .brand { position: fixed; left: 2vw; bottom: 2vh; color: var(--mute); font-size: 13px;
+    font-weight: 700; letter-spacing: .12em; z-index: 9; }
+  .demo-step { display: flex; gap: 1.2vw; align-items: baseline; margin: .9vh 0; }
+  .demo-step .t { color: var(--gold); font-weight: 800; font-size: clamp(13px, 1.5vw, 19px); min-width: 4.5em; }
+  .demo-step .d { color: var(--mute); font-size: clamp(12px, 1.4vw, 18px); }
+  @media print {
+    html, body { overflow: visible; height: auto; }
+    .slide { display: flex !important; height: 100vh; page-break-after: always; }
+    .bar, .hud, .brand { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide on">
+  <div class="kicker">Skill Space · Мода × IT × ИИ · 2026</div>
+  <h1>ATELIER.OS<br /><span class="gold">Lekalo topshirish darvozasi</span></h1>
+  <p class="lead" style="margin-top:2.5vh">Dizayner lekaloni chizadi — bir tugmada ishlab chiqarishga tayyor
+    paket: preview (PDF) + cut (DXF, aniq mm) + ish varaqasi (JSON). AI sifatni tekshiradi,
+    sex tasdiqlaydi — va hamma narsa o'zimizda, xavfsiz.</p>
+  <div style="margin-top:3vh">
+    <span class="pill">50 ball · Fashion</span>
+    <span class="pill">50 ball · IT/AI</span>
+    <span class="pill">Jonli demo · 60 soniya</span>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="kicker">Muammo · koga va qachon</div>
+  <h2>Dizayn topshirishda <span class="err">tartibsizlik</span></h2>
+  <div class="grid g3">
+    <div class="card"><h3>📸 PNG, Excelda vedomost…</h3><p>Konstruktor fayllarni qo'lda yig'adi, har xil formatda yuboradi.</p></div>
+    <div class="card"><h3>✂️ PDF'dan kesib bo'lmaydi</h3><p>Texnolog chizim oladi — lekin plotter <b>aniq geometriya</b> (mm, notch, chok) talab qiladi.</p></div>
+    <div class="card"><h3>⏱ Sex to'xtaydi</h3><p>Yetishmagan fayl = to'xtagan ish. Noto'g'ri sarf = mato chiqindisi (norma 8%).</p></div>
+  </div>
+  <p class="lead" style="margin-top:3vh"><b style="color:var(--ink)">Kimni qutqaradi:</b>
+    konstrukterni — topshirishda · texnologni — qabulda · sexni — kesishda. <b class="gold">Har kuni.</b></p>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="kicker">Yechim</div>
+  <h2>Bir tugma — tayyor ish</h2>
+  <div class="flow">
+    <div class="step">🎨 Studio<br /><span style="color:var(--mute);font-weight:400;font-size:.8em">lekalo · 3D · mato</span></div>
+    <div class="arrow">→</div>
+    <div class="step">📦 Ish paketi<br /><span style="color:var(--mute);font-weight:400;font-size:.8em">preview.pdf · marker.dxf · job.json</span></div>
+    <div class="arrow">→</div>
+    <div class="step">🤖 AI tahlil<br /><span style="color:var(--mute);font-weight:400;font-size:.8em">sifat darvozasi</span></div>
+    <div class="arrow">→</div>
+    <div class="step">🏭 Factory Ops<br /><span style="color:var(--mute);font-weight:400;font-size:.8em">tasdiq · plotter</span></div>
+  </div>
+  <div class="grid g3" style="margin-top:4vh">
+    <div class="card"><div class="num">1</div><h3>Preview (majburiy)</h3><p>Tech-pack PDF — ishchilar aynan shuni tekshiradi.</p></div>
+    <div class="card"><div class="num">2</div><h3>Cut (majburiy)</h3><p>DXF R12 — aniq mm, notch + chok. CUT/SEAM/NOTCH/TEXT qatlamlari.</p></div>
+    <div class="card"><div class="num">3</div><h3>Ish varaqasi (majburiy)</h3><p>JSON shartnomasi — dizayner ID kartasi bilan muhrlangan.</p></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="kicker">Jonli demo · 60 soniya</div>
+  <h2>Shu yerda, shu zahoti</h2>
+  <div class="demo-step"><span class="t">0–5s</span><span class="d">Studio ochiq — tayyor ko'ylak lekalo to'plami</span></div>
+  <div class="demo-step"><span class="t">5–20s</span><span class="d">«Pechatga yuborish» → <b class="gold">AI tahlil</b> paneli (ball, topilmalar)</span></div>
+  <div class="demo-step"><span class="t">20–35s</span><span class="d">«ID karta bilan yuborish» → ish Factory Ops'da: <b class="ok">holat: yangi</b></span></div>
+  <div class="demo-step"><span class="t">35–50s</span><span class="d">Workspace — preview ✓ cut ✓, tasdiqlash darvozasi</span></div>
+  <div class="demo-step"><span class="t">50–60s</span><span class="d">cut'siz yuborib ko'ramiz → <b class="err">422 RAD</b> — «PDF'dan kesib bo'lmaydi»</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="kicker">Cut fayl · nima unga</div>
+  <h2>Plotter eydigan <span class="gold">aniq geometriya</span></h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3>DXF R12 — qatlamlar</h3>
+      <table>
+        <tr><th>Qatlam</th><th>Nima</th></tr>
+        <tr><td><b>CUT</b></td><td>Kesish konturi (Bezier → zich polyline)</td></tr>
+        <tr><td><b>SEAM</b></td><td>Chok paylayi (dashed)</td></tr>
+        <tr><td><b>NOTCH</b></td><td>Tikuv nishonlari (±3 mm)</td></tr>
+        <tr><td><b>TEXT</b></td><td>Bo'lak yorliqlari</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Nega Excel/Canva qilmaydi?</h3>
+      <ul>
+        <li>Bezier konturlar → mm aniqlikda</li>
+        <li>Marker <b>joylashtirish optimizatori</b> (bottom-left)</li>
+        <li>HPGL/PLT — plotter uchun</li>
+        <li>designCode + version — <b>idempotent</b> qabul</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="kicker">AI · nima qiladi</div>
+  <h2>To'rtta AI ishi — va <span class="ok">hech qayerga chiqmaydi</span></h2>
+  <div class="grid g2">
+    <div class="card"><h3>🗣 Lekalo Yordamchisi</h3><p>«chok paylayini 12 mm qil» · «notch qo'sh» · «sarfi qancha?» — tabiiy tilda buyruq, bajaradi.</p></div>
+    <div class="card"><h3>📋 Varaqa tekshiruvi</h3><p>Eslatmadagi «10 mm» ↔ bo'lakdagi 8 mm mos kelmasa — xatoni <b>topadi</b>.</p></div>
+    <div class="card"><h3>📊 ML bashorat</h3><p>Geometriyadan sarf, chiqindi, tannarx — shaffof xususiyatlar bilan.</p></div>
+    <div class="card"><h3>🔎 Sifat tahlili + marker</h3><p>Ish tayyorligi balli 0–100 · bottom-left marker optimizatori.</p></div>
+  </div>
+  <p class="lead" style="margin-top:2.5vh">🧱 <b class="gold">Kod darajasidagi qulf:</b> tashqi AI (OpenAI, Gemini…) RAD — model faqat
+    lokal/ichki tarmoqda. Audit: har so'rov meta bilan yoziladi. <b class="ok">Data chiqmaydi.</b></p>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="kicker">Xavfsizlik</div>
+  <h2>Ma'lumot bizda qoladi</h2>
+  <div class="grid g3">
+    <div class="card"><h3>🔑 API kalit serverda</h3><p>Factory Ops kaliti faqat server proxy'da — brauzerda ko'rinmaydi.</p></div>
+    <div class="card"><h3>🧾 ID karta muhri</h3><p>Har bir ish dizayner ID kartasi bilan boradi — kim yuborgani aniq.</p></div>
+    <div class="card"><h3>📜 Audit jurnali</h3><p>AI so'rovlari · qabullar · yuborishlar — hammasi qayd etiladi.</p></div>
+  </div>
+  <div class="grid g2" style="margin-top:2vh">
+    <div class="card"><p>✅ Origin allowlist · SSRF himoyasi · HTTPS/HSTS</p></div>
+    <div class="card"><p>✅ Idempotency (designCode+version) · 50 MB/fayl · 20 tagacha marker</p></div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <div class="kicker">Ikkala tasma · dalillar</div>
+  <h2>Fashion ↔ IT/AI</h2>
+  <table>
+    <tr><th>Talab</th><th>Dalil</th></tr>
+    <tr><td><b>Real muammo</b></td><td>PDF'dan kesib bo'lmaydi — API bunday ishni <b>rad etadi (422)</b></td></tr>
+    <tr><td><b>Foydalanuvchi</b></td><td>«Kim birinchi bosadi» paneli — konstruktor → texnolog</td></tr>
+    <tr><td><b>Jarayon</b></td><td>Lekalo → O'lchov → Ishlab chiqarish — kundalik oqim jadvali</td></tr>
+    <tr><td><b>Chinakam AI/IT</b></td><td>CAD yadrosi + marker optimizatori + ML bashorat + AI yordamchi</td></tr>
+    <tr><td><b>Ishlaydigan demo</b></td><td>1 tugma: paket → API → Workspace — shu brauzerda</td></tr>
+    <tr><td><b>Tech zarurligi</b></td><td>Texnikasiz bu ish qo'lda qilinadi — biz uni avtomatlashtirdik</td></tr>
+  </table>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <div class="kicker">Raqamlar</div>
+  <h2>Ishonch uchun</h2>
+  <div class="grid g3">
+    <div class="card"><div class="num">230+</div><p>avtomatik test (11 to'plam) — har pushda</p></div>
+    <div class="card"><div class="num">56</div><p>AI testi — shundan 8 tasi xavfsizlik qulfi</p></div>
+    <div class="card"><div class="num">0</div><p>tashqi AI so'rovlari — kodda qulflangan</p></div>
+    <div class="card"><div class="num">6</div><p>format: PDF · SVG · DXF · HPGL · PSD · AI</p></div>
+    <div class="card"><div class="num">8%</div><p>chiqindi normasi — avtomatik nazorat</p></div>
+    <div class="card"><div class="num">1</div><p>tugma — to'liq ish paketi</p></div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <div class="kicker">Keyingi qadamlar</div>
+  <h2>Yo'l xaritasi</h2>
+  <div class="grid g2">
+    <div class="card"><h3>Yaqin</h3><ul>
+      <li>Plotter bridge — cut faylni avtomatik yuborish</li>
+      <li>RAG o'qituvchi (Akademiya)</li>
+      <li>Qog'oz lekalo → DXF (vision)</li>
+    </ul></div>
+    <div class="card"><h3>Maqsad</h3><ul>
+      <li>Bitta sex = oyiga yuzlab paket</li>
+      <li>Topshirish 10 daqiqa → 1 daqiqa</li>
+      <li>Chiqindi doimo norma ichida</li>
+    </ul></div>
+  </div>
+  <h1 style="margin-top:5vh;font-size:clamp(26px,3.4vw,44px)">Rahmat! <span class="gold">Savollar?</span></h1>
+  <p class="lead">osatelier.vercel.app · demo shu yerda davom etadi</p>
+</section>
+
+<div class="bar" id="bar"></div>
+<div class="brand">ATELIER.OS</div>
+<div class="hud"><kbd>←</kbd> <kbd>→</kbd> yoki <kbd>Space</kbd> · <kbd>F</kbd> to'liq ekran · <kbd id="counter">1/10</kbd></div>
+
+<script>
+  const slides = [...document.querySelectorAll(".slide")];
+  let i = 0;
+  function chiz() {
+    slides.forEach((s, j) => s.classList.toggle("on", j === i));
+    document.getElementById("bar").style.width = ((i + 1) / slides.length * 100) + "%";
+    document.getElementById("counter").textContent = (i + 1) + "/" + slides.length;
+  }
+  function keyingi() { i = Math.min(slides.length - 1, i + 1); chiz(); }
+  function oldingi() { i = Math.max(0, i - 1); chiz(); }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); keyingi(); }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); oldingi(); }
+    if (e.key.toLowerCase() === "f") document.documentElement.requestFullscreen?.();
+  });
+  document.addEventListener("click", (e) => { if (e.clientX > window.innerWidth / 3) keyingi(); else oldingi(); });
+  chiz();
+</script>
+</body>
+</html>

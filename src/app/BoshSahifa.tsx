@@ -365,6 +365,17 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
               <Icon name="box" className="h-4 w-4" /> Ish maydonini ochish
             </Btn>
           </Card>
+          <Card pad="p-6">
+            <div className="text-[13px] font-bold text-ink">Prezentatsiya (hakaton deck)</div>
+            <p className="mt-2 text-[12px] leading-relaxed text-mute">
+              Skill Space · Мода × IT × ИИ — 10 slayd: muammo, yechim, jonli demo
+              skripti, AI va xavfsizlik dalillari. Klaviatura bilan boshqariladi
+              (<b className="text-ink">← →</b>), <b className="text-ink">F</b> — to'liq ekran.
+            </p>
+            <Btn variant="dark" className="mt-4" onClick={() => window.open("/presentatsiya.html", "_blank")}>
+              <Icon name="play" className="h-4 w-4" /> Prezentatsiyani ochish
+            </Btn>
+          </Card>
         </div>
       )}
     </div>
