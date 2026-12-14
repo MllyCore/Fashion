@@ -200,14 +200,24 @@ function yOqigaTogrilash(g: THREE.Group): void {
   /* Y allaqachon eng katta — tegmiz */
   if (o.y >= o.x && o.y >= o.z) return;
 
+  /* ── ROTATSIYA ICHKI GURUHGA ──
+     Agar `g.rotation` o'rnatilsa, `glbTayyorla` keyin `g.scale` va
+     `g.position` ni yozadi — ular BIR XIL transformda aralashib,
+     natijada markaz noto'g'ri chiqadi (model yon tomonga surilib
+     qoladi). Shuning uchun aylantirish alohida ichki guruhga
+     qo'llanadi: tashqi guruhning scale/position hisobi toza qoladi. */
+  const ichki = new THREE.Group();
+  /* Mavjud bolalarni ichkariga ko'chiramiz */
+  while (g.children.length) ichki.add(g.children[0]);
+
   if (o.x >= o.z) {
     /* X eng katta → X ni Y ga aylantiramiz (Z o'qi atrofida -90°) */
-    g.rotation.z = -Math.PI / 2;
+    ichki.rotation.z = -Math.PI / 2;
   } else {
     /* Z eng katta → Z ni Y ga aylantiramiz (X o'qi atrofida 90°) */
-    g.rotation.x = Math.PI / 2;
+    ichki.rotation.x = Math.PI / 2;
   }
-  /* Rotation qo'llandi — keyingi hisob yangilangan quti bilan bo'ladi */
+  g.add(ichki);
   g.updateMatrixWorld(true);
 }
 

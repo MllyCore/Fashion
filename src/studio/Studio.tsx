@@ -299,6 +299,11 @@ export function Studio({
 
   /* ── Zoom ── */
   const [zoom, setZoom] = useState(1);
+  /** 2D maydon butun ekranga (planshet/telefonda ishlash uchun) */
+  const [tolikEkran, setTolikEkran] = useState(false);
+  /** Ikki barmoq (pinch) holati — planshet uchun */
+  const pinchRef = useRef<{ masofa: number; zoom: number } | null>(null);
+  const barmoqlarRef = useRef<Map<number, { x: number; y: number }>>(new Map());
 
   /* Bo'laklar o'zgarganda tarixga yozish */
   useEffect(() => {
@@ -661,7 +666,24 @@ export function Studio({
     return r.nuqta;
   };
 
+  /** Ikki barmoq orasidagi masofa */
+  const masofaOl = () => {
+    const b = [...barmoqlarRef.current.values()];
+    return b.length < 2 ? 0 : Math.hypot(b[0].x - b[1].x, b[0].y - b[1].y);
+  };
+
   const onDown = (e: React.PointerEvent) => {
+    /* ── IKKI BARMOQ (PINCH ZOOM) ──
+       Planshetda bu yagona qulay kattalashtirish usuli: sichqoncha
+       g'ildiragi yo'q. Ilgari faqat `wheel` bor edi va planshetda
+       chizma 100% da qotib qolardi. */
+    barmoqlarRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (barmoqlarRef.current.size === 2) {
+      pinchRef.current = { masofa: masofaOl(), zoom };
+      dragRef.current = null;
+      return;
+    }
+
     /* Xurmo (palm) rad etish: qalamdan keyin sensor e'tiborsiz */
     if (!qalamYangila(e)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -856,6 +878,21 @@ export function Studio({
     }
   };
   const onMove = useCallback((e: React.PointerEvent) => {
+    /* ── PINCH ZOOM (ikki barmoq) ── */
+    if (barmoqlarRef.current.has(e.pointerId)) {
+      barmoqlarRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    const p = pinchRef.current;
+    if (p && barmoqlarRef.current.size >= 2) {
+      const yangi = masofaOl();
+      if (p.masofa > 10 && yangi > 10) {
+        const nisbat = yangi / p.masofa;
+        const z = Math.max(0.4, Math.min(4, p.zoom * nisbat));
+        setZoom(Math.round(z * 100) / 100);
+      }
+      return; /* pinch paytida chizish/ko'chirish bo'lmaydi */
+    }
+
     const pt = pos(e);
     setCursor(pt);
 
@@ -894,7 +931,15 @@ export function Studio({
 
     /* ── Pan ── */
     if (d.kind === "pan") {
-      setPan({ x: d.startVal.x + (e.clientX - d.startMouse.x), y: d.startVal.y + (e.clientY - d.startMouse.y) });
+      /* PAN CHEGARASI — chizma ekrandan butunlay chiqib ketmasin.
+         Planshetda barmoq bilan surishda bu juda muhim: cheklovsiz
+         pan chizmani ko'rinmas joyga olib ketardi va foydalanuvchi
+         uni qaytarishning yo'lini topolmasdi. */
+      const chekla = (v: number) => {
+        const m = (window.innerWidth * 0.6) / Math.max(zoom, 0.4);
+        return Math.max(-m, Math.min(m, v));
+      };
+      setPan({ x: chekla(d.startVal.x + (e.clientX - d.startMouse.x)), y: chekla(d.startVal.y + (e.clientY - d.startMouse.y)) });
       return;
     }
 
@@ -954,7 +999,11 @@ export function Studio({
     else if (d.kind === "cpOut") store.updateAnchor(d.pieceId, d.anchorIdx, { cpOut: { x: d.startVal.x + dx, y: d.startVal.y + dy } });
     else if (d.kind === "penDrag") { const piece = store.pieces.find(x => x.id === d.pieceId); if (piece) { const a = piece.anchors[d.anchorIdx]; if (a) store.updateAnchor(d.pieceId, d.anchorIdx, { cpOut: { x: a.x + dx, y: a.y + dy }, cpIn: { x: a.x - dx, y: a.y - dy } }); } }
   }, [tool, bake, store]);
-  const onUp = () => {
+  const onUp = (e?: React.PointerEvent) => {
+    /* ── PINCH TUGASHI ── */
+    if (e) barmoqlarRef.current.delete(e.pointerId);
+    if (barmoqlarRef.current.size < 2) pinchRef.current = null;
+
     const d = dragRef.current;
 
     /* Marquee — ichidagi barcha bo'laklarni tanlash */
@@ -1866,7 +1915,9 @@ export function Studio({
               </div>
             )}
 
-            <div className={`relative flex-1 overflow-hidden bg-cad-bg ${store.korinishRejimi === "3d" ? "hidden" : ""}`}>
+            <div className={`relative flex-1 overflow-hidden bg-cad-bg ${store.korinishRejimi === "3d" ? "hidden" : ""} ${
+              tolikEkran ? "fixed inset-0 z-[70]" : ""
+            }`}>
               {/* ── UMUMIY CHIZMA (andoza) ──
                   Barcha bo'laklar bitta varaqda: chok payi, ip yo'nalishi
                   va mm o'lchamlari bilan. Tahrirlash uchun «Bo'laklar»
@@ -1915,6 +1966,15 @@ export function Studio({
                     </button>
                   ))}
                 </div>
+
+                {/* To'liq ekran — planshet/telefonda 2D maydonni kattalashtirish */}
+                <button
+                  onClick={() => setTolikEkran((v) => !v)}
+                  className="pointer-events-auto smooth flex h-6 w-6 items-center justify-center rounded-md border border-cad-line-2/60 bg-black/70 text-cad-mute backdrop-blur hover:text-cad-text"
+                  title={tolikEkran ? "To'liq ekrandan chiqish" : "To'liq ekran"}
+                >
+                  <Icon name={tolikEkran ? "close" : "grid"} className="h-2.5 w-2.5" />
+                </button>
 
                 <button
                   onClick={() => { store.uchOlchamgaOt(); }}

@@ -13,6 +13,9 @@ import { useProfilStore } from "../../modules/profile/store.ts";
 import { aiSoRa, geminiSoRa, type AiJavob } from "../../shared/ai.ts";
 import { buyruqTahlil, type BuyruqNatija } from "../lib/aiBuyruq.ts";
 import { bashoratQil } from "../lib/aiBashorat.ts";
+import { andozaniTekshir } from "../lib/validate.ts";
+import { uzunlikOzgartir, uzunlikXavfsiz } from "../lib/geometry.ts";
+import { polygonArea } from "../lib/geometry.ts";
 import { Icon } from "../../shared/ui.tsx";
 
 interface Xabar {
@@ -40,6 +43,35 @@ export function AiYordamchi() {
     const natija = buyruqTahlil(so_rov, bolakNomlari);
     const bajarildi = buyruqBajar(natija);
 
+    /* ── YORDAM — nima qila olaman ── */
+    if (natija.niyat === "yordam") {
+      return {
+        manba: "ekspert-tizimi",
+        javob: [
+          "Quyidagilarni tushunaman — tabiiy tilda yozing:",
+          "",
+          "BUYRUQLAR (bajaraman):",
+          "• «chok payi 12 mm» — chok payini o'zgartirish",
+          "• «notch qo'sh» — nuqtaga notch",
+          "• «yashir» / «ko'rsat» — bo'lakni yashirish/ko'rsatish",
+          "• «nusxa ol» — bo'lakni nusxalash",
+          "• «o'chir» — bo'lakni o'chirish",
+          "• «tanla» — bo'lakni tanlash",
+          "• «aylantir 90» — bo'lakni aylantirish",
+          "",
+          "MA'LUMOT (hisoblab beraman):",
+          "• «sarf qancha» — mato sarfi (m/dona)",
+          "• «tannarx» — dona tannarxi",
+          "• «tekshir» — andoza tekshiruvi (ball, xatolar)",
+          "• «nechta bo'lak» — statistika",
+          "• «razmer» — joriy razmer va hajm",
+          "",
+          "Bo'lak nomini ham qo'shishingiz mumkin: «OLD PANEL yashir».",
+        ].join("\n"),
+        tafsilot: natija,
+      };
+    }
+
     /* Bashorat so'ralsa («sarfi», «tannarx», «bashorat») */
     if (/sarf|tannarx|bashorat|chiqindi|necha\s*metr/.test(so_rov.toLowerCase())) {
       const b = bashoratQil({
@@ -51,6 +83,64 @@ export function AiYordamchi() {
         manba: "ekspert-tizimi",
         javob: `Bashorat (ML model): sarf ≈ ${b.sarfM} m/dona · chiqindi ≈ ${b.chiqindiFoiz}% · tannarx ≈ ${b.tannarx.toLocaleString("uz-UZ")} so'm/dona · ishonch ${Math.round(b.ishonch * 100)}%`,
         tafsilot: b,
+      };
+    }
+
+    /* ── TEKSHIRUV ── */
+    if (natija.niyat === "tekshir") {
+      const t = andozaniTekshir(store.pieces, store.seamGraph, store.razmer);
+      const xatolar = t.natijalar.filter((n) => n.daraja === "xato");
+      const ogohlar = t.natijalar.filter((n) => n.daraja === "ogoh");
+      return {
+        manba: "ekspert-tizimi",
+        javob: t.yuborishMumkin
+          ? `Tekshiruv: ${t.ball}/100 ✅ Yuborish mumkin. ${ogohlar.length} ogohlantirish.`
+          : `Tekshiruv: ${t.ball}/100 ❌ ${xatolar.length} bloklovchi xato:\n${xatolar
+              .slice(0, 5)
+              .map((n) => `• ${n.kod}: ${n.sarlavha} — ${n.tavsiya}`)
+              .join("\n")}`,
+        tafsilot: t,
+      };
+    }
+
+    /* ── STATISTIKA ── */
+    if (natija.niyat === "statistika") {
+      const jami = store.pieces.length;
+      const yashirilgan = store.pieces.filter((p) => p.hidden).length;
+      const anchorlar = store.pieces.reduce((s, p) => s + p.anchors.length, 0);
+      const notclar = store.pieces.reduce(
+        (s, p) => s + p.anchors.filter((a) => a.notch).length, 0,
+      );
+      const yuza = store.pieces.reduce((s, p) => s + Math.abs(polygonArea(p.anchors)), 0);
+      return {
+        manba: "ekspert-tizimi",
+        javob:
+          `Andoza: ${jami} bo'lak${yashirilgan ? ` (${yashirilgan} yashirilgan)` : ""} · ` +
+          `${anchorlar} anchor · ${notclar} notch · ` +
+          `${(yuza / 1e6).toFixed(3)} m² umumiy yuza · ` +
+          `kiyim: ${store.garmentType} · razmer: ${store.razmer}`,
+        tafsilot: { jami, yashirilgan, anchorlar, notclar, yuza },
+      };
+    }
+
+    /* ── RAZMER ── */
+    if (natija.niyat === "razmer") {
+      const active = store.pieces.filter((p) => !p.hidden);
+      const balandlik = active.length
+        ? Math.max(...active.map((p) => Math.max(...p.anchors.map((a) => a.y))) ) -
+          Math.min(...active.map((p) => Math.min(...p.anchors.map((a) => a.y))))
+        : 0;
+      return {
+        manba: "ekspert-tizimi",
+        javob:
+          `Joriy razmer: ${store.razmer} · kiyim: ${store.garmentType}. ` +
+          `Andoza balandligi ${Math.round(balandlik)} mm. ` +
+          `Ishlab chiqarish hajmi: ` +
+          Object.entries(store.sizes)
+            .filter(([, v]) => Number(v) > 0)
+            .map(([k, v]) => `${k}:${v}`)
+            .join(" · ") || "belgilanmagan",
+        tafsilot: { razmer: store.razmer, balandlik, sizes: store.sizes },
       };
     }
 
@@ -137,6 +227,50 @@ export function AiYordamchi() {
         toast("AI yordamchi", `${p.label} ${n.qiymat ?? 90}° aylantirildi`, "ok");
         return true;
       }
+      case "uzunlik": {
+        /* Uzunlik o'zgarishi — grading usuli:
+           pastki chet suriladi, yuqori chet qotib turadi.
+           Bo'lak ko'rsatilmagan bo'lsa — tanlangan yoki barcha yopiq. */
+        const nishonlar = maqsad
+          ? [maqsad]
+          : store.selectedPieceId
+            ? bolaklar.filter((p) => p.id === store.selectedPieceId)
+            : bolaklar.filter((p) => p.closed && !p.hidden);
+        if (!nishonlar.length) return false;
+
+        if (n.qiymat === undefined || n.qiymat <= 0) {
+          toast("AI yordamchi", "Miqdor ko'rsatilmagan — «20 mm qisqartir» deb yozing", "warn");
+          return false;
+        }
+
+        const delta = n.yonalish === "uzaytir" ? n.qiymat : -n.qiymat;
+
+        /* Xavfsizlik: qisqartirish bo'lak balandligining 80% idan oshmasin */
+        const xavfli = nishonlar.filter((p) => !uzunlikXavfsiz(p, delta));
+        if (xavfli.length) {
+          toast(
+            "AI yordamchi",
+            `${xavfli.map((p) => p.label).join(", ")} juda qisqaradi — miqdorni kamaytiring`,
+            "warn",
+          );
+          return false;
+        }
+
+        let bajarildi = 0;
+        nishonlar.forEach((p) => {
+          const yangi = uzunlikOzgartir(p, delta);
+          /* Qo'lda yangilash — updatePiece butun anchors massivini oladi */
+          store.updatePiece(p.id, { anchors: yangi.anchors });
+          bajarildi++;
+        });
+
+        toast(
+          "AI yordamchi",
+          `${bajarildi} ta bo'lak ${n.qiymat} mm ${n.yonalish === "uzaytir" ? "uzaytirildi" : "qisqartirildi"}`,
+          "ok",
+        );
+        return true;
+      }
       default:
         return false;
     }
@@ -152,20 +286,37 @@ export function AiYordamchi() {
       const foydalanuvchi = useProfilStore.getState().dizaynerId;
       const bolakNomlari = useStudioStore.getState().pieces.map((p) => p.label);
       const dastlabki = buyruqTahlil(so_rov, bolakNomlari);
-      const amalBor = dastlabki.niyat !== "nomalum" && dastlabki.niyat !== "yordam";
 
-      if (amalBor) {
-        /* BUYRUQLAR doimo lokal — hech qanday AI'ga yuborilmaydi */
+      /* ── LOKAL EKSPERT QAMROVI ──
+         Quyidagilar bazadan (tarmoqsiz) hal qilinadi — model shart emas:
+           · BUYRUQLAR (chok payi, notch, yashir...)
+           · SO'ROVLAR (sarf, tannarx, tekshir, statistika, razmer)
+           · YORDAM (nima qila olaman)
+
+         Ilgari faqat buyruqlar lokal edi va «yordam» Gemini'ga ketardi.
+         Gemini esa aniq ro'yxatni bilmaydi — «help» yoki umumiy javob
+         qaytarardi. Foydalanuvchi aynan shundan shikoyat qilgan. */
+      const LOKAL = new Set([
+        "chok-paylayi", "notch-qosh", "yashir", "korsat", "nusxa",
+        "ochir", "tanla", "aylantir",
+        "sarf", "tannarx", "tekshir", "statistika", "razmer", "yordam",
+        "uzunlik",
+      ]);
+      const lokalBor = LOKAL.has(dastlabki.niyat);
+
+      if (lokalBor) {
+        /* Ekspert tizimi — darhol, tarmoqsiz, ishonchli javob */
         const javob = await aiSoRa("buyruq", so_rov, () => ekspert(so_rov), foydalanuvchi);
         qosh({ kim: "ai", matn: javob.javob, manba: javob.manba });
       } else {
-        /* SAVOLLAR — Gemini (redaktlangan matn), bo'lmasa ekspert */
+        /* ERKIN SAVOL — Gemini (redaktlangan matn), bo'lmasa ekspert */
         const g = await geminiSoRa(so_rov, foydalanuvchi);
-        if (g.ok) {
+        if (g.ok && g.javob) {
           qosh({ kim: "ai", matn: g.javob, manba: "gemini · redaktlangan" });
         } else {
           const javob = await aiSoRa("savol", so_rov, () => ekspert(so_rov), foydalanuvchi);
-          qosh({ kim: "ai", matn: javob.javob, manba: javob.manba });
+          const sabab = g.ok ? "" : `\n\n(Gemini javob bermadi: ${g.javob.slice(0, 120)})`;
+          qosh({ kim: "ai", matn: javob.javob + sabab, manba: javob.manba });
         }
       }
     } catch (e) {

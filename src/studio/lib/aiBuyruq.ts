@@ -22,6 +22,13 @@ export type NiyatTuri =
   | "tanla"
   | "aylantir"
   | "yordam"
+  /* ── So'rov niyatlari (buyruq emas, ma'lumot) ── */
+  | "sarf"
+  | "tannarx"
+  | "tekshir"
+  | "statistika"
+  | "razmer"
+  | "uzunlik"
   | "nomalum";
 
 export interface BuyruqNatija {
@@ -32,6 +39,8 @@ export interface BuyruqNatija {
   qidiruv?: string;
   /** Ochiq matn (masalan yangi nom) */
   matn?: string;
+  /** Uzunlik o'zgartirish yo'nalishi */
+  yonalish?: "uzaytir" | "qisqartir";
   tushuntirish: string;
   /** Ishonch 0..1 */
   ishonch: number;
@@ -60,13 +69,19 @@ function bolakNomi(s: string, nomlar: string[]): string | undefined {
 /* ═══════════ Parser ═══════════ */
 
 export function buyruqTahlil(matn: string, bolakNomlari: string[] = []): BuyruqNatija {
-  const s = matn.trim().toLowerCase();
+  /* ── APOSTROF NORMALASHTIRISH ──
+     Foydalanuvchi `chok payi`, `bo'lak`, `ko'rsat` kabi yozadi.
+     Turli apostroflar (’ ‘ ` ' ) bir xil ishlanishi kerak — aks holda
+     regex mos kelmaydi va buyruq «tushunarsiz» bo'lib qoladi. */
+  const s = matn.trim().toLowerCase()
+    .replace(/[’‘`ʻʼʹ]/g, "'")
+    .replace(/o'/g, "o'");
   if (!s) return { niyat: "nomalum", tushuntirish: "Bo'sh buyruq", ishonch: 0 };
 
   const qidiruv = bolakNomi(s, bolakNomlari);
 
   /* Chok paylayi */
-  if (/chok\s*paylayi|seam|paylav/.test(s)) {
+  if (/chok[\s-]*(pay|payla|paylayi|qo'?shimcha)|seam|paylav|\bpay\b/.test(s)) {
     const qiymat = sonOlish(s);
     if (qiymat !== undefined && /qil|ozgartir|belgil|set|biriktir|mm/.test(s)) {
       return {
@@ -83,6 +98,54 @@ export function buyruqTahlil(matn: string, bolakNomlari: string[] = []): BuyruqN
   }
 
   /* Notch */
+  /* ── UZUNLIK O'ZGARTIRISH ──
+     «yengni 20 mm qisqartir», «etakni 30 mm uzaytir»,
+     «bo'lakni 15 mm cho'z». Bu andozaning haqiqiy geometriyasini
+     o'zgartiradi — eng ko'p ishlatiladigan operatsiya. */
+  if (/qisqart|uzaytir|cho'?z|kaltalashtir|uzunroq|qisqaroq/.test(s)) {
+    const qiymat = sonOlish(s);
+    const yonalish = /uzaytir|cho'?z|uzunroq/.test(s) ? "uzaytir" : "qisqartir";
+    if (qiymat !== undefined && qiymat > 0) {
+      return {
+        niyat: "uzunlik",
+        qiymat,
+        qidiruv,
+        yonalish,
+        tushuntirish: `${qidiruv ?? "Bo'lak"} ${qiymat} mm ${yonalish}iladi`,
+        ishonch: 0.9,
+      };
+    }
+    return {
+      niyat: "uzunlik",
+      qidiruv,
+      tushuntirish: "Qancha mm o'zgartirishni yozing (masalan: «20 mm qisqartir»)",
+      ishonch: 0.6,
+    };
+  }
+
+  /* ── SARF / TANNARX (bashorat) ── */
+  if (/sarf|sarflanish|necha\s*metr|qancha\s*mato|mato\s*ketadi/.test(s)) {
+    return { niyat: "sarf", tushuntirish: "Mato sarfi hisoblanadi", ishonch: 0.9 };
+  }
+  if (/tannarx|narx|qancha\s*turadi|bahosi|xarajat/.test(s)) {
+    return { niyat: "tannarx", tushuntirish: "Tannarx hisoblanadi", ishonch: 0.9 };
+  }
+
+  /* ── TEKSHIRUV ── */
+  if (/tekshir|validatsiya|validat|xato\s*bor|andozani\s*ko'?r|xatolarni/.test(s)) {
+    return { niyat: "tekshir", tushuntirish: "Andoza tekshiriladi", ishonch: 0.9 };
+  }
+
+  /* ── STATISTIKA ── */
+  if (/nechta|soni|qancha\s*bo'?lak|bo'?laklar\s*soni|umumiy\s*o'lcham|umumiy\s*yuza/.test(s)) {
+    return { niyat: "statistika", tushuntirish: "Andoza statistikasi", ishonch: 0.85 };
+  }
+
+  /* ── RAZMER / GRADATSIYA ── */
+  if (/razmer|o'?lcham|gradatsiya|kattalashtir|kichraytir\s*razmer/.test(s)) {
+    return { niyat: "razmer", tushuntirish: "Razmer haqida ma'lumot", ishonch: 0.8 };
+  }
+
   if (/notch|tikuv\s*nishoni/.test(s)) {
     return {
       niyat: "notch-qosh", qidiruv,
@@ -125,7 +188,7 @@ export function buyruqTahlil(matn: string, bolakNomlari: string[] = []): BuyruqN
   }
 
   /* Yordam */
-  if (/yordam|help|nima\s*qila\s*oladi/.test(s)) {
+  if (/yordam|help|nima\s*qila\s*olasan?|buyruq(lar)?\s*(bor|nima)|qanday\s*(buyruq|ish)|imkoniyat|nimalar\s*qila/.test(s)) {
     return {
       niyat: "yordam",
       tushuntirish:
