@@ -76,25 +76,29 @@ t("Studio: har chizish joyida `belgilaChizilgan`", () => {
 });
 
 console.log("\n── C. To'rtta haqiqiy model (bir xil emas) ──");
-t("reyestrda faqat Drive'dagi 3 ta kiyim modeli", () => {
+t("reyestrda Drive'dagi 4 ta kiyim modeli", () => {
   const m = glb.match(/GLB_MODELLAR[\s\S]*?\};/);
   shart(m, "GLB_MODELLAR topilmadi");
   const n = (m[0].match(/\/models\/[a-z_]+\.glb/g) || []).length;
-  /* t_shirt · denim_jacket · evening_dress — barchasi Drive'dan.
-     puffer_jacket va v_neck_sweater olib tashlandi (Drive'da yo'q). */
-  shart(n === 3, `model soni: ${n} (3 kerak)`);
+  /* t_shirt · denim_jacket · evening_dress · v_neck_sweater — barchasi
+     foydalanuvchi Drive'dan yuklagan. puffer_jacket olib tashlangan
+     (foydalanuvchi buyrug'i). */
+  shart(n === 4, `model soni: ${n} (4 kerak)`);
 });
 t("modellar alohida fayl, eskilar olib tashlangan", () => {
   shart(glb.includes("/models/t_shirt.glb"), "futbolka yo'q");
   shart(glb.includes("/models/denim_jacket.glb"), "denim jaket yo'q");
   shart(glb.includes("/models/evening_dress.glb"), "kechki libos yo'q");
-  shart(!glb.includes("/models/v_neck_sweater.glb"), "eski sviter qolgan");
+  shart(glb.includes("/models/v_neck_sweater.glb"), "sviter manzili yo'q");
   shart(!glb.includes("/models/puffer_jacket.glb"), "eski puffer qolgan");
 });
-t("eski model fayllari diskda yo'q", () => {
+t("model fayllari diskda to'liq", () => {
   const m = new URL("../public/models/", import.meta.url);
-  shart(!existsSync(new URL("v_neck_sweater.glb", m)), "v_neck_sweater.glb qolgan");
+  /* Sviter endi bor — Drive'dan `men_chest_printed_raglan_sweatshirt`
+     (1.67 MB ga optimallashtirilgan, 5.06 MB dan). */
+  shart(existsSync(new URL("v_neck_sweater.glb", m)), "v_neck_sweater.glb yo'q");
   shart(!existsSync(new URL("puffer_jacket.glb", m)), "puffer_jacket.glb qolgan");
+  shart(existsSync(new URL("mannequin.glb", m)), "mannequin.glb yo'q");
 });
 
 console.log("\n── C2. Maneken haqiqiy GLB ──");

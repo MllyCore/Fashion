@@ -160,7 +160,10 @@ t("model reyestri kodda to'g'ri", () => {
   shart(src.includes("/models/evening_dress.glb"), "kechki ko'ylak manzili yo'q");
   shart(src.includes("/models/mannequin.glb"), "maneken manzili yo'q");
   shart(!src.includes("/models/puffer_jacket.glb"), "eski puffer qolgan");
-  shart(!src.includes("/models/v_neck_sweater.glb"), "eski sviter qolgan");
+  /* Sviter endi HAQIQIY GLB bilan — Drive'dan yuklangan
+     `men_chest_printed_raglan_sweatshirt` (1.67 MB ga optimallashtirilgan).
+     Ilgari bu yerda "sviter GLB si bo'lmasligi" tekshirilardi. */
+  shart(src.includes("/models/v_neck_sweater.glb"), "sviter manzili yo'q");
   shart(src.includes("GLTFLoader"), "GLTFLoader import yo'q");
   shart(src.includes("glbYukla"), "glbYukla eksporti yo'q");
 });

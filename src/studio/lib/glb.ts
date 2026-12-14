@@ -81,6 +81,11 @@ export const GLB_MODELLAR: Partial<Record<GarmentType, string>> = {
   tshirt: "/models/t_shirt.glb",
   jacket: "/models/denim_jacket.glb",
   evening_dress: "/models/evening_dress.glb",
+  /* V-bo'yinli sviter — Drive'dan `men_chest_printed_raglan_sweatshirt`.
+     Model Sketchfab eksporti: qo'llar yoyilgan pozada, o'lchov
+     birliklari santimetrga yaqin (yelka 45.9, bo'yin→etak 24.8).
+     `glbTayyorla` uni avtomatik taniydi (pastga qarang). */
+  v_neck_sweater: "/models/v_neck_sweater.glb",
 };
 
 /**
@@ -108,6 +113,9 @@ const NISHON_BALANDLIK: Partial<Record<GarmentType, number>> = {
      Yubka undan uzun bo'lsa poydevorga kirib ketadi — 1.05 m optimal:
      yelka (0.99) dan polga (0.13) qadar yetadi, ustun ko'rinmaydi. */
   evening_dress: 1.05,
+  /* Sviter: yelka–etak 0.72 m (futbolka bilan bir xil kesim oilasi:
+     ikkalasi ham qo'llar yoyilgan pozada, faqat yoqa va mato farq qiladi). */
+  v_neck_sweater: 0.72,
 };
 
 /* ─────────────────────── Yuklagich ─────────────────────── */
@@ -168,6 +176,107 @@ export function glbTayyormi(url: string): boolean {
   return kesh.has(url);
 }
 
+
+/* ─────────────────── Orientatsiya tuzatish ─────────────────── */
+
+/**
+ * MODEL QAYSI O'QDA TURGAN — AVTOMATIK ANIQLASH.
+ *
+ * Sketchfab'dan chiqqan modellar ko'pincha **yotgan** holda keladi:
+ * eksport qiluvchi DCC dasturida Z yuqoriga qaratilgan bo'ladi, glTF
+ * esa Y yuqoriga ishlaydi. Natijada kiyim sahna'da yonboshlab yotadi.
+ *
+ * Belgisi: eng katta o'q Y EMAS. Kiyim uchun balandlik (bo'yin→etak)
+ * eng katta o'lcham bo'lishi shart.
+ *
+ * Tuzatish: eng katta o'q Y ga aylantiriladi (qolgan ikki o'q — eni va
+ * chuqurlik; ular o'zaro almashtiriladi, bu tashqi ko'rinishga ta'sir
+ * qilmaydi).
+ */
+function yOqigaTogrilash(g: THREE.Group): void {
+  const quti = new THREE.Box3().setFromObject(g);
+  const o = quti.getSize(new THREE.Vector3());
+
+  /* Y allaqachon eng katta — tegmiz */
+  if (o.y >= o.x && o.y >= o.z) return;
+
+  if (o.x >= o.z) {
+    /* X eng katta → X ni Y ga aylantiramiz (Z o'qi atrofida -90°) */
+    g.rotation.z = -Math.PI / 2;
+  } else {
+    /* Z eng katta → Z ni Y ga aylantiramiz (X o'qi atrofida 90°) */
+    g.rotation.x = Math.PI / 2;
+  }
+  /* Rotation qo'llandi — keyingi hisob yangilangan quti bilan bo'ladi */
+  g.updateMatrixWorld(true);
+}
+
+/**
+ * Bo'laklarni TANIB, `userData.qism` yozish.
+ *
+ * NEGA KERAK: qo'llar yoyilgan pozadagi modelda yenglar tana
+ * o'rtasidan uzoqda (|X| katta). Bu ma'lumot 3D ko'rinishda yengni
+ * ajratish va DXF'dagi bo'lak nomlarini bog'lash uchun kerak.
+ *
+ * Aniqlash qutining (bbox) nisbatlariga tayanadi — model nomlariga
+ * EMAS, chunki eksport nomlari (`Object_6`, `P10_1`) ma'nosiz.
+ */
+export interface GlbQism {
+  nom: string;
+  mesh: THREE.Mesh;
+  markaz: THREE.Vector3;
+  olcham: THREE.Vector3;
+}
+
+export function glbQismlar(g: THREE.Group): GlbQism[] {
+  const natija: GlbQism[] = [];
+  /* MATRITSANI YANGILASH SHART: `setFromObject` ota-onalarning
+     transformini (scale, position, rotation) hisobga olishi uchun
+     `matrixWorld` dolzarb bo'lishi kerak. Aks holda barcha bbox
+     modelning xom koordinatalarida qoladi va qismlar noto'g'ri
+     aniqlanadi (yeng/yoqa chegaralari buziladi). */
+  g.updateMatrixWorld(true);
+  const quti = new THREE.Box3().setFromObject(g);
+  const umumiy = quti.getSize(new THREE.Vector3());
+  const umumiyMarkaz = quti.getCenter(new THREE.Vector3());
+
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.geometry) return;
+    const b = new THREE.Box3().setFromObject(m);
+    const olcham = b.getSize(new THREE.Vector3());
+    const markaz = b.getCenter(new THREE.Vector3());
+
+    /* Markaziy o'qqa nisbatan joylashuv (normalizatsiya) */
+    const dx = (markaz.x - umumiyMarkaz.x) / Math.max(umumiy.x, 0.001);
+    const dy = (markaz.y - quti.min.y) / Math.max(umumiy.y, 0.001);
+
+    /* ── CHEGARALAR MODELDAN O'LCHANGAN ──
+       Bu sviterda (men_chest_printed_raglan) haqiqiy markazlar:
+         mesh1 dx=0.023 dy=0.499 cz=+0.034  → OLD TANA
+         mesh2 dx=0.037 dy=0.501 cz=-0.040  → ORQA TANA
+         mesh3 dx=0.057 dy=0.763 cz=-0.016  → YUQORI (yoqa/raglan)
+         mesh4 dx=0.056 dy=0.238 cz=-0.016  → PASTKI (etak)
+         mesh0 dy=0.034  mesh5 dx=-0.451  mesh6 dy=0.966
+         mesh7 dx=+0.456 mesh8 dx=+0.458   → yeng/manjet bo'laklari
+
+       Ilgari |dx| > 0.20 edi va tana bo'laklari (dx=0.06) hamda
+       yengning ichki qismi (dx=0.45) chegaraga tushib qolardi.
+       Endi yeng chegarasi 0.35 — model yengi tanadan 0.37–0.46 da. */
+    let nom = "tana";
+    if (Math.abs(dx) > 0.35) nom = dx < 0 ? "yeng-chap" : "yeng-ong";
+    else if (dy > 0.72) nom = "yoqa";
+    else if (dy < 0.30) nom = "etak";
+    else if (markaz.z < umumiyMarkaz.z) nom = "orqa";
+    else nom = "old";
+
+    m.userData.qism = nom;
+    natija.push({ nom, mesh: m, markaz, olcham });
+  });
+
+  return natija;
+}
+
 /* ─────────────────────── Tayyorlash ─────────────────────── */
 
 /**
@@ -182,14 +291,26 @@ export function glbTayyorla(
   rang: string,
   nishonBalandlik = 1.15
 ): { group: THREE.Group; kokrak: number } {
+  /* ── 1. ORIENTATSIYA ──
+     Sketchfab eksporti yotgan holda kelishi mumkin (X yoki Z eng
+     katta o'q). Kiyimda balandlik eng katta bo'lishi shart — aks
+     holda model yonboshlab yotadi va `nishonBalandlik` hamma narsani
+     buzadi. Ilgari bu tekshiruv yo'q edi. */
+  yOqigaTogrilash(g);
+
   const quti = new THREE.Box3().setFromObject(g);
   const olcham = quti.getSize(new THREE.Vector3());
   const markaz = quti.getCenter(new THREE.Vector3());
 
-  /* O'lchov: balandlikni nishonga keltiramiz */
+  /* ── 2. O'LCHOV ── */
   const k = olcham.y > 0.001 ? nishonBalandlik / olcham.y : 1;
   g.scale.setScalar(k);
   g.position.set(-markaz.x * k, -quti.min.y * k, -markaz.z * k);
+
+  /* ── 3. BO'LAKLARNI TANISH ──
+     Yeng / yoqa / etak / old / orqa — bbox nisbati bo'yicha.
+     Model nomlari (`Object_6`) ma'nosiz, shuning uchun geometriya. */
+  glbQismlar(g);
 
   /* Materiallar: rang + soya */
   const asosiy = new THREE.Color(rang);
@@ -211,6 +332,7 @@ export function glbTayyorla(
     mat.needsUpdate = true;
   });
 
+  /* Kokrak kengligi — orientatsiya tuzatilgandan keyingi X (yelka) */
   return { group: g, kokrak: olcham.x * k };
 }
 

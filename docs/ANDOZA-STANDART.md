@@ -440,3 +440,75 @@ ikkala yeng ham chok grafiga tushadi (`front_l ↔ sleeve_l`,
 
 **Astar qo'riqchisi:** astar faqat astar bilan tikiladi. Ilgari
 `front_r ↔ lining_back` kabi ma'nosiz juftlar yasalardi.
+
+---
+
+## 9. Sviter — Drive'dagi GLB dan o'lchangan andoza
+
+**Manba:** `men_chest_printed_raglan_sweatshirt_with_a_pose.glb`
+(Google Drive · Sketchfab eksporti · 9 mesh · 8 649 vertex · 4 tekstura).
+
+### GLB birliklaridan mm ga
+
+Model yotgan holda keladi (Sketchfab: Z yuqoriga). `glbTayyorla` buni
+**avtomatik taniydi** — eng katta o'q Y bo'lmasa, model to'g'rilanadi.
+
+| Element | GLB birlik | mm |
+|---|---|---|
+| Yelka–etak | 24.75 | 700 |
+| Tana kengligi | 15.13 | 428 |
+| Yelka + yeng (yoyilgan) | 45.89 | 1298 |
+| Chuqurlik (old ↔ orqa) | 10.68 | 302 |
+| Raglan yeng uzunligi | ~12.5 | 353 |
+| Rib etak balandligi | 2.41 | 68 |
+| V-bo'yin chuqurligi | ~6.0 | 170 |
+
+Koeffitsiyent: `k = 700 / 24.75 = 28.28 mm/birlik`.
+
+### Bo'laklar — futbolkanikidan farqli
+
+| Ilgari | Endi |
+|---|---|
+| `futbolkaOld()` 0.92 ga tortilgan | `sviterOld()` — V-bo'yin 170 mm, raglan qo'ltiq, 700 mm |
+| `futbolkaOrqa()` 0.92 | `sviterOrqa()` — yumaloq bo'yin (orqada V bo'lmaydi) |
+| `yeng("tshirt")` — yuqori chok yumaloq | `raglanYeng()` — bo'yindan boshlanadigan qiyshiq chiziq, yelka choki YO'Q |
+| `vYoqa()` — uchburchak (3D da buklanardi) | `sviterVYoqa()` — egri tasma, 40 mm kenglik |
+| `trikotajEtagi()` 420 × 90 | `sviterEtagi()` 428 × 68 (GLB dan) |
+
+Eski funksiyalar (`futbolkaOld`, `yeng`, `vYoqa`, `trikotajEtagi`)
+saqlanadi — boshqa kiyimlar ishlatadi.
+
+### Orientatsiya tuzatish (professional yondashuv)
+
+`yOqigaTogrilash()` — yuklangan modelning bbox'ini o'lchaydi. Agar eng
+katta o'q Y bo'lmasa (ya'ni model yotgan bo'lsa), 90° aylantiradi.
+Keyin `glbTayyorla()` odatdagi masshtablashni bajaradi.
+
+Natija: `X=45.89` (yotgan) → `Y=0.72 m` (tik), pol `Y=0`, markaz `X=0`.
+
+### Qismlarni avtomatik aniqlash
+
+`glbQismlar()` — bbox markazlari bo'yicha:
+
+| Qism | Mezon | Modeldagi soni |
+|---|---|---|
+| `yeng-chap` / `yeng-ong` | \|dx\| > 0.35 | 3 + 2 |
+| `yoqa` | dy > 0.72 | 1 |
+| `etak` | dy < 0.30 | 1 |
+| `old` / `orqa` | markaz Z | 1 + 1 |
+
+Model nomlari (`Object_6`, `P10_1`) ma'nosiz — shuning uchun geometriya.
+
+### Optimallashtirish — freeze/crash oldini olish
+
+| | Asl | Optimallashtirilgan |
+|---|---|---|
+| Base color (2048² JPEG) | 0.33 MB | 0.12 MB |
+| Occlusion + roughness (2048²) | 0.83 MB | 0.08 MB (1024²) |
+| Normal map (2048²) | 2.58 MB | 0.16 MB (1024²) |
+| Specular (2048² PNG) | 0.46 MB | 0.46 MB |
+| **JAMI** | **5.06 MB** | **1.67 MB** |
+
+Geometriya faqat 0.20 MB — xotira xavfsiz. Yuklashda xato bo'lsa
+`glbYukla()` `null` qaytaradi va procedural zaxira ko'rsatiladi —
+sahna bo'sh qolmaydi, freeze bo'lmaydi.

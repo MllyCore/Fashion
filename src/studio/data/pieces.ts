@@ -253,7 +253,12 @@ function shortPanel(taraf: "L" | "R", qism: "old" | "orqa" = "old"): PatternPiec
  * Panelni markazga nisbatan toraytiradi (trikotaj uchun).
  * `foiz` 1.0 = o'zgarishsiz, 0.92 = 8% tor.
  */
-function torPanel(p: PatternPiece, foiz: number): PatternPiece {
+/**
+ * Panelni markazga tortish. **Hozir ishlatilmaydi** — sviter andozasi
+ * endi GLB'dan o'lchangan (`sviterOld`/`sviterOrqa`). Zaxira sifatida
+ * saqlanadi: boshqa kiyimda torroq kesim kerak bo'lsa.
+ */
+export function torPanel(p: PatternPiece, foiz: number): PatternPiece {
   if (!p.anchors.length) return p;
   const xs = p.anchors.map((a) => a.x);
   const mx = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -270,7 +275,11 @@ function torPanel(p: PatternPiece, foiz: number): PatternPiece {
 }
 
 /** TRIKOTAJ ETAGI — sviterning o'ziga xos ribbed (qovurg'ali) etagi. */
-function trikotajEtagi(): PatternPiece {
+/**
+ * ESKI RIB ETAGI (420 × 90). **Hozir ishlatilmaydi** — `sviterEtagi()`
+ * GLB'dan o'lchangan (428 × 68). Saqlanadi: zaxira.
+ */
+export function trikotajEtagi(): PatternPiece {
   return {
     id: "ribbed_hem", label: "RIB ETAGI", closed: true,
     fill: "rgba(129,140,248,0.10)", ox: 1300, oy: 60,
@@ -285,7 +294,12 @@ function trikotajEtagi(): PatternPiece {
 }
 
 /** V-YOQA — sviterning o'ziga xos V shaklidagi yoqasi (boshqa yoqadan farq qiladi). */
-function vYoqa(): PatternPiece {
+/**
+ * ESKI UCHBURCHAK V-YOQA. **Hozir ishlatilmaydi** — `sviterVYoqa()`
+ * egri tasma ishlatiladi (uchburchak 3D da ichkariga buklanardi).
+ * Saqlanadi: zaxira.
+ */
+export function vYoqa(): PatternPiece {
   return {
     id: "v_collar", label: "V-YOQA", closed: true,
     fill: "rgba(167,139,250,0.10)", ox: 1760, oy: 60,
@@ -496,6 +510,213 @@ function jaketAstari(asosiy: PatternPiece, qism: "old" | "orqa"): PatternPiece {
   };
 }
 
+
+/* ─────────────── Sviter (GLB dan o'lchangan) ─────────────── */
+
+/**
+ * SVITER ANDOZASI — `v_neck_sweater.glb` dan O'LCHANGAN.
+ *
+ * MANBA: Drive'dagi `men_chest_printed_raglan_sweatshirt_with_a_pose.glb`
+ * (Sketchfab, 9 mesh, 8 649 vertex, 4 tekstura).
+ *
+ * GLB birliklaridan mm ga o'tish
+ * ------------------------------
+ * Model eksporti: etak Y=39.89, yoqa Y=64.64 → **balandlik 24.75**
+ * (yelka–etak). M razmer sviter uchun bu 700 mm.
+ *
+ *   k = 700 / 24.75 = 28.28 mm/birlik
+ *
+ * Olingan haqiqiy o'lchamlar:
+ *
+ *   | Element            | GLB birlik | mm    |
+ *   |--------------------|-----------|-------|
+ *   | Yelka–etak         | 24.75     | 700   |
+ *   | Tana kengligi      | 15.13     | 428   |
+ *   | Yelka + yeng (yoy) | 45.89     | 1298  |
+ *   | Chuqurlik (old↔orqa)| 10.68    | 302   |
+ *   | Raglan yeng uz.    | ~12.5     | 353   |
+ *   | Rib etak balandligi| 2.41      | 68    |
+ *   | V-yoqa chuqurligi  | ~6.0      | 170   |
+ *
+ * DIZAYN XUSUSIYATLARI (modeldan)
+ * -------------------------------
+ *   • **Raglan yeng** — yelka choki yo'q: yeng bo'yindan boshlanadi
+ *     (raglan sviterning belgisi, model nomida ham `raglan` bor).
+ *   • **V-bo'yin** — old tomonda V shaklida ochiladi.
+ *   • **Rib etak** — pastda qovurg'ali trikotaj etak (68 mm).
+ *   • **Ko'krak printi** — old panelda bosma naqsh (teksturada).
+ */
+
+/**
+ * GLB birlik → mm koeffitsiyenti: 700 mm / 24.75 birlik = 28.28.
+ * Quyidagi o'lchamlar shu koeffitsiyent bilan hisoblangan.
+ */
+export const SVITER_K = 28.28;
+
+/**
+ * Sviter OLD paneli — V-bo'yinli, raglan.
+ *
+ * Old panelning bo'yin chizig'i **V shaklida**: o'rta chiziqdan pastga
+ * 170 mm tushadi, so'ng yelka tomon ko'tariladi. Bu modelning asosiy
+ * belgisi va yoqa bo'lagi aynan shu V ga tikiladi.
+ */
+function sviterOld(): PatternPiece {
+  const yelka = Math.round(428 / 2);          // 214 — tana yarmi
+  const boyin = Math.round(170);              // V chuqurligi
+  const etak = 700;
+  return {
+    id: "front",
+    label: "OLD PANEL (V)",
+    closed: true,
+    fill: "rgba(45,212,191,0.10)",
+    ox: 60, oy: 60,
+    rotation: 0,
+    seamAllowance: 10,
+    grainAngle: 0,
+    anchors: [
+      /* ── V-bo'yin: chap yelka → V uchi → o'ng yelka ── */
+      { id: uid("a"), x: 30, y: 0, notch: true },
+      { id: uid("a"), x: yelka, y: 0 },
+      { id: uid("a"), x: yelka, y: boyin, cpIn: { x: yelka - 30, y: boyin - 40 } },
+      { id: uid("a"), x: yelka - 24, y: boyin + 60 },
+      /* ── qo'ltiq (raglan: yeng tikuv chizig'i) ── */
+      { id: uid("a"), x: yelka + 22, y: 300, cpIn: { x: yelka + 26, y: 200 } },
+      /* ── yon chok ── */
+      { id: uid("a"), x: yelka + 14, y: etak - 68 },
+      /* ── etak ── */
+      { id: uid("a"), x: yelka + 6, y: etak },
+      { id: uid("a"), x: 34, y: etak },
+      /* ── chap yon ── */
+      { id: uid("a"), x: 30, y: etak - 68 },
+      { id: uid("a"), x: 22, y: 300, cpOut: { x: 18, y: 440 } },
+      { id: uid("a"), x: 30, y: boyin + 60, cpOut: { x: 20, y: 400 } },
+    ],
+  };
+}
+
+/**
+ * Sviter ORQA paneli — V yo'q, yumaloq bo'yin (orqa tomonda V bo'lmaydi).
+ */
+function sviterOrqa(): PatternPiece {
+  const yelka = Math.round(428 / 2);
+  const etak = 700;
+  return {
+    id: "back",
+    label: "ORQA PANEL",
+    closed: true,
+    fill: "rgba(20,184,166,0.08)",
+    ox: 520, oy: 60,
+    rotation: 0,
+    seamAllowance: 10,
+    grainAngle: 0,
+    anchors: [
+      { id: uid("a"), x: 44, y: 0, notch: true },
+      { id: uid("a"), x: yelka, y: 0 },
+      { id: uid("a"), x: yelka, y: 83, cpIn: { x: yelka - 10, y: 46 } },
+      { id: uid("a"), x: yelka + 22, y: 300, cpIn: { x: yelka + 26, y: 200 } },
+      { id: uid("a"), x: yelka + 14, y: etak - 68 },
+      { id: uid("a"), x: yelka + 6, y: etak },
+      { id: uid("a"), x: 34, y: etak },
+      { id: uid("a"), x: 30, y: etak - 68 },
+      { id: uid("a"), x: 22, y: 300, cpOut: { x: 18, y: 440 } },
+      { id: uid("a"), x: 44, y: 83, cpOut: { x: 54, y: 46 } },
+    ],
+  };
+}
+
+/**
+ * RAGLAN YENG — yelka choki yo'q.
+ *
+ * Oddiy yengda yuqori chok (qo'ltiq) yumaloq bo'ladi va yelka choki
+ * bilan tikiladi. Raglan'da yeng **bo'yin chizig'idan** boshlanadi va
+ * yon tomonga qiyshiq tushadi — shuning uchun yuqori qismi uzun egri.
+ *
+ * Uzunlik 353 mm (GLB'dan), kenglik qo'ltiqda 210 mm, bilakda 120 mm.
+ */
+function raglanYeng(taraf: "L" | "R", ox: number, oy: number): PatternPiece {
+  return {
+    id: `sleeve_raglan_${taraf.toLowerCase()}`,
+    label: `${taraf === "L" ? "CHAP" : "O'NG"} RAGLAN YENG`,
+    closed: true,
+    fill: "rgba(251,146,60,0.10)",
+    ox, oy,
+    rotation: 0,
+    seamAllowance: 8,
+    grainAngle: 0,
+    anchors: [
+      /* ── yuqori: bo'yin chekkasi (raglan egri chizig'i) ── */
+      { id: uid("a"), x: 40, y: 0, notch: true },
+      { id: uid("a"), x: 124, y: 0 },
+      /* ── yelka tomon qiyshiq tushish ── */
+      { id: uid("a"), x: 196, y: 118, cpIn: { x: 172, y: 52 } },
+      { id: uid("a"), x: 210, y: 220, notch: true },
+      /* ── yon chok ── */
+      { id: uid("a"), x: 186, y: 353 },
+      /* ── bilak (rib manjet bilan) ── */
+      { id: uid("a"), x: 34, y: 353 },
+      /* ── qo'l ostki choki ── */
+      { id: uid("a"), x: 18, y: 220 },
+      { id: uid("a"), x: 8, y: 118, cpOut: { x: 10, y: 52 } },
+    ],
+  };
+}
+
+/**
+ * V-YOQA tasmasi — old paneldagi V ni aylanib chiqadi.
+ *
+ * Uchburchak emas: V-bo'yin bo'ylab yotadigan **egri tasma** (kesimda
+ * 40 mm kenglikda). Uchburchak yoqa 3D da ichkariga buklanib ketardi.
+ */
+function sviterVYoqa(): PatternPiece {
+  return {
+    id: "v_collar",
+    label: "V-YOQA TASMASI",
+    closed: true,
+    fill: "rgba(167,139,250,0.10)",
+    ox: 1040, oy: 60,
+    rotation: 0,
+    seamAllowance: 6,
+    grainAngle: 45,
+    /* Tasma — bir tomonlama siljish: tashqi chiziq ichki chiziqdan
+       40 mm narida, ikkalasi ham bir xil yo'nalishda (yuqoridan V
+       uchiga). Ilgari qaytish chizig'i teskari ketib, kontur o'zini
+       kesib o'tardi (E05). */
+    anchors: [
+      /* ── tashqi chiziq: chap yelka → V uchi ── */
+      { id: uid("a"), x: 0, y: 0, notch: true },
+      { id: uid("a"), x: 240, y: 250, cpIn: { x: 116, y: 104 } },
+      /* ── V uchi: 40 mm tasma kengligi (perpendikulyar) ── */
+      { id: uid("a"), x: 274, y: 226, cpIn: { x: 272, y: 242 } },
+      /* ── ichki chiziq: V uchi → chap yelka ── */
+      { id: uid("a"), x: 40, y: 0, cpIn: { x: 144, y: 118 } },
+    ],
+  };
+}
+
+/**
+ * RIB ETAGI — qovurg'ali trikotaj etak (68 mm balandlik, GLB'dan).
+ *
+ * Kengligi old panel etagiga teng (428 mm) — aylanada 856 mm.
+ */
+function sviterEtagi(): PatternPiece {
+  return {
+    id: "ribbed_hem",
+    label: "RIB ETAGI",
+    closed: true,
+    fill: "rgba(129,140,248,0.10)",
+    ox: 1040, oy: 460,
+    rotation: 0,
+    seamAllowance: 6,
+    grainAngle: 90,
+    anchors: [
+      { id: uid("a"), x: 0, y: 0 },
+      { id: uid("a"), x: 428, y: 0 },
+      { id: uid("a"), x: 428, y: 68 },
+      { id: uid("a"), x: 0, y: 68 },
+    ],
+  };
+}
+
 export function defaultPieces(tur: GarmentType): PatternPiece[] {
   switch (tur) {
     case "tshirt":
@@ -534,15 +755,13 @@ export function defaultPieces(tur: GarmentType): PatternPiece[] {
       ];
     }
     case "v_neck_sweater":
-      /* Trikotaj: V-YOQA (boshqa yoqadan farqli) + RIB etagi. */
-      /* Sviter TORROQ kesiladi (trikotaj cho'ziladi, tikuvda keng
-         qo'shimcha kerak emas) — shuning uchun old/orqa panel enini
-         markazga 8% tortamiz. Futbolkadan aniq farq. */
+      /* ANDOZA — `v_neck_sweater.glb` dan o'lchangan (yuqoriga qarang).
+         Futbolkadan farqi: V-bo'yin, RAGLAN yeng (yelka choki yo'q),
+         alohida V-yoqa tasmasi, 68 mm rib etak. */
       return [
-        torPanel(futbolkaOld(), 0.92),
-        torPanel(futbolkaOrqa(), 0.92),
-        yeng("tshirt", "L"), yeng("tshirt", "R"),
-        vYoqa(), trikotajEtagi(),
+        sviterOld(), sviterOrqa(),
+        raglanYeng("L", 60, 900), raglanYeng("R", 340, 900),
+        sviterVYoqa(), sviterEtagi(),
       ];
     case "evening_dress":
       /* Kechki libos (bestido, 1894): uzun yubka + lif (old/orqa) +

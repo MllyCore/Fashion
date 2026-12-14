@@ -122,9 +122,11 @@ export interface KiyimOlchamlari {
 /** Panel id sini tanish: old / orqa / yeng / boshqa */
 export function panelTuri(id: string): "old" | "orqa" | "yeng" | "boshqa" {
   const s = id.toLowerCase();
-  if (s.startsWith("front")) return "old";
-  if (s.startsWith("back") || s.startsWith("orqa")) return "orqa";
-  if (s.startsWith("sleeve") || s.startsWith("yeng")) return "yeng";
+  /* Prefiks ham, qo'shimcha ham: `front`, `front_l`, `sweater_front`
+     — barchasi old panel. Raglan yeng `sleeve_raglan_l` — yeng. */
+  if (s.startsWith("front") || s.includes("_front") || /^old/.test(s)) return "old";
+  if (s.startsWith("back") || s.startsWith("orqa") || s.includes("_back")) return "orqa";
+  if (s.startsWith("sleeve") || s.startsWith("yeng") || s.includes("yeng") || s.includes("raglan")) return "yeng";
   return "boshqa";
 }
 
