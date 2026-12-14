@@ -18,6 +18,8 @@ import { Profil } from "../modules/profile/Profile.tsx";
 import { Dashboard } from "../modules/dashboard/Dashboard.tsx";
 import { Library } from "../modules/design-system/Library.tsx";
 import { Modullar } from "../modules/Modullar.tsx";
+import { Ishlab } from "../modules/ishlab/Ishlab.tsx";
+import { QrSahifa } from "../modules/ishlab/QrSahifa.tsx";
 import { Loyihalar } from "../modules/loyihalar/Loyihalar.tsx";
 import type { OmmaviyLoyiha } from "../modules/loyihalar/store.ts";
 import { useLoyihalarStore } from "../modules/loyihalar/store.ts";
@@ -32,10 +34,11 @@ import { useStudioStore } from "../studio/store.ts";
    SAHIFALAR
    ═══════════════════════════════════════════════════════════════ */
 
-type Sahifa = "studio" | "dashboard" | "loyihalar" | "academy" | "profil" | "tizim" | "modullar";
+type Sahifa = "studio" | "dashboard" | "loyihalar" | "academy" | "profil" | "ishlab" | "tizim" | "modullar";
 
 const NAV: { id: Sahifa; nom: string; ikon: string; bizniki?: boolean }[] = [
   { id: "studio",    nom: "Studio",    ikon: "palette", bizniki: true },
+  { id: "ishlab",    nom: "Ishlab",    ikon: "box" },
   { id: "loyihalar", nom: "Loyihalar", ikon: "layers" },
   { id: "dashboard", nom: "Boshqaruv", ikon: "home" },
   { id: "academy",   nom: "Akademiya", ikon: "book" },
@@ -73,6 +76,10 @@ const SAHIFA_META: Record<Sahifa, { nom: string; tavsif: string }> = {
     nom: "Dizayn tizimi",
     tavsif: "Ranglar, tipografiya, masofa va komponentlar — mahsulotning yagona vizual tili.",
   },
+  ishlab: {
+    nom: "Ishlab chiqarish",
+    tavsif: "Topshiriqdan jo'natishgacha: fayllar, partiyalar, sifat, ombor, zavodga yuborish.",
+  },
   modullar: {
     nom: "Modullar",
     tavsif: "Jamoa taqsimoti: har bir modul egasi va holati.",
@@ -83,7 +90,29 @@ const SAHIFA_META: Record<Sahifa, { nom: string; tavsif: string }> = {
    ILOVA
    ═══════════════════════════════════════════════════════════════ */
 
+/**
+ * Ochiq QR havolasi: `#qr=<token>`.
+ *
+ * Hash ishlatiladi (query emas): token serverga yuborilmaydi, brauzer
+ * tarixida qolmaydi va Referer sarlavhasiga tushmaydi. QR skanerlash
+ * uchun bu yetarli.
+ */
+function qrTokenlar(): string | null {
+  if (typeof window === "undefined") return null;
+  const m = /(?:^#|&)qr=([A-Za-z0-9_-]{8,64})/.exec(window.location.hash);
+  return m ? m[1] : null;
+}
+
 export default function App() {
+  const [qrToken, setQrToken] = useState<string | null>(() => qrTokenlar());
+
+  /* Hash o'zgarsa — QR sahifasi yangilanadi */
+  useEffect(() => {
+    const tingla = () => setQrToken(qrTokenlar());
+    window.addEventListener("hashchange", tingla);
+    return () => window.removeEventListener("hashchange", tingla);
+  }, []);
+
   const [sahifa, setSahifa] = useState<Sahifa>("studio");
   const [mobilYopildi, setMobilYopildi] = useState(false);
   const [koproqOchiq, setKoproqOchiq] = useState(false);
@@ -136,6 +165,10 @@ export default function App() {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
+
+  /* Ochiq QR sahifasi — ilovaning qolgan qismisiz, to'liq ekran.
+     Login talab qilmaydi va hech qanday navigatsiya ko'rsatmaydi. */
+  if (qrToken) return <QrSahifa token={qrToken} />;
 
   return (
     <div className="min-h-screen bg-paper">
@@ -348,6 +381,7 @@ export default function App() {
           )}
           {sahifa === "academy" && <EdTech />}
           {sahifa === "profil" && <Profil />}
+          {sahifa === "ishlab" && <Ishlab />}
           {sahifa === "tizim" && <Library />}
           {sahifa === "modullar" && (
             <Modullar

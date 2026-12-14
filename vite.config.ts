@@ -31,6 +31,16 @@ export default defineConfig({
     /* Arena sandbox preview domeni: {port}-{sandboxId}.e2b.app.
        Usiz Vite HTTP 403 "Blocked request" qaytaradi va preview ochilmaydi. */
     allowedHosts: [".e2b.app", ".vercel.app", "localhost"],
+    /* Lokal ishlab chiqishda `/api/ish` ni Vercel Function'ga uzatamiz.
+       Vercel'da bu qator ishlamaydi — u yerda `/api/ish.ts` o'zi
+       Function bo'lib xizmat qiladi. Lokalda esa shu proxy orqali
+       bir xil yo'l ishlatiladi, ya'ni kod ikki muhitda bir xil. */
+    proxy: {
+      "/api/ish": {
+        target: process.env.ATELIER_API ?? "http://127.0.0.1:3999",
+        changeOrigin: true,
+      },
+    },
   },
   preview: {
     port: 4173,

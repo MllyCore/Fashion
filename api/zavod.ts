@@ -69,7 +69,15 @@ function javob(data: Record<string, unknown>, status = 200): Response {
 
 /* ─────────────────── Handler ─────────────────── */
 
-export default async function handler(request: Request): Promise<Response> {
+/**
+ * Zavodga yuborish — **qayta ishlatiladigan yadro**.
+ *
+ * `api/zavod.ts` ning o'z handleri shu funksiyani chaqiradi, va
+ * `api/ish.ts` (topshiriq oqimi) ham shuni ishlatadi. Shu bilan
+ * protokol mantiqi **bitta joyda** qoladi — ikki nusxa ajralib
+ * ketmaydi.
+ */
+export async function zavodgaUzat(request: Request): Promise<Response> {
   if (request.method !== "POST") {
     return javob({ ok: false, error: "Faqat POST ruxsat etilgan" }, 405);
   }
@@ -207,3 +215,8 @@ export default async function handler(request: Request): Promise<Response> {
 
 /** Node.js runtime — FormData va fetch to'liq qo'llab-quvvatlanadi */
 export const config = { runtime: "nodejs" };
+
+/** Vercel entry — `POST /api/zavod` (eski yo'l saqlanadi) */
+export default async function handler(request: Request): Promise<Response> {
+  return zavodgaUzat(request);
+}
