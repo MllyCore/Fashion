@@ -400,19 +400,43 @@ xato** bor edi:
 | **E10** | `shirt` | `tolerance = round(farq×100)` — foiz mm deb talqin qilindi: 1.24% farq → 3 mm ruxsat, haqiqiy farq 4 mm | `tolerance = max(3, ceil(uzunlik×1%))` — uzunlikka mutanosib |
 | **E10** | `shirt` | `cuff_l ↔ cuff_r`, `sleeve_l ↔ sleeve_r` — chap va o'ng juftlar bir-biriga tikilardi | Chap/o'ng qo'riqchi: bir turkumdagi qarama-qarshi tomonlar juftlanmaydi |
 | **juft=0** | `shorts_chain` | Short panellari 460 mm uzoqlikda, qidiruv radiusi 400 mm | Panellar yaqinlashtirildi; default radius 600 mm |
-| **juft=2** | `jacket` | `front_l ↔ back` choki topilmasdi: `back` `front_r` ga 173 mm, `front_l` ga 419 mm; greedy tanlov `back` chekkalarini band qilardi | Tartib: `front_l` · `back` · `front_r` (orqa panel — markaziy, ikki yonga tikiladi) + tartiblash ishonch bo'yicha |
+| **juft=2** | `jacket` | `front_l ↔ back` choki topilmasdi: `back` `front_r` ga 173 mm, `front_l` ga 419 mm; greedy tanlov `back` chekkalarini band qilardi | Tartib: `front_l` · yeng · `back` · yeng · `front_r` + tartiblash ishonch bo'yicha |
 | **E12** | — | O'chirilgan (notch ixtiyoriy) | — |
 
 **Yakuniy natija (36 kombinatsiya):**
 
 | Kiyim | Ball | Xato | Juft |
 |---|---|---|---|
-| `tshirt` | 92–94 | 0 | 6 |
-| `shirt` | 94–96 | 0 | 5 |
-| `jacket` | 88 | 0 | 6 |
-| `v_neck_sweater` | 94–96 | 0 | 4 |
-| `evening_dress` | 98 | 0 | 5 |
+| `tshirt` | 92–94 | 0 | 11 |
+| `shirt` | 94–96 | 0 | 10 |
+| `jacket` | 88 | 0 | 8 |
+| `v_neck_sweater` | 94–96 | 0 | 9 |
+| `evening_dress` | 98 | 0 | 7 |
 | `shorts_chain` | 96–98 | 0 | 14 |
 
 Barcha ogohlantirishlar (`E10?` `E11` `E13` `E22`) — maslahat
 xarakterida, yuborishni bloklamaydi.
+
+---
+
+## 8. Jaket bo'laklari — futbolka bo'lagi emas
+
+Jaket to'plamida **noto'g'ri bo'laklar** ishlatilgan edi (foydalanuvchi
+payqadi):
+
+| Ilgari | Muammo | Endi |
+|---|---|---|
+| `yoqa(1600, 60)` | 200 × 55 mm **futbolka/ko'ylak yoqasi** — yumaloq lenta. Jaketda bunday yoqa yo'q | `jaketYoqasi()` — **qurolli yoqa (lapel)**, 420 × 68 mm, 14 anchor, qaytarma uchlari va orqa bo'yin bilan |
+| `astar()` | 230 × 740 **to'g'ri to'rtburchak**. Hech qanday tana shakliga mos kelmaydi — jaket ichida yig'ilib qolardi | `jaketAstari()` — asosiy panelning **2 mm kichraytirilgan nusxasi**, `fabric: "lining"`, alohida old/orqa |
+
+`yoqa()` va `astar()` funksiyalari saqlanib qoldi: `yoqa()` futbolka va
+ko'ylakda to'g'ri ishlatilmoqda, `astar()` esa eksport qilinadigan
+zaxira sifatida turadi.
+
+**Layout:** `front_l` · `sleeve_l` · `back` · `sleeve_r` · `front_r` —
+har bir yeng o'z qo'ltig'iga qo'shni, orqa panel markazda. Shu tufayli
+ikkala yeng ham chok grafiga tushadi (`front_l ↔ sleeve_l`,
+`sleeve_r ↔ front_r`); ilgari `sleeve_r` umuman juftlanmasdi.
+
+**Astar qo'riqchisi:** astar faqat astar bilan tikiladi. Ilgari
+`front_r ↔ lining_back` kabi ma'nosiz juftlar yasalardi.

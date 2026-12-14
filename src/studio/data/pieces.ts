@@ -107,7 +107,7 @@ function jaketOld(taraf: "L" | "R", kengaytir = 1.0): PatternPiece {
        o'ng chekkasi o'ng oldga tikiladi. Boshqa tartibda (old|old|orqa)
        orqa panel faqat bitta old panelga yaqin bo'lib, ikkinchi yon
        chok geometrik jihatdan topilmaydi. */
-  const xOffset = taraf === "L" ? 60 : 830;
+  const xOffset = taraf === "L" ? 60 : 1332;
   const k = kengaytir;
   /* Markaziy o'q: panel eni 20..240. Kengaytirish shu o'qdan tashqariga. */
   const mx = 130;
@@ -141,7 +141,7 @@ function jaketOrqa(kengaytir = 1.0): PatternPiece {
   const kx = (x: number) => Math.round(mx + (x - mx) * k);
   return {
     id: "back", label: "ORQA PANEL", closed: true,
-    fill: "rgba(22,105,122,0.08)", ox: 340, oy: 60,
+    fill: "rgba(22,105,122,0.08)", ox: 596, oy: 60,
     rotation: 0, seamAllowance: 12, grainAngle: 0,
     anchors: [
       { id: uid("a"), x: kx(230), y: 30 },
@@ -158,7 +158,16 @@ function jaketOrqa(kengaytir = 1.0): PatternPiece {
   };
 }
 
-function astar(): PatternPiece {
+/**
+ * ESKI ASTAR — 230 × 740 to'g'ri to'rtburchak.
+ *
+ * ISHLATILMAYDI: jaketda `jaketAstari()` bor (asosiy panelning 2 mm
+ * kichraytirilgan nusxasi, `fabric: "lining"`). To'rtburchak astar tana
+ * shakliga mos kelmasdi — jaket ichida yig'ilib qolardi.
+ *
+ * Chizma saqlanadi: boshqa kiyim turiga kerak bo'lsa, tayyor.
+ */
+export function astar(): PatternPiece {
   return {
     id: "lining", label: "ASTAR", closed: true,
     fill: "rgba(148,163,184,0.06)", ox: 1300, oy: 60,
@@ -379,6 +388,114 @@ function belPantalon(): PatternPiece {
  * Kiyim turi bo'yicha standart lekalo bo'laklarini qaytaradi.
  * Lectra Modaris kutubxonasiga o'xshash.
  */
+
+/* ─────────────────── Jaket: yoqa va astar ─────────────────── */
+
+/**
+ * JAKET QUROLLI YOQASI (lapel) — yuqori yoqa + qaytarma.
+ *
+ * NEGA ALOHIDA: `yoqa()` — futbolka/ko'ylakning yumaloq yoqasi
+ * (200 × 55 mm, burchaklari yumaloq lenta). Jaketda u noto'g'ri:
+ * jaketda **qaytarma (lapel)** bo'ladi — old tomondan ikki tomonga
+ * ochiladi va orqa tomonda tik turadi. Shakli ham, o'lchami ham
+ * boshqa.
+ *
+ * Tuzilishi (bir bo'lak, ochiq kontur):
+ *   - o'ng yarim: uchidan orqaga burilish nuqtasi;
+ *   - yoqa tik turuvchi qismi (orqa bo'yin);
+ *   - chap yarim — o'ngning oynasi.
+ *
+ * O'lcham (M razmer): uzunlik ~ 420 mm, balandlik ~ 120 mm.
+ */
+function jaketYoqasi(): PatternPiece {
+  return {
+    id: "lapel",
+    label: "QUROLLI YOQA",
+    closed: true,
+    fill: "rgba(139,92,246,0.10)",
+    ox: 60, oy: 1820,
+    rotation: 0,
+    seamAllowance: 8,
+    grainAngle: 0,
+    anchors: [
+      /* ── chap qaytarma uchi ── */
+      { id: uid("a"), x: 0, y: 118 },
+      { id: uid("a"), x: 26, y: 96, cpIn: { x: 8, y: 110 } },
+      { id: uid("a"), x: 96, y: 88, cpIn: { x: 58, y: 92 } },
+      { id: uid("a"), x: 150, y: 96 },
+      /* ── yoqa o'rtasi (orqa bo'yin) — eng baland nuqta ── */
+      { id: uid("a"), x: 210, y: 74, notch: true },
+      { id: uid("a"), x: 268, y: 96 },
+      /* ── o'ng qaytarma uchi (oyna) ── */
+      { id: uid("a"), x: 322, y: 88, cpOut: { x: 360, y: 92 } },
+      { id: uid("a"), x: 394, y: 96, cpOut: { x: 412, y: 110 } },
+      { id: uid("a"), x: 420, y: 118 },
+      /* ── pastki ichki chiziq — bo'yin tikuv chizig'i ── */
+      { id: uid("a"), x: 394, y: 132, cpIn: { x: 410, y: 126 } },
+      { id: uid("a"), x: 268, y: 124 },
+      { id: uid("a"), x: 210, y: 142, notch: true },
+      { id: uid("a"), x: 150, y: 124 },
+      { id: uid("a"), x: 26, y: 132, cpOut: { x: 10, y: 126 } },
+    ],
+  };
+}
+
+/**
+ * JAKET ASTARI — old yoki orqa.
+ *
+ * NEGA ALOHIDA: ilgari `astar()` — 230 × 740 **to'g'ri to'rtburchak**
+ * edi. U hech qanday tana shakliga mos kelmaydi: jaket astari asosiy
+ * panelning ichki nusxasi bo'lishi shart (qo'ltiq, yelka, etak aynan
+ * takrorlanadi), aks holda astar mato ichida yig'ilib qoladi.
+ *
+ * Bu funksiya asosiy panelning konturini oladi, uni **2 mm** kichraytiradi
+ * (astar asosiy matodan kichik bo'lishi — sanoat qoidasi) va
+ * `fabric: "lining"` belgisini qo'yadi.
+ */
+function jaketAstari(asosiy: PatternPiece, qism: "old" | "orqa"): PatternPiece {
+  /* Kontur markazi — kichraytirish shu nuqtadan */
+  const xs = asosiy.anchors.map((a) => a.x);
+  const ys = asosiy.anchors.map((a) => a.y);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+
+  /* 2 mm ichkariga — har bir anchor markazga suriladi */
+  const ichkariga = (x: number, y: number) => {
+    const burchak = Math.atan2(y - cy, x - cx);
+    const surish = Math.hypot(x - cx, y - cy) > 0 ? 2 : 0;
+    return {
+      x: Math.round(x - Math.cos(burchak) * surish),
+      y: Math.round(y - Math.sin(burchak) * surish),
+    };
+  };
+
+  const anchors = asosiy.anchors.map((a) => {
+    const p = ichkariga(a.x, a.y);
+    return {
+      ...a,
+      x: p.x,
+      y: p.y,
+      cpIn: a.cpIn ? { ...a.cpIn, ...ichkariga(a.cpIn.x, a.cpIn.y) } : undefined,
+      cpOut: a.cpOut ? { ...a.cpOut, ...ichkariga(a.cpOut.x, a.cpOut.y) } : undefined,
+    };
+  });
+
+  return {
+    ...asosiy,
+    id: qism === "old" ? "lining_front" : "lining_back",
+    label: qism === "old" ? "ASTAR · OLD" : "ASTAR · ORQA",
+    anchors,
+    fill: "rgba(148,163,184,0.07)",
+    /* Astar — asosiy mato emas */
+    fabric: "lining",
+    /* Astar chok payi asosiy matodan kichik (sanoat qoidasi) */
+    seamAllowance: 8,
+    /* Sahna'da alohida joy — asosiy panellarga ustma-ust tushmasin */
+    ox: asosiy.ox + 300,
+    oy: asosiy.oy + 900,
+  };
+}
+
 export function defaultPieces(tur: GarmentType): PatternPiece[] {
   switch (tur) {
     case "tshirt":
@@ -393,12 +510,29 @@ export function defaultPieces(tur: GarmentType): PatternPiece[] {
         yeng("shirt", "L"), yeng("shirt", "R"),
         yoqa(1200, 60), manjet("L", 1200), manjet("R", 1370),
       ];
-    case "jacket":
+    case "jacket": {
+      /* Jaket to'plami — o'ziga xos bo'laklar:
+         · old/orqa panellar (ikki old — tugma ochilishi uchun);
+         · ikki yeng;
+         · QUROLLI YOQA (lapel) — futbolka yoqasi EMAS;
+         · ikki astar — asosiy panellarning ichki nusxasi (2 mm kichik),
+           `fabric: "lining"`. To'g'ri to'rtburchak astar ishlatilmaydi. */
+      const oldL = jaketOld("L");
+      const oldR = jaketOld("R");
+      const orqa = jaketOrqa();
+      /* Yenglar QO'LTIQ yonida turishi shart: `yeng()` umumiy
+         funksiya (futbolka/ko'ylak bilan bir xil joylashuv beradi),
+         jaketda esa panellar keng — shuning uchun o'rnini bu yerda
+         almashtiramiz. Chap yeng chap old va orqaga, o'ng yeng orqa
+         va o'ng oldga qo'shni bo'ladi. */
+      const yengL = { ...yeng("jacket", "L"), ox: 340, oy: 60 };
+      const yengR = { ...yeng("jacket", "R"), ox: 1076, oy: 60 };
       return [
-        jaketOld("L"), jaketOld("R"), jaketOrqa(),
-        yeng("jacket", "L"), yeng("jacket", "R"),
-        astar(), yoqa(1600, 60),
+        oldL, yengL, orqa, yengR, oldR,
+        jaketAstari(oldL, "old"), jaketAstari(orqa, "orqa"),
+        jaketYoqasi(),
       ];
+    }
     case "v_neck_sweater":
       /* Trikotaj: V-YOQA (boshqa yoqadan farqli) + RIB etagi. */
       /* Sviter TORROQ kesiladi (trikotaj cho'ziladi, tikuvda keng

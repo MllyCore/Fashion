@@ -273,6 +273,18 @@ function turkum(id: string): string {
 }
 
 /**
+ * Astar (`fabric: "lining"`) — chok semantikasi uchun.
+ *
+ * Astar asosiy mato bilan TIKILMAYDI: astar o'z ichida (astar old ↔
+ * astar orqa) tikiladi, keyin asosiy matoga faqat etak va bo'yin
+ * bo'ylab ulanadi. Ilgari avto-juftlash `front_r ↔ lining_back` kabi
+ * ma'nosiz juftlar yasardi.
+ */
+function astarmi(p: PatternPiece): boolean {
+  return p.fabric === "lining";
+}
+
+/**
  * Bo'lak «old» yoki «orqa»mi — chok semantikasi uchun.
  *
  * Old panel ↔ orqa panel — **asosiy yon chok** (har kiyimda bor).
@@ -353,6 +365,10 @@ export function avtoChokJuftlari(
          uzunlikda bo'lsa ham geometrik juft emas. Ilgari avto-juftlash
          aynan shu xatoni qilardi (cuff_l ↔ cuff_r, sleeve_l ↔ sleeve_r)
          va E10 bloklardi. */
+      /* ── ASTAR QO'RIQCHISI ──
+         Astar faqat astar bilan tikiladi. */
+      if (astarmi(p1) !== astarmi(p2)) continue;
+
       const t1 = tarafBelgisi(p1.id);
       const t2 = tarafBelgisi(p2.id);
       /* Bir xil turkumdagi qarama-qarshi tomonlar — juft EMAS.
