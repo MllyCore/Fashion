@@ -64,21 +64,24 @@ const JACKET: Silvaet = {
   ],
 };
 
-/** Puffer jaket — hajmli, stoyka yoqa, kvolt chiziqlari, etak bog'ichi */
-const PUFFER: Silvaet = {
+/** Kechki libos — 1894 bestido: tor lif, to'la yubka, puf yeng */
+const KECHKI: Silvaet = {
   yol: [
-    "M44 18 L28 24 L12 48 L22 57 L34 40 L34 94 L86 94 L86 40 L98 57 " +
-      "L108 48 L92 24 L76 18 Z",
-    "M44 18 L44 11 L76 11 L76 18 Q60 27 44 18 Z",   // stoyka yoqa
+    /* lif + yubka birga: beldan pastga kengayadi */
+    "M44 14 L36 18 L34 34 L36 46 L30 52 L18 92 L102 92 L90 52 L84 46 " +
+      "L86 34 L84 18 L76 14 Q60 22 44 14 Z",
+    /* puf yeng (chap) */
+    "M36 20 L22 26 L14 40 Q20 46 26 42 L34 32 Z",
+    /* puf yeng (o'ng) */
+    "M84 20 L98 26 L106 40 Q100 46 94 42 L86 32 Z",
   ],
   chiziq: [
-    "M34 34 H86",   // kvolt
-    "M34 46 H86",
-    "M34 58 H86",
-    "M34 70 H86",
-    "M34 82 H86",
-    "M60 18 L60 94", // zamok
-    "M34 88 H86",    // etak bog'ichi
+    "M60 22 L60 50",          // old ochilish (lif)
+    "M36 50 Q60 56 84 50",    // bel chizig'i (pantalon)
+    "M60 56 L60 92",          // yubka markaziy chok
+    "M42 56 L30 92",          // yubka qatlami (chap)
+    "M78 56 L90 92",          // yubka qatlami (o'ng)
+    "M20 86 Q60 90 100 86",   // etak
   ],
 };
 
@@ -116,9 +119,9 @@ const SILUETLAR: Record<GarmentType, Silvaet> = {
   tshirt: TSHRT,
   shirt: SHIRT,
   jacket: JACKET,
-  puffer_jacket: PUFFER,
   v_neck_sweater: VNECK,
   shorts_chain: SHORTS,
+  evening_dress: KECHKI,
 };
 
 /**
@@ -211,7 +214,7 @@ export function muqovaFoni(hex: string | undefined, tur?: GarmentType | string):
 
   /* Hajmli kiyimlar uchun yumshoqroq gradient, ingichkalar uchun
      tekisroq — kartalar bir xil ko'rinmasin. */
-  const hajmli = tur === "puffer_jacket" || tur === "jacket";
+  const hajmli = tur === "jacket" || tur === "evening_dress";
   const burchak = hajmli ? "160deg" : "140deg";
   const oxir = hajmli ? "8f" : "b8";
   return `linear-gradient(${burchak}, ${rang}f2 0%, ${rang}cc 48%, ${rang}${oxir} 100%)`;

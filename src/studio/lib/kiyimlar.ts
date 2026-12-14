@@ -74,141 +74,6 @@ function ovalLathe(
 }
 
 /* ────────────────────────────────────────────────────────────────
-   PUFFER JAKET — 1.15 m, hajmli gorizontal choklar
-   ──────────────────────────────────────────────────────────────── */
-function pufferJaket(
-  mat: THREE.Material,
-  detalMat: THREE.Material
-): THREE.Group {
-  const g = new THREE.Group();
-  const H = 1.05;
-
-  /* ── Tana: bo'rtib chiqqan pufaklar (gorizontal choklar) ──
-     Har bir pufak radiusni sinusoidal o'zgartiradi — bu puffer
-     ko'ylagining eng taniqli xususiyati. */
-  const tana: ProfilNuqta[] = [
-    { t: 0.0, r: 0.300 },   // etak
-    { t: 0.06, r: 0.312 },
-    { t: 0.14, r: 0.296 },  // chok
-    { t: 0.22, r: 0.318 },
-    { t: 0.30, r: 0.302 },  // chok
-    { t: 0.38, r: 0.322 },
-    { t: 0.46, r: 0.306 },  // chok
-    { t: 0.54, r: 0.320 },
-    { t: 0.62, r: 0.304 },  // chok
-    { t: 0.70, r: 0.316 },
-    { t: 0.78, r: 0.298 },  // chok
-    { t: 0.86, r: 0.300 },
-    { t: 0.93, r: 0.272 },
-    { t: 1.0, r: 0.258 },   // yoqa
-  ];
-  const tanaGeo = ovalLathe(profil(tana, H, 0, 110), 0.62, 84);
-  const tanaMesh = new THREE.Mesh(tanaGeo, mat);
-  tanaMesh.castShadow = true;
-  tanaMesh.receiveShadow = true;
-  g.add(tanaMesh);
-
-  /* ── Gorizontal chok chiziqlari (tikuv) ──
-     Har pufak chegarasida ingichka torus — bu jaketga "tikilgan" ko'rinish. */
-  const choklar = [0.14, 0.30, 0.46, 0.62, 0.78];
-  /* MUHIM: torus XY tekisligida tug'iladi. Gorizontal chok bo'lishi uchun
-     geometriyani X o'qi atrofida 90° aylantiramiz — aks holda halqalar
-     tik turadi va pastrog'i pol ostidan chiqadi. */
-  const chokGeo = new THREE.TorusGeometry(1, 0.010, 6, 96);
-  chokGeo.rotateX(Math.PI / 2);
-  choklar.forEach((t) => {
-    // shu balandlikdagi radiusni topamiz
-    const idx = tana.reduce((eng, n, i) => (Math.abs(n.t - t) < Math.abs(tana[eng].t - t) ? i : eng), 0);
-    const r = tana[idx].r + 0.002;
-    const mesh = new THREE.Mesh(chokGeo, detalMat);
-    mesh.position.set(0, t * H, 0);
-    /* x = old-orqa radius, z = yon radius (tana 0.62 ga siqilgan), y = chok qalinligi */
-    mesh.scale.set(r, 1, r * 0.62);
-    g.add(mesh);
-  });
-
-  /* ── Yon choklar: old-orqa bo'linish ── */
-  const yonChok = new THREE.BoxGeometry(0.008, H * 0.86, 0.008);
-  [-1, 1].forEach((yon) => {
-    const m = new THREE.Mesh(yonChok, detalMat);
-    m.position.set(yon * 0.305, H * 0.47, 0);
-    g.add(m);
-  });
-
-  /* ── Yengi: pufakli, tashqariga qiyshaygan ── */
-  const yeng: ProfilNuqta[] = [
-    { t: 0.0, r: 0.112 },  // yelka
-    { t: 0.18, r: 0.120 },
-    { t: 0.32, r: 0.108 },
-    { t: 0.48, r: 0.114 },
-    { t: 0.62, r: 0.100 },
-    { t: 0.78, r: 0.103 },
-    { t: 0.92, r: 0.088 },
-    { t: 1.0, r: 0.080 },  // manjet
-  ];
-  const yengUzunligi = 0.40;
-  const yengGeo = ovalLathe(profil(yeng, yengUzunligi, 0, 72), 0.95, 56);
-
-  [-1, 1].forEach((yon) => {
-    const m = new THREE.Mesh(yengGeo, mat);
-    m.castShadow = true;
-    // Yelka nuqtasidan pastga va tashqariga
-    m.position.set(yon * 0.232, H * 0.828, 0);
-    m.rotation.z = yon * 0.155;
-    m.rotation.x = 0.06;
-    g.add(m);
-
-    // Manjet halqasi
-    const manjet = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.013, 8, 40), detalMat);
-    manjet.position.set(yon * 0.232 + yon * Math.sin(0.155) * yengUzunligi, H * 0.828 - Math.cos(0.155) * yengUzunligi, 0);
-    manjet.rotation.z = yon * 0.155;
-    manjet.rotation.x = Math.PI / 2;
-    g.add(manjet);
-  });
-
-  /* ── Tik yoqa (stand collar) — puffer uchun tipik ── */
-  const yoqa = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.136, 0.152, 0.115, 48, 1, true),
-    mat
-  );
-  yoqa.position.set(0, H * 0.985, 0);
-  yoqa.scale.set(1, 1, 0.72);
-  yoqa.castShadow = true;
-  g.add(yoqa);
-
-  /* ── Zamok (front zip) — markaziy vertikal chiziq ── */
-  const zamok = new THREE.Mesh(new THREE.BoxGeometry(0.016, H * 0.92, 0.012), detalMat);
-  zamok.position.set(0, H * 0.5, 0.185);
-  g.add(zamok);
-
-  // Zamok yugurdagi (slider)
-  const yugurdak = new THREE.Mesh(
-    new THREE.BoxGeometry(0.030, 0.048, 0.020),
-    new THREE.MeshStandardMaterial({ color: "#9aa3ad", roughness: 0.28, metalness: 0.92 })
-  );
-  yugurdak.position.set(0, H * 0.54, 0.194);
-  g.add(yugurdak);
-
-  /* ── Ikki yon cho'ntak (slash pockets) ── */
-  [-1, 1].forEach((yon) => {
-    const cho = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.16, 0.10), detalMat);
-    cho.position.set(yon * 0.185, H * 0.34, 0.138);
-    cho.rotation.z = yon * 0.30;
-    cho.rotation.y = yon * 0.25;
-    g.add(cho);
-  });
-
-  /* ── Etak bog'ichi (hem band) ── */
-  const etak = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.012, 8, 72), detalMat);
-  etak.position.set(0, 0.010, 0);
-  etak.rotation.x = Math.PI / 2;
-  etak.scale.set(1, 0.62, 1);
-  g.add(etak);
-
-  return g;
-}
-
-/* ────────────────────────────────────────────────────────────────
    V-NECK SVITER — 0.68 m, yumshoq trikotaj
    ──────────────────────────────────────────────────────────────── */
 function vNeckSviter(
@@ -459,6 +324,64 @@ function shortsZanjirli(
   return g;
 }
 
+/**
+ * KECHKI LIBOS (1894) — procedural zaxira.
+ *
+ * Asosiy model `evening_dress.glb` dan yuklanadi. Bu funksiya faqat GLB
+ * yuklangunga qadar (yoki yuklanmasa) ko'rinadigan shakl: tor lif,
+ * bel pantalon, pastga kengaygan A-silhouette yubka va puf yenglar.
+ * Prognoz emas — GLB bilan bir xil proporsiyada (1.05 m).
+ */
+function kechkiLibos(mat: THREE.Material, detalMat: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  const H = 1.05;
+
+  /* Lif — yelkadan belga (tor, belga qarab ingichkalashadi).
+     DIQQAT: `profil()` da t=0 → PAST, t=1 → TEPA. */
+  const lifProfil: ProfilNuqta[] = [
+    { t: 0.00, r: 0.128 }, // bel — eng tor (pastda)
+    { t: 0.38, r: 0.170 },
+    { t: 0.72, r: 0.190 }, // ko'krak
+    { t: 1.00, r: 0.175 }, // yelka
+  ];
+  const lifH = H * 0.34;
+  const lif = new THREE.Mesh(ovalLathe(profil(lifProfil, lifH, 0, 72), 0.58, 64), mat);
+  lif.position.y = H * 0.58;
+  lif.castShadow = true;
+  g.add(lif);
+
+  /* Bel pantalon */
+  const pantalon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.132, 0.132, 0.045, 48, 1, true), detalMat);
+  pantalon.position.y = H * 0.575;
+  pantalon.scale.set(1, 1, 0.60);
+  g.add(pantalon);
+
+  /* Yubka — beldan polga, A-silhouette (pastga kengayadi) */
+  const yubkaProfil: ProfilNuqta[] = [
+    { t: 0.00, r: 0.378 }, // pol — eng keng (pastda)
+    { t: 0.26, r: 0.310 },
+    { t: 0.55, r: 0.235 },
+    { t: 0.82, r: 0.170 },
+    { t: 1.00, r: 0.148 }, // bel (tepada)
+  ];
+  const yubkaH = H * 0.575;
+  const yubka = new THREE.Mesh(ovalLathe(profil(yubkaProfil, yubkaH, 0, 96), 0.58, 80), mat);
+  yubka.castShadow = true;
+  g.add(yubka);
+
+  /* Puf yenglar — 1894 uslubi: bo'rtib turadi, yelkada o'tiradi */
+  [-1, 1].forEach((yon) => {
+    const puf = new THREE.Mesh(new THREE.SphereGeometry(0.098, 28, 20), mat);
+    puf.position.set(yon * 0.168, H * 0.845, 0);
+    puf.scale.set(1.15, 0.95, 1.0);
+    puf.castShadow = true;
+    g.add(puf);
+  });
+
+  return g;
+}
+
 function sodaKiyim(
   mat: THREE.Material,
   detalMat: THREE.Material,
@@ -536,7 +459,9 @@ function sodaKiyim(
 /* ────────────────────────────────────────────────────────────────
    ASOSIY KIRISH
    ──────────────────────────────────────────────────────────────── */
-export type KiyimTuri = "tshirt" | "shirt" | "jacket" | "puffer_jacket" | "v_neck_sweater" | "shorts_chain";
+export type KiyimTuri =
+  | "tshirt" | "shirt" | "jacket" | "v_neck_sweater"
+  | "shorts_chain" | "evening_dress";
 
 export interface KiyimMeta {
   id: KiyimTuri;
@@ -551,49 +476,53 @@ export interface KiyimMeta {
   mato: string;
 }
 
+/**
+ * GALEREYA — faqat haqiqiy GLB modeli bor kiyimlar.
+ *
+ * Har biri `public/models/` dagi tekshirilgan faylga bog'lanadi:
+ *   tshirt         ← t_shirt.glb                            5.53 MB · 10 mesh
+ *   jacket         ← denim_jacket.glb                       1.47 MB ·  2 mesh
+ *   evening_dress  ← evening_dress.glb                      3.65 MB ·  8 mesh
+ *   v_neck_sweater ← v_neck_sweater.glb                     1.67 MB ·  9 mesh
+ *
+ * `shirt` va `shorts_chain` ro'yxatdan olib tashlandi: ularning GLB
+ * modeli yo'q, procedural zaxira bilan ko'rsatilardi — ya'ni haqiqiy
+ * model emas edi. Kod tarmoqlari saqlanadi (eski loyihalar buzilmasin).
+ */
 export const KIYIMLAR: KiyimMeta[] = [
   {
     id: "tshirt", nom: "Futbolka", nomEn: "T-Shirt",
     tavsif: "Klassik qisqa yeng, yumshoq mato",
+    manba: "t_shirt.glb",
     ranglar: ["#f1f5f9", "#2c2c2c", "#0f4c5c"],
     mato: "Paxta",
   },
   {
-    id: "shirt", nom: "Ko'ylak", nomEn: "Shirt",
-    tavsif: "Tugmali, uzun yeng, rasmiy",
-    ranglar: ["#ffffff", "#a8c0d8", "#1e293b"],
-    mato: "Poplin",
+    id: "jacket", nom: "Jinsi jaket", nomEn: "Denim Jacket",
+    tavsif: "Denim, yelka choklari, tugmalar",
+    manba: "denim_jacket.glb",
+    ranglar: ["#2f4b6e", "#374151", "#7c3aed"],
+    mato: "Denim",
   },
   {
-    id: "jacket", nom: "Jaket", nomEn: "Jacket",
-    tavsif: "Zamokli, sport-uslub",
-    ranglar: ["#374151", "#7c3aed", "#dc2626"],
-    mato: "Softshell",
+    id: "evening_dress", nom: "Kechki libos", nomEn: "Evening Dress",
+    tavsif: "Bazm ko'ylagi · 1894 bestido, ipak",
+    manba: "evening_dress.glb",
+    ranglar: ["#5b1f2e", "#1a1a2e", "#4c1d95"],
+    mato: "Ipak",
   },
   {
-    id: "puffer_jacket", nom: "Puffer jaket", nomEn: "Puffer Jacket",
-    tavsif: "Hajmli, issiq, pufakli choklar",
-    manba: "puffer_jacket.zip",
-    ranglar: ["#2c2c2c", "#7597b3", "#e7d8bf"],
-    mato: "Ripstop + sintepon",
-  },
-  {
-    id: "v_neck_sweater", nom: "V-bo'yin sviter", nomEn: "V-Neck Sweater",
-    tavsif: "Trikotaj, V kesim, jun",
-    manba: "shorts-with-chains-and-wool-pullover.zip",
-    ranglar: ["#e7d8bf", "#8b9dc3", "#4c1d95"],
-    mato: "Merinos jun",
-  },
-  {
-    id: "shorts_chain", nom: "Short + zanjir", nomEn: "Chain Shorts",
-    tavsif: "Belbog'li, metall zanjirlar, yon cho'ntaklar",
-    manba: "shorts-with-chains-and-wool-pullover.zip",
-    ranglar: ["#2c2c2c", "#4a5568", "#1e3a5f"],
-    mato: "Denim + metall",
+    id: "v_neck_sweater",
+    nom: "Raglan sviter",
+    nomEn: "Raglan Sweatshirt",
+    tavsif: "V-bo'yin, raglan yeng, ko'krakda bosma naqsh",
+    manba: "v_neck_sweater.glb",
+    ranglar: ["#2dd4bf", "#1e293b", "#9333ea"],
+    mato: "Paxta · trikotaj",
   },
 ];
 
-/** Drive to'plamidan kelgan asosiy 3 ta kiyim — galereyada birinchi */
+/** Haqiqiy GLB modeli bor kiyimlar — galereyada birinchi */
 export const ASOSIY_KIYIMLAR = KIYIMLAR.filter((k) => k.manba);
 
 /**
@@ -627,12 +556,12 @@ export function kiyimYasa(
   });
 
   switch (tur) {
-    case "puffer_jacket":
-      return pufferJaket(mat, detalMat);
     case "v_neck_sweater":
       return vNeckSviter(mat, detalMat);
     case "shorts_chain":
       return shortsZanjirli(mat, detalMat);
+    case "evening_dress":
+      return kechkiLibos(mat, detalMat);
     default:
       return sodaKiyim(mat, detalMat, tur);
   }

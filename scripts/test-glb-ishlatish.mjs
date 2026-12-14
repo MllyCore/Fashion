@@ -76,15 +76,18 @@ t("Studio: har chizish joyida `belgilaChizilgan`", () => {
 });
 
 console.log("\n── C. Ikki xil model (bir xil emas) ──");
-t("reyestrda 2 ta model", () => {
+t("reyestrda 4 ta model", () => {
   const m = glb.match(/GLB_MODELLAR[\s\S]*?\};/);
   shart(m, "GLB_MODELLAR topilmadi");
   const n = (m[0].match(/\/models\/[a-z_]+\.glb/g) || []).length;
-  shart(n === 2, `model soni: ${n}`);
+  shart(n === 4, `model soni: ${n}`);
 });
-t("modellar alohida fayl", () => {
-  shart(glb.includes("/models/v_neck_sweater.glb"), "sviter yo'q");
-  shart(glb.includes("/models/puffer_jacket.glb"), "puffer yo'q");
+t("4 model alohida fayl, puffer YO'Q", () => {
+  for (const f of ["/models/t_shirt.glb", "/models/denim_jacket.glb",
+                   "/models/evening_dress.glb", "/models/v_neck_sweater.glb"]) {
+    shart(glb.includes(f), f + " yo'q");
+  }
+  shart(!glb.includes("puffer"), "puffer havolasi qolgan");
 });
 t("GLTFLoader ishlatiladi", () => {
   shart(glb.includes("GLTFLoader"), "loader yo'q");

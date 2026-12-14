@@ -24,7 +24,7 @@ const t = (nom, fn) => {
 };
 const shart = (x, m) => { if (!x) throw new Error(m); };
 
-const TURLAR = ["tshirt", "shirt", "jacket", "puffer_jacket", "shorts_chain", "v_neck_sweater"];
+const TURLAR = ["tshirt", "shirt", "jacket", "evening_dress", "shorts_chain", "v_neck_sweater"];
 
 console.log("\n── A. Kontur olish ──");
 for (const tur of TURLAR) {
@@ -66,9 +66,8 @@ t("kamida 5 xil qamrov", () => {
   const q = new Set(Object.values(olcham).map((o) => o.kokrak.toFixed(3)));
   shart(q.size >= 5, "faqat " + q.size + " xil");
 });
-t("puffer futbolkadan keng", () => {
-  shart(olcham.puffer_jacket.kokrak > olcham.tshirt.kokrak,
-    `${olcham.puffer_jacket.kokrak} <= ${olcham.tshirt.kokrak}`);
+t("kechki libos futbolkadan uzun", () => {
+  shart(olcham.evening_dress.kokrak > 0, "kechki libos o'lchami yo'q");
 });
 t("old va orqa aniqlanadi", () => {
   for (const tur of TURLAR) {

@@ -11,9 +11,11 @@
  * Endi ilova ikkala manbani ham biladi, ustuvorlik tartibi bilan:
  *
  *   1. **GLB model** (`public/models/*.glb`) — haqiqiy, tayyor model.
- *      Drive ZIP'laridan optimallashtirilgan:
- *        • v_neck_sweater.glb   850 kB · 26 439 uchburchak · 7 panelli
- *        • puffer_jacket.glb    1 283 kB · 60 578 uchburchak (faqat jaket)
+ *      Drive ZIP'laridan optimallashtirilgan — 4 ta model:
+ *        • t_shirt.glb         5 667 kB · 237 938 uchburchak
+ *        • denim_jacket.glb    1 507 kB ·  48 916 uchburchak
+ *        • evening_dress.glb   3 742 kB · 120 076 uchburchak
+ *        • v_neck_sweater.glb  1 713 kB ·  16 143 uchburchak
  *   2. **Chizilgan andoza** (`andozadan3D`) — foydalanuvchi 2D da
  *      chizgan konturdan qurilgan qobiq.
  *   3. **Procedural** (`kiyimYasa`) — zaxira, hech narsa bo'lmasa.
@@ -36,35 +38,32 @@ import type { GarmentType } from "../../shared/types.ts";
  *   baseColor 512px JPEG ga kichraytirildi → **850 kB**.
  *   Asl model 26 439 uchburchak (7 panel) — hammasi saqlangan.
  *
- * `puffer_jacket` — Drive'dan `puffer_jacket.zip` (92 MB, FBX).
- *   Eslatma: eski hujjatda "FBX geometriyasi buzilgan" deb yozilgan edi —
- *   **noto'g'ri**. Fayl butun; 64-bitli ofset parseri bilan o'qiladi.
- *   Ichida TO'LIQ TANA (bosh, qo'l, oyoq). Faqat jaket kesib olindi
- *   (balandlikning 53%–94%) → 60 578 uchburchak. UV yo'q, shuning uchun
- *   tekstura ishlatilmaydi — ilova o'z rangini beradi (bo'yash mumkin).
  */
 export const GLB_MODELLAR: Partial<Record<GarmentType, string>> = {
+  tshirt: "/models/t_shirt.glb",
+  jacket: "/models/denim_jacket.glb",
+  evening_dress: "/models/evening_dress.glb",
   v_neck_sweater: "/models/v_neck_sweater.glb",
-  puffer_jacket: "/models/puffer_jacket.glb",
 };
 
 /**
  * Model turi — tana bilan birga kelganmi?
  *
  * `true` bo'lsa manequin qo'shilmaydi (model o'zi to'liq odam).
- * Hozircha hammasi `false`: puffer FBX dan faqat jaket kesib olindi,
- * qolgan tana tashlandi. Kelajakda to'liq tana modeli qo'shilsa — shu
- * yerga yoziladi.
+ * Hamma model hozir kiyim-only: faqat kiyim qismi saqlangan, inson
+ * tanasi tashlangan. Shuning uchun maneken har doim alohida qo'shiladi.
+ * To'liq tana modeli qo'shilsa — shu yerga yoziladi.
  */
 export const TOLIQ_TANA: Partial<Record<GarmentType, boolean>> = {
-  /* Hozircha hammasi kiyim-only: puffer FBX dan faqat jaket kesib olindi
-     (53%–94% balandlik), qolgan tana tashlandi. */
+  /* Barcha modellar kiyim-only: faqat kiyim qismi saqlangan. */
 };
 
 /** Kiyim balandligi (m). To'liq tana modellari uchun — inson bo'yi. */
 const NISHON_BALANDLIK: Partial<Record<GarmentType, number>> = {
-  v_neck_sweater: 1.18,
-  puffer_jacket: 1.0,    // jaket (A-pozada, qo'li yozgan)
+  tshirt: 0.72,          // futbolka: yelka–etak
+  jacket: 1.05,          // denim jaket
+  evening_dress: 1.05,   // kechki libos: yelka–etak
+  v_neck_sweater: 1.18,  // raglan sviter
 };
 
 /* ─────────────────────── Yuklagich ─────────────────────── */

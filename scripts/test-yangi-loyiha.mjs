@@ -43,7 +43,7 @@ const blok = (id) => ({
 
 console.log("\n── A. «Yangi loyiha» sahnani TOZALAYDI ──");
 
-st().setGarmentType("puffer_jacket");
+st().setGarmentType("evening_dress");
 st().setFabricColor("#2c2c2c", "Grafit");
 const pufferdanKeyin = holat();
 
@@ -106,7 +106,7 @@ t("ochilgandan keyin «yangi» yana toza", () => {
 
 console.log("\n── C. Har kiyim turi o'z andixasini beradi ──");
 
-const turlar = ["tshirt", "shirt", "jacket", "puffer_jacket", "shorts_chain", "v_neck_sweater"];
+const turlar = ["tshirt", "shirt", "jacket", "evening_dress", "shorts_chain", "v_neck_sweater"];
 t("6 xil kiyim → 6 xil bo'laklar to'plami", () => {
   const imzolar = turlar.map((tur) => {
     st().setGarmentType(tur);
@@ -119,9 +119,9 @@ t("shortda yoqa yo'q (v1 xatosi qaytmagan)", () => {
   st().setGarmentType("shorts_chain");
   if (st().pieces.some((p) => p.id === "collar")) throw new Error("yoqa bor");
 });
-t("puffer'da kvolt chizig'i bor", () => {
-  st().setGarmentType("puffer_jacket");
-  if (!st().pieces.some((p) => p.label.includes("KVOLT"))) throw new Error("kvolt yo'q");
+t("kechki libosda uzun yubka paneli bor", () => {
+  st().setGarmentType("evening_dress");
+  if (!st().pieces.some((p) => p.id === "front_skirt")) throw new Error("yubka paneli yo'q");
 });
 
 console.log(`\n${yiq ? "❌" : "✅"}  ${ot} o'tdi, ${yiq} yiqildi`);

@@ -42,8 +42,8 @@ const teng = (a, b, m) => {
 
 console.log("\n── A. Maydonlar yo'q eski loyiha (06acc35 dan oldin) ──");
 t("kiyimTuriKodi sahnadan tiklanadi", () => {
-  const l = { id: "x", nom: "X", kiyimTuri: "Futbolka", sahna: sahna("puffer_jacket", "#2c2c2c") };
-  teng(korsatishMaydonlari(l).kiyimTuriKodi, "puffer_jacket", "kod");
+  const l = { id: "x", nom: "X", kiyimTuri: "Futbolka", sahna: sahna("evening_dress", "#2c2c2c") };
+  teng(korsatishMaydonlari(l).kiyimTuriKodi, "evening_dress", "kod");
 });
 t("matoRangHex sahnadan tiklanadi", () => {
   teng(korsatishMaydonlari({ id: "x", sahna: sahna("shorts_chain", "#be123c") }).matoRangHex, "#be123c", "hex");
@@ -64,7 +64,7 @@ t("muqova hech qachon 'undefined' emas", () => {
 });
 
 console.log("\n── B. Har xil loyiha → har xil ko'rinish ──");
-const turlar = ["tshirt", "shirt", "jacket", "puffer_jacket", "shorts_chain", "v_neck_sweater"];
+const turlar = ["tshirt", "shirt", "jacket", "evening_dress", "shorts_chain", "v_neck_sweater"];
 const ranglar = ["#2c2c2c", "#be123c", "#0369a1", "#7c3aed", "#15803d", "#e7d8bf"];
 t("6 xil kiyim → 6 xil muqova", () => {
   const n = turlar.map((tur, i) => {
@@ -96,12 +96,12 @@ t("qo'lda tahrirlangan bo'laklar tegilmaydi", () => {
     yaratilgan: 1, ozgartirilgan: 1,
     sahna: {
       pieces: [blok("mening_bolagim")], strokes: [], sizes: { S: 1 },
-      garmentType: "puffer_jacket", fabricColorHex: "#7c3aed", fabricColorName: "B",
+      garmentType: "evening_dress", fabricColorHex: "#7c3aed", fabricColorName: "B",
     },
   };
   const l = migratsiyaV3({ loyihalar: [qolda] }).loyihalar[0];
   teng(l.sahna.pieces.map((p) => p.id), ["mening_bolagim"], "bo'laklar");
-  teng(l.kiyimTuriKodi, "puffer_jacket", "kod");
+  teng(l.kiyimTuriKodi, "evening_dress", "kod");
 });
 
 console.log("\n── D. Chidamlilik (noto'g'ri ma'lumot) ──");

@@ -656,28 +656,6 @@ function jaket(): PatternPiece[] {
   ];
 }
 
-/** Puffer — keng, qisqa tana; stoyka yoqa, etak bog'ichi, zamok, manjet */
-function puffer(): PatternPiece[] {
-  return [
-    tana({
-      id: "front", label: "OLD PANEL · KVOLT", ox: 30, oy: 60,
-      yelka: 186, kokrak: 198, bel: 196, etak: 192, uzunlik: 600,
-      boyinKeng: 100, boyinChuqur: 46, qoK: 190, seamAllowance: 14,
-    }),
-    tana({
-      id: "back", label: "ORQA PANEL · KVOLT", fill: FILL.orqa, ox: 450, oy: 60,
-      yelka: 186, kokrak: 198, bel: 196, etak: 192, uzunlik: 615,
-      boyinKeng: 102, boyinChuqur: 22, qoK: 194, seamAllowance: 14,
-    }),
-    yeng({ id: "sleeve_l", label: "CHAP YENG · KVOLT", ox: 880, oy: 60, yuqoriKeng: 214, pastKeng: 188, uzunlik: 560, boshBalandlik: 140 }),
-    yeng({ id: "sleeve_r", label: "O'NG YENG · KVOLT", ox: 1100, oy: 60, yuqoriKeng: 214, pastKeng: 188, uzunlik: 560, boshBalandlik: 140 }),
-    tasma({ id: "collar", label: "YOQA STOYKA", ox: 1340, oy: 60, kenglik: 400, balandlik: 78, seamAllowance: 8 }),
-    tasma({ id: "hem_band", label: "ETAK BOG'ICHI", ox: 1340, oy: 180, kenglik: 400, balandlik: 84, seamAllowance: 8 }),
-    tasma({ id: "zipper", label: "ZAMOK PLASHKASI", ox: 1340, oy: 310, kenglik: 56, balandlik: 620, seamAllowance: 4, grainAngle: 0 }),
-    tasma({ id: "cuff_l", label: "CHAP MANJET", ox: 1440, oy: 310, kenglik: 150, balandlik: 66, seamAllowance: 4 }),
-    tasma({ id: "cuff_r", label: "O'NG MANJET", ox: 1440, oy: 400, kenglik: 150, balandlik: 66, seamAllowance: 4 }),
-  ];
-}
 
 /** Short — krotka egri chizig'i, belbog', cho'ntak, zanjir */
 function short(): PatternPiece[] {
@@ -714,6 +692,86 @@ function sviter(): PatternPiece[] {
   ];
 }
 
+/**
+ * KECHKI LIBOS LIFI — old yoki orqa.
+ * Bu tor, belga o'ralgan qism (bustier). Yelka chizig'i qiyshiq:
+ * yelka tashqarisida pastroq, bo'yin tomonda balandroq.
+ */
+function kechkiLif(qism: "old" | "orqa"): PatternPiece {
+  return {
+    id: qism === "old" ? "front_bodice" : "back_bodice",
+    label: qism === "old" ? "OLD LIF" : "ORQA LIF",
+    closed: true,
+    fill: qism === "old" ? "rgba(120,80,160,0.10)" : "rgba(100,60,140,0.10)",
+    ox: qism === "old" ? 60 : 380, oy: 60,
+    rotation: 0, seamAllowance: 12, grainAngle: 0,
+    anchors: [
+      { id: uid(), x: 150, y: 0 },                       // bo'yin markazi
+      { id: uid(), x: 30, y: 40, cpIn: { x: 80, y: 0 } }, // qiyshiq yelka
+      { id: uid(), x: 0, y: 140, cpIn: { x: 0, y: 80 } }, // qo'ltiq
+      { id: uid(), x: 10, y: 300 },                       // bel
+      { id: uid(), x: 290, y: 300 },
+      { id: uid(), x: 300, y: 140, cpIn: { x: 300, y: 80 } },
+      { id: uid(), x: 270, y: 40, cpOut: { x: 220, y: 0 } },
+    ],
+  };
+}
+
+/**
+ * UZUN YUBKA PANELI — 1100 mm.
+ *
+ * Old/orqa bir xil panel (aylanma kesim), shuning uchun bitta bo'lak
+ * yetarli: `front_` prefiksi bilan belgilanadi — `panelTuri()` shu
+ * bo'yicha tanaydi. Pastga qarab kengayadi (A-silhouette).
+ */
+function kechkiYubka(): PatternPiece {
+  return {
+    id: "front_skirt", label: "YUBKA PANELI", closed: true,
+    fill: "rgba(140,100,180,0.09)", ox: 700, oy: 60,
+    rotation: 0, seamAllowance: 14, grainAngle: 0,
+    anchors: [
+      { id: uid(), x: 120, y: 0 },
+      { id: uid(), x: 300, y: 0 },
+      { id: uid(), x: 420, y: 1100, cpIn: { x: 400, y: 600 } },
+      { id: uid(), x: 0, y: 1100, cpIn: { x: 20, y: 600 } },
+    ],
+  };
+}
+
+/** PUF YENG — 1894 uslubidagi bo'rtib turuvchi yeng. */
+function pufYeng(taraf: "L" | "R"): PatternPiece {
+  return {
+    id: `sleeve_${taraf.toLowerCase()}`,
+    label: `PUF YENG · ${taraf === "L" ? "CHAP" : "O'NG"}`,
+    closed: true,
+    fill: "rgba(160,120,200,0.09)",
+    ox: taraf === "L" ? 60 : 380, oy: 420,
+    rotation: 0, seamAllowance: 10, grainAngle: 45,
+    anchors: [
+      { id: uid(), x: 90, y: 0 },
+      { id: uid(), x: 200, y: 90, cpOut: { x: 230, y: 30 } },
+      { id: uid(), x: 180, y: 220, cpIn: { x: 220, y: 170 } },
+      { id: uid(), x: 60, y: 260, cpIn: { x: 100, y: 260 } },
+      { id: uid(), x: 10, y: 130, cpIn: { x: -20, y: 90 } },
+    ],
+  };
+}
+
+/** BEL PANTALON — lif va yubkani birlashtiruvchi tor belbog'. */
+function belPantalon(): PatternPiece {
+  return {
+    id: "waistband", label: "BEL PANTALON", closed: true,
+    fill: "rgba(90,50,130,0.12)", ox: 1200, oy: 60,
+    rotation: 0, seamAllowance: 8, grainAngle: 90,
+    anchors: [
+      { id: uid(), x: 0, y: 0 },
+      { id: uid(), x: 300, y: 0 },
+      { id: uid(), x: 300, y: 60 },
+      { id: uid(), x: 0, y: 60 },
+    ],
+  };
+}
+
 /* ─────────────── Asosiy eksport ─────────────── */
 
 /**
@@ -729,11 +787,20 @@ export function defaultPieces(tur: GarmentType): PatternPiece[] {
       return koylak();
     case "jacket":
       return jaket();
-    case "puffer_jacket":
-      return puffer();
     case "shorts_chain":
       return short();
     case "v_neck_sweater":
       return sviter();
+    case "evening_dress":
+      /* Kechki libos (bestido, 1894): uzun yubka + lif (old/orqa) +
+         puf yeng + bel pantalon. Yubka 1100 mm — futbolka panelidan
+         (695 mm) ancha uzun, shuning uchun bo'laklar to'plami ham,
+         uzunligi ham boshqalardan farq qiladi. */
+      return [
+        kechkiLif("old"), kechkiLif("orqa"),
+        kechkiYubka(),
+        pufYeng("L"), pufYeng("R"),
+        belPantalon(),
+      ];
   }
 }
