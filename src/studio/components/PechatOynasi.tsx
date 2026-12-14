@@ -1,10 +1,12 @@
 /**
- * ATELIER.OS Studio — Pechatga yuborish oynasi
- * =============================================
- * Dizaynni ishlab chiqarishga yuborish: ID karta muhri bilan.
- * ID karta — dizaynerning shaxsiy identifikatsiyasi: har bir
- * yuborilgan ish shu karta bilan boradi (job sheet `designer`
- * maydoni + API `X-Designer-Id` sarlavhasi).
+ * ATELIER.OS Studio — Pechatga yuborish (sodda)
+ * ==============================================
+ * Bitta oyna · bitta tugma. Kalitlar serverda (env) — bu yerda
+ * hech qanday sozlama yo'q.
+ *
+ * Yuborish: preview (PDF) + cut (DXF) + ish varaqasi (JSON) →
+ * Tikuv / materiallar bo'limi (Factory Ops). Har bir ish dizayner
+ * ID kartasi bilan muhrlanadi. AI oldindan sifatni tekshiradi.
  */
 
 import { useState } from "react";
@@ -13,10 +15,7 @@ import { GARMENTS } from "../../shared/types.ts";
 import { useProfilStore, boshHarflar } from "../../modules/profile/store.ts";
 import { aiTahlil } from "../lib/aiTahlil.ts";
 import { aiVaraqaTahlil } from "../lib/aiVaraqa.ts";
-import {
-  pechatgaYubor, pechatBackendUlangan,
-  STANDART_MANZIL, type PechatNatija, type Manzil,
-} from "../lib/pechat.ts";
+import { pechatgaYubor, type PechatNatija } from "../lib/pechat.ts";
 import type { EksportOpsiya } from "../lib/export.ts";
 import { Icon } from "../../shared/ui.tsx";
 
@@ -41,32 +40,11 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
 
   const [band, setBand] = useState(false);
   const [natija, setNatija] = useState<PechatNatija | null>(null);
-  const [muhrlangan, setMuhrlangan] = useState(false);
-
-  /* Yo'nalish — tashqi «Tikuv / materiallar bo'limi» (Factory Ops) */
-  const [manzilTuri, setManzilTuri] = useState<Manzil["tur"]>(STANDART_MANZIL.tur);
 
   const korinadigan = pieces.filter((p) => !p.hidden);
   const jami = Object.values(sizes).reduce((s, n) => s + (Number(n) || 0), 0);
 
-  const tahlil = aiTahlil({
-    pieces,
-    sizes,
-    consumption: {
-      metersPerUnit: GARMENTS[garmentType]?.fabricBase ?? 1.85,
-      wastePercent: GARMENTS[garmentType]?.wasteBase ?? 7.4,
-    },
-    marker: { ratio: "1:2:3:1:1", lengthMeters: 12.4 },
-    matoEniMm: 1500,
-  });
-
-  const opsiya: EksportOpsiya = {
-    w, h, miqyos: 1, fon: true, chokPaylayi: true,
-    sarlavha: loyihaKodi.toLowerCase(), kiyimTuri: garmentType,
-  };
-
-  /* AI ish varaqasi tekshiruvi (matn ↔ raqamlar mosligi) */
-  const varaqa = aiVaraqaTahlil({
+  const kiritish = {
     designCode: loyihaKodi,
     name: `${GARMENTS[garmentType]?.labelUz ?? "Dizayn"} · ${loyihaKodi}`,
     version: 1,
@@ -80,40 +58,35 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
     },
     marker: { ratio: "1:2:3:1:1", lengthMeters: 12.4 },
     notes: `ID karta: ${dizaynerId} · ${ism} ${familiya}`,
-  }, pieces);
-  const barchaTopilmalar = [...tahlil.topilmalar, ...varaqa.topilmalar];
-  const umumiyBall = Math.min(tahlil.ball, varaqa.ball);
-  const umumiyXulosa = barchaTopilmalar.some((t) => t.holat === "err") ? "tuzatish kerak"
-    : barchaTopilmalar.some((t) => t.holat === "warn") ? "ko'rib chiqish" : "tayyor";
+  };
+
+  /* AI — avvaldan sifat tekshiruvi */
+  const tahlil = aiTahlil({
+    pieces,
+    sizes,
+    consumption: kiritish.consumption,
+    marker: kiritish.marker,
+    matoEniMm: 1500,
+  });
+  const varaqa = aiVaraqaTahlil(kiritish, pieces);
+  const topilmalar = [...tahlil.topilmalar, ...varaqa.topilmalar];
+  const ball = Math.min(tahlil.ball, varaqa.ball);
+  const ochiq = topilmalar.filter((t) => t.holat !== "ok");
+  const holat = ochiq.some((t) => t.holat === "err") ? "tuzatish kerak"
+    : ochiq.length ? "ko'rib chiqish" : "tayyor";
+
+  const opsiya: EksportOpsiya = {
+    w, h, miqyos: 1, fon: true, chokPaylayi: true,
+    sarlavha: loyihaKodi.toLowerCase(), kiyimTuri: garmentType,
+  };
 
   const yubor = async () => {
     setBand(true);
     setNatija(null);
-    const manzil: Manzil = { tur: manzilTuri, bolim: "tikuv-materiallar" };
     try {
-      const nat = await pechatgaYubor(
-        {
-          designCode: loyihaKodi,
-          name: `${GARMENTS[garmentType]?.labelUz ?? "Dizayn"} · ${loyihaKodi}`,
-          version: 1,
-          designer: "",
-          garmentType,
-          sizes,
-          fabric: { type: mato.nom, colorName: mato.nom, colorHex: mato.hex, widthCm: 150 },
-          consumption: {
-            metersPerUnit: GARMENTS[garmentType]?.fabricBase ?? 1.85,
-            wastePercent: GARMENTS[garmentType]?.wasteBase ?? 7.4,
-          },
-          marker: { ratio: "1:2:3:1:1", lengthMeters: 12.4 },
-          notes: `ID karta: ${dizaynerId} · ${ism} ${familiya}`,
-        },
-        pieces,
-        opsiya,
-        { ism, familiya, dizaynerId, lavozim: kasb, kompaniya },
-        manzil,
-      );
+      const nat = await pechatgaYubor(kiritish, pieces, opsiya,
+        { ism, familiya, dizaynerId, lavozim: kasb, kompaniya });
       setNatija(nat);
-      if (nat.ok) setMuhrlangan(true);
     } catch (e) {
       setNatija({ ok: false, xabar: (e as Error).message });
     } finally {
@@ -124,17 +97,13 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cad-line-2 bg-cad-panel shadow-2xl">
+      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-cad-line-2 bg-cad-panel shadow-2xl">
+
         {/* Sarlavha */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-cad-line px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-bright/15 text-accent-bright">
-              <Icon name="arrow" className="h-4 w-4" />
-            </span>
-            <div>
-              <div className="text-[13px] font-bold text-cad-text">Pechatga yuborish</div>
-              <div className="idx text-[9.5px] text-cad-mute">ID karta muhri bilan · ishlab chiqarishga</div>
-            </div>
+        <div className="flex shrink-0 items-center justify-between border-b border-cad-line px-4 py-3">
+          <div>
+            <div className="text-[13px] font-bold text-cad-text">Pechatga yuborish</div>
+            <div className="idx text-[9.5px] text-cad-mute">Tikuv / materiallar bo'limi</div>
           </div>
           <button onClick={onClose} aria-label="Yopish"
             className="flex h-7 w-7 items-center justify-center rounded-md text-cad-mute smooth hover:bg-cad-hover hover:text-white">
@@ -143,103 +112,59 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          {/* ID KARTA */}
-          <div className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-cad-faint">Dizayner ID kartasi</div>
-          <div className="rounded-xl border border-accent-bright/30 bg-gradient-to-br from-accent-bright/10 to-cad-surface/60 p-3.5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl text-[15px] font-bold text-white"
-                style={{ background: avatarRang }}>
-                {boshHarflar(ism, familiya)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[13px] font-bold text-cad-text">{ism} {familiya}</div>
-                <div className="idx text-[9.5px] text-cad-mute">{kasb} · {kompaniya}</div>
-              </div>
-              <div className="text-right">
-                <div className="idx rounded-md border border-accent-bright/40 bg-accent-bright/15 px-2 py-1 text-[10px] font-bold text-accent-bright">
-                  {dizaynerId}
-                </div>
-                <div className="idx mt-1 text-[8px] text-cad-faint">ID KARTA</div>
-              </div>
+
+          {/* ID karta */}
+          <div className="flex items-center gap-3 rounded-xl border border-accent-bright/30 bg-accent-bright/[0.07] p-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg text-[13px] font-bold text-white"
+              style={{ background: avatarRang }}>
+              {boshHarflar(ism, familiya)}
             </div>
-            <div className="idx mt-2.5 border-t border-cad-line pt-2 text-[9px] text-cad-faint">
-              Har bir yuborilgan ish shu karta bilan muhrlanadi: job sheet «designer» maydoni + API X-Designer-Id.
+            <div className="min-w-0 flex-1">
+              <div className="text-[12px] font-bold text-cad-text">{ism} {familiya}</div>
+              <div className="idx text-[9px] text-cad-mute">{kasb} · {kompaniya}</div>
+            </div>
+            <div className="idx rounded-md border border-accent-bright/40 bg-accent-bright/15 px-2 py-1 text-[9.5px] font-bold text-accent-bright">
+              {dizaynerId}
             </div>
           </div>
 
-          {/* Yo'nalish */}
-          <div className="mt-3">
-            <div className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-cad-faint">Yo'nalish — kim qabul qiladi</div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {([
-                ["ichki", "Ish maydoni (ichki)"],
-                ["tashqi", "Tikuv / materiallar bo'limi"],
-              ] as [Manzil["tur"], string][]).map(([tur, nom]) => (
-                <button key={tur} onClick={() => setManzilTuri(tur)}
-                  className={`rounded-lg border p-2.5 text-left smooth ${
-                    manzilTuri === tur
-                      ? "border-accent-bright/60 bg-accent-bright/10"
-                      : "border-cad-line bg-cad-surface/50 hover:bg-cad-surface"
-                  }`}>
-                  <div className={`text-[10.5px] font-semibold ${manzilTuri === tur ? "text-accent-bright" : "text-cad-text"}`}>
-                    {nom}
-                  </div>
-                  <div className="idx mt-0.5 text-[8.5px] text-cad-faint">
-                    {tur === "ichki" ? "Workspace · API ga yuboriladi" : "Tashqi tizim · token bilan"}
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            {manzilTuri === "tashqi" && (
-              <div className="mt-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] p-2.5">
-                <div className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-300">
-                  <Icon name="lock" className="h-3 w-3" />
-                  API kaliti serverda himoyalangan
-                </div>
-                <div className="idx mt-1 text-[8.5px] text-cad-faint">
-                  POST /api/uzat (server proxy) → Factory Ops · kalit brauzerda saqlanmaydi
-                  va hech qachon ko'rinmaydi · faqat ruxsat etilgan domenlardan qabul qilinadi
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Ish ma'lumotlari */}
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          {/* Qisqa ma'lumot */}
+          <div className="mt-3 grid grid-cols-3 gap-2">
             {[
-              ["Dizayn kodi", loyihaKodi],
-              ["Kiyim turi", GARMENTS[garmentType]?.labelUz ?? garmentType],
-              ["Jami", `${jami} dona`],
-              ["Bo'laklar", `${korinadigan.length} ta`],
-              ["Mato", `${mato.nom} ${mato.hex}`],
-              ["AI tahlil", `${umumiyBall}/100 · ${umumiyXulosa}`],
+              ["Dizayn", loyihaKodi],
+              ["Jami", `${jami} dona · ${korinadigan.length} bo'lak`],
+              ["AI sifat", `${ball}/100 · ${holat}`],
             ].map(([q, b]) => (
-              <div key={q} className="rounded-lg border border-cad-line bg-cad-surface/60 px-3 py-2">
-                <div className="idx text-[8.5px] uppercase tracking-wider text-cad-faint">{q}</div>
-                <div className="mt-0.5 text-[11px] font-semibold text-cad-text">{b}</div>
+              <div key={q} className="rounded-lg border border-cad-line bg-cad-surface/60 px-2.5 py-2">
+                <div className="idx text-[8px] uppercase tracking-wider text-cad-faint">{q}</div>
+                <div className="mt-0.5 text-[10.5px] font-semibold text-cad-text">{b}</div>
               </div>
             ))}
           </div>
 
           {/* Yuboriladigan fayllar */}
-          <div className="mt-3 rounded-lg border border-cad-line bg-cad-surface/60 p-3">
-            <div className="text-[10px] font-semibold text-cad-text">Yuboriladigan fayllar (majburiy 3 ta)</div>
-            <div className="idx mt-1.5 space-y-1 text-[9.5px] text-cad-mute">
-              <div>· <b className="text-cad-text">{loyihaKodi.toLowerCase()}-preview.pdf</b> — preview (tech-pack, ishchilar tekshiradi)</div>
-              <div>· <b className="text-cad-text">{loyihaKodi.toLowerCase()}-marker.dxf</b> — cut (aniq mm, notch + chok)</div>
-              <div>· <b className="text-cad-text">{loyihaKodi.toLowerCase()}-job.json</b> — ish varaqasi (ID karta muhri bilan)</div>
-            </div>
+          <div className="mt-3 space-y-1 rounded-lg border border-cad-line bg-cad-surface/60 p-3">
+            {[
+              `${loyihaKodi.toLowerCase()}-preview.pdf`,
+              `${loyihaKodi.toLowerCase()}-marker.dxf`,
+              `${loyihaKodi.toLowerCase()}-job.json`,
+            ].map((f) => (
+              <div key={f} className="flex items-center gap-2 text-[9.5px] text-cad-mute">
+                <Icon name="check" className="h-3 w-3 text-emerald-400" />
+                <span className="idx text-cad-text">{f}</span>
+              </div>
+            ))}
           </div>
 
-          {/* Ogohlantirish */}
-          {umumiyXulosa !== "tayyor" && (
-            <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2.5">
-              <Icon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-              <p className="text-[10px] leading-relaxed text-cad-mute">
-                AI tahlil: {barchaTopilmalar.filter((t) => t.holat !== "ok").length} ta topilma ochiq.
-                Yuborish mumkin, lekin ishlab chiqarish ogohlantirish oladi.
-              </p>
+          {/* AI ogohlantirish (faqat muammo bo'lsa) */}
+          {ochiq.length > 0 && (
+            <div className="mt-3 rounded-lg border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2">
+              {ochiq.slice(0, 3).map((t) => (
+                <div key={t.id} className="flex items-start gap-1.5 py-0.5 text-[9.5px] text-cad-mute">
+                  <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${t.holat === "err" ? "bg-red-400" : "bg-amber-400"}`} />
+                  <span><b className="text-cad-text">{t.sarlavha}:</b> {t.izoh}</span>
+                </div>
+              ))}
             </div>
           )}
 
@@ -251,29 +176,24 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
               <div className="flex items-start gap-2">
                 <Icon name={natija.ok ? "check" : "alert"}
                   className={`mt-0.5 h-4 w-4 shrink-0 ${natija.ok ? "text-emerald-400" : "text-red-400"}`} />
-                <div className="min-w-0 flex-1">
-                  <div className={`text-[11px] font-semibold ${natija.ok ? "text-emerald-300" : "text-red-300"}`}>
-                    {natija.ok ? "Yuborildi" : "Yuborilmadi"}
-                  </div>
-                  <div className="idx mt-0.5 text-[9.5px] text-cad-mute">{natija.xabar}</div>
-                </div>
+                <div className="text-[10px] leading-relaxed text-cad-mute">{natija.xabar}</div>
               </div>
             </div>
           )}
         </div>
 
-        {/* Footer */}
+        {/* Footer — bitta tugma */}
         <div className="flex shrink-0 items-center gap-2 border-t border-cad-line px-4 py-3">
           <span className="idx hidden text-[9px] text-cad-faint sm:block">
-            {pechatBackendUlangan() ? "API ulangan · to'g'ridan-to'g'ri ishlab chiqarishga" : "API ulanmagan · paket yuklab olinadi"}
+            Kalitlar serverda himoyalangan
           </span>
           <div className="ml-auto flex gap-2">
             <button onClick={onClose}
               className="smooth h-9 rounded-full border border-cad-line px-4 text-[11px] font-semibold text-cad-mute hover:bg-cad-hover hover:text-cad-text">
-              {muhrlangan ? "Yopish" : "Bekor qilish"}
+              Yopish
             </button>
             <button onClick={yubor} disabled={band || jami === 0}
-              className="smooth flex h-9 min-w-[190px] items-center justify-center gap-2 rounded-full bg-accent-bright px-4 text-[11.5px] font-bold text-cad-deep hover:bg-[#84dbe8] disabled:opacity-50">
+              className="smooth flex h-9 min-w-[180px] items-center justify-center gap-2 rounded-full bg-accent-bright px-4 text-[11.5px] font-bold text-cad-deep hover:bg-[#84dbe8] disabled:opacity-50">
               {band ? (
                 <><span className="h-3 w-3 animate-spin rounded-full border-2 border-cad-deep/30 border-t-cad-deep" /> Yuborilmoqda…</>
               ) : (

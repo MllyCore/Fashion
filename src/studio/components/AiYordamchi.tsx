@@ -10,7 +10,7 @@ import { useRef, useState } from "react";
 import { useStudioStore } from "../store.ts";
 import { useUIStore } from "../../shared/uiStore.ts";
 import { useProfilStore } from "../../modules/profile/store.ts";
-import { aiSoRa, geminiSoRa, aiHolati, type AiJavob } from "../../shared/ai.ts";
+import { aiSoRa, geminiSoRa, type AiJavob } from "../../shared/ai.ts";
 import { buyruqTahlil, type BuyruqNatija } from "../lib/aiBuyruq.ts";
 import { bashoratQil } from "../lib/aiBashorat.ts";
 import { Icon } from "../../shared/ui.tsx";
@@ -30,7 +30,6 @@ export function AiYordamchi() {
   const [band, setBand] = useState(false);
   const oxiriRef = useRef<HTMLDivElement>(null);
   const toast = useUIStore((s) => s.toast);
-  const holat = aiHolati();
 
   const qosh = (x: Xabar) => setXabarlar((l) => [...l, x]);
 
@@ -188,7 +187,7 @@ export function AiYordamchi() {
               <div>
                 <div className="text-[11px] font-bold text-cad-text">AI Yordamchi</div>
                 <div className="idx text-[8px] text-cad-faint">
-                  {holat.model ? `lokal model · ${holat.manzil}` : "buyruqlar → lokal · savollar → Gemini (redaktlangan)"}
+                  savollar → Gemini · buyruqlar → lokal
                 </div>
               </div>
             </div>
