@@ -13,6 +13,9 @@ import type {
   SizeMap,
   CalcResult,
   AnchorPoint,
+  SeamGraph,
+  SizeKey,
+  SeamPair,
 } from '../shared/types.ts';
 import { SIZE_KEYS } from '../shared/types.ts';
 import { defaultPieces } from './data/pieces.ts';
@@ -33,7 +36,13 @@ interface StudioState {
   garmentType: GarmentType;        // Kiyim turi
   fabricColorHex: string;          // Mato rangi (hex)
   fabricColorName: string;         // Mato rangi nomi
-  sizes: SizeMap;                  // Razmer matritsasi
+  sizes: SizeMap;                  // Ishlab chiqarish hajmi (razmer → dona)
+  /** Andoza razmeri (tana jadvali uchun) — ishlab chiqarish donasidan alohida */
+  razmer: SizeKey;
+
+  /* ── Chok grafi (andoza = graf) ── */
+  seamGraph: SeamGraph;            // Chekkalar + juftliklar
+  seamPairlarKo_rinadi: boolean;   // Chok juftliklari ko'rinsinmi
 
   /* ── CAD lekalo bo'laklari ── */
   pieces: PatternPiece[];          // Lekalo bo'laklari
@@ -77,6 +86,21 @@ interface StudioState {
   manekenAlmashtir: () => void;
   setFabricColor: (hex: string, nom: string) => void;
   setSizes: (yangilar: Partial<SizeMap>) => void;
+  /** Andoza razmerini o'zgartirish */
+  setRazmer: (r: SizeKey) => void;
+
+  /* ── Chok grafi amallari ── */
+  setSeamGraph: (g: SeamGraph) => void;
+  /** Chok juftligini qo'shish */
+  addSeamPair: (p: SeamPair) => void;
+  /** Chok juftligini o'chirish */
+  removeSeamPair: (id: string) => void;
+  /** Chok juftligini yangilash (ease / tolerance) */
+  updateSeamPair: (id: string, ozgarish: Partial<SeamPair>) => void;
+  /** Ko'rinishni almashtirish */
+  toggleSeamPairs: () => void;
+  /** Bo'lak o'chirilganda unga tegishli choklarni tozalash */
+  tozalaChoklar: () => void;
 
   setPieces: (bo_laklar: PatternPiece[]) => void;
   /** Foydalanuvchi o'zi chizganini belgilash (shablondan ajratish) */
@@ -109,6 +133,9 @@ export const useStudioStore = create<StudioState>((set) => ({
   fabricColorHex: "#ece8df",
   fabricColorName: "Raw Cotton",
   sizes: { ...STANDART_RAZMERLAR },
+  razmer: "M",
+  seamGraph: { edges: [], pairs: [] },
+  seamPairlarKo_rinadi: true,
   pieces: defaultPieces("tshirt"),
   /* Foydalanuvchi o'zi chizganmi? `defaultPieces` — shablon, u GLB modelni
      bloklamasligi kerak. Faqat DASTLABKI generatsiya — foydalanuvchi
@@ -138,6 +165,8 @@ export const useStudioStore = create<StudioState>((set) => ({
     modelYaratilmoqda: false,
     selectedPieceId: "front",
     selectedAnchorIdx: -1,
+    /* Yangi andoza — eski chok juftliklari ma'nosiz */
+    seamGraph: { edges: [], pairs: [] },
   }),
 
   /* Mato rangini o'zgartirish */
@@ -147,6 +176,39 @@ export const useStudioStore = create<StudioState>((set) => ({
   setSizes: (yangilar) => set((h) => ({
     sizes: { ...h.sizes, ...yangilar } as SizeMap,
   })),
+
+  /* Andoza razmeri */
+  setRazmer: (r) => set({ razmer: r }),
+
+  /* ── Chok grafi ── */
+  setSeamGraph: (g) => set({ seamGraph: g }),
+  addSeamPair: (p) => set((h) => ({
+    seamGraph: { ...h.seamGraph, pairs: [...h.seamGraph.pairs, p] },
+  })),
+  removeSeamPair: (id) => set((h) => ({
+    seamGraph: {
+      ...h.seamGraph,
+      pairs: h.seamGraph.pairs.filter((p) => p.id !== id),
+    },
+  })),
+  updateSeamPair: (id, ozgarish) => set((h) => ({
+    seamGraph: {
+      ...h.seamGraph,
+      pairs: h.seamGraph.pairs.map((p) => (p.id === id ? { ...p, ...ozgarish } : p)),
+    },
+  })),
+  toggleSeamPairs: () => set((h) => ({ seamPairlarKo_rinadi: !h.seamPairlarKo_rinadi })),
+
+  /* Bo'lak o'chirilganda unga tegishli choklarni tozalash.
+     Aks holda grafi "o'lik" chekkalarga ishora qilib qoladi. */
+  tozalaChoklar: () => set((h) => {
+    const bor = new Set(h.pieces.map((p) => p.id));
+    const pairs = h.seamGraph.pairs.filter(
+      (pr) => bor.has(pr.a.pieceId) && bor.has(pr.b.pieceId),
+    );
+    if (pairs.length === h.seamGraph.pairs.length) return h;
+    return { seamGraph: { ...h.seamGraph, pairs } };
+  }),
 
   setPieces: (bo_laklar) => set({ pieces: bo_laklar }),
 
@@ -249,6 +311,8 @@ export const useStudioStore = create<StudioState>((set) => ({
     fabricColorHex: BOSHLANGICH_RANG,
     fabricColorName: BOSHLANGICH_RANG_NOMI,
     sizes: { ...STANDART_RAZMERLAR },
+    razmer: "M",
+    seamGraph: { edges: [], pairs: [] },
     pieces: defaultPieces(BOSHLANGICH_TUR),
     strokes: [],
     selectedPieceId: "front",

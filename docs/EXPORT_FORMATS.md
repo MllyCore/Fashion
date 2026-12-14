@@ -16,6 +16,13 @@ Lekaloni turli formatlarda saqlash. `⇧⌘E` yoki toolbox'dagi ⬇️.
 | **PNG** | ✅ to'liq | raster | ha | barcha dasturlar |
 | **JSON** | ✅ to'liq | loyiha | ha | ATELIER.OS |
 | **CDR** | ❌ yopiq | vektor | **yo'q** | CorelDRAW (SVG/EPS orqali) |
+| **DXF** | ✅ to'liq | CAD | ha | Gerber · Lectra · Optitex · CLO3D · Seamly2D |
+
+> **DXF ataylab alohida turadi.** Boshqa formatlar — *chizma* (rasm).
+> DXF — *tikuv fayli*: fabrika aynan shu fayl bo'yicha kesadi.
+> Shuning uchun u oddiy eksport ro'yxatida emas, **«Zavodga yuborish»**
+> oynasida beriladi — u yerda ASTM D6673 qatlamlari tushuntirilgan.
+> Batafsil: [ANDOZA-STANDART.md](./ANDOZA-STANDART.md)
 
 ---
 

@@ -25,6 +25,9 @@ import { andozadan3D } from './lib/kiyim2d.ts';
 import { ModelLab } from './components/ModelLab.tsx';
 import { ModelYaratish } from './components/ModelYaratish.tsx';
 import { UmumiyChizma } from './components/UmumiyChizma.tsx';
+import { TekshiruvPanel } from './components/TekshiruvPanel.tsx';
+import { ZavodOynasi } from './components/ZavodOynasi.tsx';
+import { QalamKuzatuvchi, qalamAniqlash, snapQil, QALAM_SOZLAMA } from './lib/stylus.ts';
 import { glbYukla, glbManzil, glbTayyorla, glbBalandlik, manekenUla, GLB_MODELLAR } from './lib/glb.ts';
 
 /**
@@ -637,7 +640,29 @@ export function Studio({
       y: ((e.clientY - r.top) / r.height) * CH,
     };
   };
+  /* Qalam holatini yangilash — har pointer hodisasida */
+  const qalamYangila = (e: React.PointerEvent): boolean => {
+    const h = qalamAniqlash(e.nativeEvent as PointerEvent);
+    const qabul = qalamRef.current.qabul(h);
+    if (h.tur === "qalam" && !qalamFaol) setQalamFaol(true);
+    return qabul;
+  };
+
+  /* Snap qo'llash — chizishda nuqta aniq joyga tushadi.
+     `bosh` — segment boshlanishi (burchak/uzunlik snap uchun). */
+  const snapNuqta = (pt: Vec2, bosh?: Vec2): Vec2 => {
+    if (!qalamRejim && tool !== "pen" && tool !== "curve") return pt;
+    const sozlama = qalamRejim
+      ? { ...QALAM_SOZLAMA, grid: 0 }
+      : { ...QALAM_SOZLAMA, grid: SNAP, ortogonal: false };
+    const r = snapQil(pt, store.pieces, sozlama, bosh);
+    setSnapInfo(r.tur === "yo'q" ? null : (r.info ?? r.tur));
+    return r.nuqta;
+  };
+
   const onDown = (e: React.PointerEvent) => {
+    /* Xurmo (palm) rad etish: qalamdan keyin sensor e'tiborsiz */
+    if (!qalamYangila(e)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const pt = pos(e);
 
@@ -769,13 +794,15 @@ export function Studio({
       if (!tanlangan || tanlangan.closed) {
         const id = `path_${uidRef.current++}`;
         const res = tool === "curve" ? 40 : 0;
+        /* Qalam: yangi kontur boshi ham snap bilan */
+        const sn = store.pieces.length ? snapNuqta(pt) : pt;
         const yangiKontur: PatternPiece = {
           id,
           label: "YANGI KONTUR",
           closed: false,
           fill: "rgba(148,163,184,0.08)",
-          ox: snap(pt.x),
-          oy: snap(pt.y),
+          ox: snap(sn.x),
+          oy: snap(sn.y),
           rotation: 0,
           seamAllowance: 10,
           grainAngle: 0,
@@ -797,9 +824,16 @@ export function Studio({
         return;
       }
 
-      /* ── Mavjud ochiq konturga nuqta qo'shish ── */
-      const nx = snap(pt.x - tanlangan.ox);
-      const ny = snap(pt.y - tanlangan.oy);
+      /* ── Mavjud ochiq konturga nuqta qo'shish ──
+         Qalam/pen rejimida oldingi nuqtaga nisbatan burchak va
+         tekislash snap ishlaydi — «andoza aynan» bo'lishi uchun. */
+      const oldingi = tanlangan.anchors[tanlangan.anchors.length - 1];
+      const boshSahna = oldingi
+        ? { x: oldingi.x + tanlangan.ox, y: oldingi.y + tanlangan.oy }
+        : undefined;
+      const sn = snapNuqta(pt, boshSahna);
+      const nx = snap(sn.x - tanlangan.ox);
+      const ny = snap(sn.y - tanlangan.oy);
       const yangiNuqta: AnchorPoint = {
         id: `a${uidRef.current++}`,
         x: nx,
@@ -1166,10 +1200,21 @@ export function Studio({
 
 
   /* ═══════════ DOCKERLAR ═══════════ */
-  type DockerId = "layers" | "props" | "color" | "calc" | "history";
+  type DockerId = "layers" | "props" | "color" | "calc" | "history" | "check";
   const [docker, setDocker] = useState<DockerId>("layers");
+  const [zavodOchiq, setZavodOchiq] = useState(false);
   const [yorliqlarOchiq, setYorliqlarOchiq] = useState(false);
   const [kontekst, setKontekst] = useState<{ x: number; y: number } | null>(null);
+
+  /* ══════════ QALAM (STYLUS) ══════════
+     Sensorli ekran bo'lmasa planshet qalami sichqonchadan farq qilishi
+     kerak: bosim, xurmo rad etish (palm rejection), aniq snap.
+     `QalamKuzatuvchi` — ref: render'ni qo'zg'atmaydi. */
+  const qalamRef = useRef<QalamKuzatuvchi>(new QalamKuzatuvchi());
+  const [qalamFaol, setQalamFaol] = useState(false);
+  const [snapInfo, setSnapInfo] = useState<string | null>(null);
+  /** Qalam rejimi: nuqta qo'yishda kuchliroq snap */
+  const [qalamRejim, setQalamRejim] = useState(true);
 
   /* ═══════════ OBYEKT AMALLARI ═══════════ */
   const joyOzgartir = (tur: "x" | "y", qiymat: number) => {
@@ -1384,6 +1429,8 @@ export function Studio({
         { nom: "PNG eksport", amal: eksportPNG },
         { nom: "SVG eksport", belgi: "⌘E", amal: eksportSVG },
         { nom: "JSON loyiha", belgi: "⌘J", amal: eksportJSON },
+        { ajratgich: true },
+        { nom: "Zavodga yuborish…", belgi: "⇧⌘F", amal: () => setZavodOchiq(true) },
       ],
     },
     {
@@ -1450,6 +1497,7 @@ export function Studio({
     { id: "props", nom: "Xususiyat", ikon: "settings" },
     { id: "color", nom: "Rang", ikon: "palette" },
     { id: "calc", nom: "Hisob", ikon: "chart" },
+    { id: "check", nom: "Tekshiruv", ikon: "check" },
     { id: "history", nom: "Tarix", ikon: "clock" },
   ];
 
@@ -1699,6 +1747,16 @@ export function Studio({
             <button onClick={() => setEksportOchiq(true)} title="Eksport — SVG/PDF/EPS/AI/PSD (⇧⌘E)"
               className="flex h-7 w-7 items-center justify-center rounded text-cad-mute smooth hover:bg-cad-hover hover:text-white">
               <Icon name="share" className="h-3.5 w-3.5" />
+            </button>
+
+            {/* Zavodga yuborish — asosiy harakat, shuning uchun ajralib turadi.
+                Ataylab «share» dan keyin turadi: avval rasm, keyin ishlab
+                chiqarish. */}
+            <button onClick={() => setZavodOchiq(true)}
+              title="Zavodga yuborish — DXF (ASTM D6673) + meta + hisobot"
+              className="smooth flex h-7 items-center gap-1.5 rounded-full bg-accent-bright px-2.5 text-[9.5px] font-bold text-cad-deep hover:bg-[#84dbe8]">
+              <Icon name="scissors" className="h-3.5 w-3.5" />
+              Zavod
             </button>
           </div>
         </div>
@@ -2002,7 +2060,7 @@ export function Studio({
 
         {/* ───────── DOCKERS ───────── */}
         <aside className={`flex shrink-0 flex-col border-l border-cad-line bg-cad-panel smooth ${
-          docker === "layers" || docker === "props" ? "w-[320px]" : "w-[300px]"
+          docker === "layers" || docker === "props" ? "w-[320px]" : docker === "check" ? "w-[310px]" : "w-[300px]"
         }`}>
 
           {/* 3D ko'rinish — Model Lab ga kattalashtirish mumkin */}
@@ -2218,6 +2276,54 @@ export function Studio({
                       </div>
                     </div>
 
+                    {/* ── ISHLAB CHIQARISH (ASTM D6673) ──
+                        Bu maydonlar DXF ga yoziladi: razmer yorlig'i,
+                        kesish soni, mato turi. Fabrika bularsiz andozani
+                        qabul qilmaydi. */}
+                    <div className="rounded-lg border border-cad-line bg-cad-raised p-2.5">
+                      <div className="mb-2 text-[8px] font-bold uppercase tracking-[0.14em] text-cad-faint">
+                        Ishlab chiqarish
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="idx w-14 shrink-0 text-[8.5px] text-cad-mute">Razmer</span>
+                        <div className="flex flex-1 gap-0.5">
+                          {SIZE_KEYS.map((sz) => (
+                            <button key={sz}
+                              onClick={() => store.updatePiece(sp.id, { size: sz })}
+                              className={`smooth h-5 flex-1 rounded text-[7.5px] font-bold ${
+                                sp.size === sz
+                                  ? "bg-accent-bright text-cad-deep"
+                                  : "border border-cad-line text-cad-faint hover:bg-cad-hover hover:text-cad-text"
+                              }`}>
+                              {sz}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mt-2 flex items-center gap-2">
+                        <span className="idx w-14 shrink-0 text-[8.5px] text-cad-mute">Kesish</span>
+                        <input type="number" min={1} max={99} value={sp.quantity ?? 1}
+                          onChange={(e) => store.updatePiece(sp.id, { quantity: Math.max(1, +e.target.value || 1) })}
+                          className="idx h-6 w-12 rounded border border-cad-line bg-cad-bg px-1.5 text-[9.5px] text-cad-text outline-none focus:border-accent-bright/50" />
+                        <span className="idx text-[8px] text-cad-faint">dona</span>
+                        <div className="ml-auto flex gap-0.5">
+                          {([["main", "Asosiy"], ["lining", "Astar"], ["interfacing", "Qotirma"]] as const).map(([k, nom]) => (
+                            <button key={k}
+                              onClick={() => store.updatePiece(sp.id, { fabric: k })}
+                              className={`smooth h-5 rounded px-1.5 text-[7.5px] font-semibold ${
+                                (sp.fabric ?? "main") === k
+                                  ? "bg-accent-bright/20 text-accent-bright"
+                                  : "text-cad-faint hover:bg-cad-hover hover:text-cad-text"
+                              }`}>
+                              {nom}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
                     <div>
                       <div className="mb-1.5 text-[8px] font-bold uppercase tracking-[0.14em] text-cad-faint">Ip yo'nalishi</div>
                       <div className="flex items-center gap-2">
@@ -2369,6 +2475,25 @@ export function Studio({
             )}
 
             {/* ── TARIX ── */}
+            {docker === "check" && (
+              <TekshiruvPanel
+                pieces={store.pieces}
+                seamGraph={store.seamGraph}
+                razmer={store.razmer}
+                onSetSeamGraph={store.setSeamGraph}
+                onSetRazmer={store.setRazmer}
+                onYuklab={(matn, fayl) => {
+                  const blob = new Blob([matn], { type: "text/plain;charset=utf-8" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url; a.download = fayl;
+                  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                  ui.toast("Hisobot yuklandi", fayl, "ok");
+                }}
+              />
+            )}
+
             {docker === "history" && (
               <div className="p-2.5">
                 <div className="grid grid-cols-2 gap-1.5">
@@ -2475,7 +2600,38 @@ export function Studio({
           {"  "}Y <span className="text-cad-text tnum">{Math.round(cursor.y)}</span>
         </span>
         <div className="h-3 w-px shrink-0 bg-neutral-800" />
-        <span className="idx shrink-0 text-[8.5px] text-cad-faint">snap {SNAP} mm</span>
+
+        {/* Qalam rejimi tugmasi — planshet uchun */}
+        <button
+          onClick={() => setQalamRejim((v) => !v)}
+          title="Qalam rejimi: burchak/uzunlik snap + xurmo rad etish"
+          className={`idx smooth flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[8.5px] font-semibold ${
+            qalamRejim
+              ? "bg-accent-bright/15 text-accent-bright"
+              : "text-cad-faint hover:bg-cad-hover hover:text-cad-text"
+          }`}
+        >
+          <Icon name="pencil" className="h-2.5 w-2.5" />
+          qalam {qalamRejim ? "ON" : "OFF"}
+        </button>
+
+        {qalamFaol && (
+          <span className="idx shrink-0 rounded bg-emerald-400/15 px-1.5 py-0.5 text-[8px] font-semibold text-emerald-300"
+            title="Planshet qalami aniqlandi — bosim va xurmo rad etish faol">
+            STYLUS
+          </span>
+        )}
+
+        <div className="h-3 w-px shrink-0 bg-neutral-800" />
+        <span className="idx shrink-0 text-[8.5px] text-cad-faint">
+          snap {qalamRejim ? QALAM_SOZLAMA.yopishRadius + " mm nuqta" : SNAP + " mm"}
+        </span>
+
+        {snapInfo && (
+          <span className="idx shrink-0 rounded bg-sky-400/15 px-1.5 py-0.5 text-[8px] font-semibold text-sky-300">
+            {snapInfo}
+          </span>
+        )}
         {spaceBasilgan && (
           <span className="idx shrink-0 rounded bg-accent-bright/15 px-1.5 py-0.5 text-[8px] font-semibold text-accent-bright">PAN</span>
         )}
@@ -2687,6 +2843,17 @@ export function Studio({
       )}
 
       {/* ══════════════ IMPORT OYNASI ══════════════ */}
+      {zavodOchiq && (
+        <ZavodOynasi
+          onClose={() => setZavodOchiq(false)}
+          pieces={store.pieces}
+          seamGraph={store.seamGraph}
+          razmer={store.razmer}
+          garmentType={store.garmentType}
+          loyihaKodi={loyihaKodi}
+        />
+      )}
+
       {importOchiq && (
         <ImportOynasi
           onClose={() => setImportOchiq(false)}

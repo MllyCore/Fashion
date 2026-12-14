@@ -489,14 +489,14 @@ export function yuklabOl(mazmun: string | Uint8Array | Blob, fayl: string, mime:
 
 /* ═══════════ Format reestri ═══════════ */
 
-export type EksportFormat = "svg" | "pdf" | "eps" | "ai" | "psd" | "png" | "json" | "cdr";
+export type EksportFormat = "svg" | "pdf" | "eps" | "ai" | "psd" | "png" | "json" | "cdr" | "dxf";
 
 export interface FormatMeta {
   id: EksportFormat;
   nom: string;
   kengaytma: string;
   mime: string;
-  tur: "vektor" | "raster" | "loyiha";
+  tur: "vektor" | "raster" | "loyiha" | "cad";
   holat: "to'liq" | "pdf-asos" | "yo'q";
   izoh: string;
   tavsiya?: string;
@@ -548,6 +548,23 @@ export const EKSPORT_FORMATLAR: FormatMeta[] = [
     tavsiya: "SVG yoki EPS yuklab oling — CorelDRAW ularni to'liq ochadi, keyin .cdr sifatida saqlang.",
   },
 ];
+
+/*
+ * DXF — ALOHIDA ro'yxat.
+ *
+ * Sabab: DXF — *tikuv* fayli, boshqa formatlar esa *chizma* fayli.
+ * Uni SVG/PDF bilan bir ro'yxatga qo'shsak, foydalanuvchi "yana bir
+ * rasm formati" deb o'ylaydi va zavodga noto'g'ri fayl yuboradi.
+ * DXF faqat «Zavodga yuborish» oynasida (ASTM D6673 qatlamlari bilan)
+ * beriladi — u yerda faylning ma'nosi tushuntirilgan.
+ */
+export const DXF_FORMAT: FormatMeta = {
+  id: "dxf", nom: "DXF (ASTM D6673)", kengaytma: "dxf",
+  mime: "application/dxf", tur: "cad", holat: "to'liq",
+  izoh: "Sanoat andoza formati — 23 qatlam, GERBER/LECTRA/CLO uchun",
+  dasturlar: "Gerber AccuMark · Lectra Modaris · Optitex · CLO3D · Seamly2D",
+  tavsiya: "Zavodga yuborish uchun yagona to'g'ri format. «Zavodga yuborish» oynasidan foydalaning.",
+};
 
 export const HOLAT_YORLIGI: Record<FormatMeta["holat"], { matn: string; rang: string }> = {
   "to'liq": { matn: "To'liq", rang: "text-emerald-400 bg-emerald-400/10" },
