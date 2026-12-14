@@ -1,10 +1,28 @@
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { useUIStore } from './uiStore.ts';
 
 /* ═══════════════════════════════════════════════════════════════
-   LOGOTIP — "A" monogrammasi (teal)
+   LOGOTIP
+   1) public/logo.svg — jamoa bergan logotip (avtomatik ishlatiladi)
+   2) Yo'q bo'lsa — ichki "A" monogrammasi (fallback)
    ═══════════════════════════════════════════════════════════════ */
 export function Logo({ size = 36 }: { size?: number }) {
+  const [xato, setXato] = useState(false);
+
+  if (!xato) {
+    return (
+      <img
+        src="/logo.svg"
+        width={size}
+        height={size}
+        alt="ATELIER.OS"
+        onError={() => setXato(true)}
+        style={{ width: size, height: size, objectFit: "contain", display: "block" }}
+      />
+    );
+  }
+
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
       <defs>

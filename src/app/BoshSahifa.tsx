@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Card, Btn, Icon, EmptyState, Badge, StatusDot } from "../shared/ui.tsx";
+import { Card, Btn, Icon, EmptyState, Badge, StatusDot, Logo } from "../shared/ui.tsx";
 import { useProfilStore } from "../modules/profile/store.ts";
 import { useStudioStore } from "../studio/store.ts";
 import { loyihaOchish } from "../studio/lib/loyiha.ts";
@@ -164,7 +164,30 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
 
   return (
     <div className="space-y-4">
-      {/* Yuqori chiziq: tablar + install */}
+      {/* Brend bloki */}
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-line/70 bg-gradient-to-r from-white to-surface px-6 py-5 shadow-apple">
+        <Logo size={56} />
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-[26px]">
+            ATELIER.OS
+          </h1>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-mute">
+            Kiyim lekalo dizayni · ishlab chiqarishga topshirish · AI sifat nazorati
+          </p>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <Btn onClick={yangiLoyiha}>
+            <Icon name="plus" className="h-4 w-4" /> Yangi loyiha
+          </Btn>
+          {install && (
+            <Btn variant="dark" onClick={dasturOrnat}>
+              <Icon name="download" className="h-4 w-4" /> Dasturni o'rnatish
+            </Btn>
+          )}
+        </div>
+      </div>
+
+      {/* Yuqori chiziq: tablar + profil */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-full border border-line bg-surface p-1">
           {([["ish", "Ish"], ["organish", "O'rganish"]] as [Tab, string][]).map(([id, nom]) => (
@@ -178,11 +201,6 @@ export function BoshSahifa({ sahifaOchish, xabarKor }: Props) {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          {install && (
-            <Btn size="sm" variant="dark" onClick={dasturOrnat}>
-              <Icon name="download" className="h-3.5 w-3.5" /> Dasturni o'rnatish
-            </Btn>
-          )}
           <div className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5">
             <span className="flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold text-white"
               style={{ background: avatarRang }}>
