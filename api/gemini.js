@@ -15,7 +15,7 @@
 /* GEMINI_BASE_URL — ixtiyoriy: hackathon/gateway bo'lsa shu yerga yoziladi.
    Bo'sh bo'lsa — Google'ning rasmiy endpointi. */
 const GEMINI_API = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/models";
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 const IZIN_MANBALAR = new Set([
   "https://osatelier.vercel.app",

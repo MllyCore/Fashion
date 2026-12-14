@@ -90,7 +90,7 @@ function aiProxy(mode: string): Plugin {
               res.end(JSON.stringify({ error: "Bo'sh matn" }));
               return;
             }
-            const model = env.GEMINI_MODEL || "gemini-2.0-flash";
+            const model = env.GEMINI_MODEL || "gemini-2.5-flash";
             const base = env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/models";
             const javob = await fetch(
               `${base}/${model}:generateContent?key=${encodeURIComponent(kalit)}`,
