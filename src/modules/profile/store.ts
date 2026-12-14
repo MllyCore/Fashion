@@ -74,6 +74,8 @@ interface ProfilHolat {
   shahar: string;
   kasb: string;
   tajribaYil: number;
+  /** Dizayner ID kartasi — ish yuborishda muhrlanadi (ATL-DES-XXXX) */
+  dizaynerId: string;
 
   /* ── Ko'nikmalar / tajriba / sertifikatlar ── */
   konikmalar: Konikma[];
@@ -133,6 +135,7 @@ export const useProfilStore = create<ProfilHolat>()(
       bio: "Kiyim dizayneri · 3D CAD mutaxassisi. CLO 3D va Lectra bilan ishlagan.",
       shahar: "Toshkent",
       kasb: "Katta kiyim dizayneri",
+      dizaynerId: `ATL-DES-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
       tajribaYil: 6,
 
       konikmalar: [

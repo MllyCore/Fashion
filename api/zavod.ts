@@ -1,87 +1,90 @@
 /**
- * ATELIER.OS — Zavod proxy (Vercel Serverless)
- * =============================================
+ * ATELIER.OS — Zavod proxy (Vercel Function)
+ * ==========================================
+ *
+ * MANZIL: `https://54-206-19-175.sslip.io/api/v1/jobs`
+ * ------------------------------------------------
+ * Factory Ops intake endpoint. `FACTORY_URL` env bilan almashtirish
+ * mumkin, lekin **sozlanmasa ham ishlaydi** — quyidagi standart manzil.
  *
  * NEGA PROXY KERAK
  * ----------------
- * Zavod API kaliti (`FACTORY_API_KEY`) — **maxfiy**. Uni brauzerga
- * yuborib bo'lmaydi: `VITE_` prefiksli har qanday qiymat build vaqtida
- * JS bundle ichiga yoziladi va har kim ko'ra oladi.
+ * `FACTORY_API_KEY` (`atk_…`) — maxfiy. `VITE_` prefiksli qiymat build
+ * vaqtida JS bundle ichiga yoziladi va har kim ko'ra oladi. Shuning uchun:
  *
- * Shuning uchun zanjir shunday:
+ *   Brauzer ──POST /api/zavod──▶ Vercel Function ──X-API-Key──▶ Factory Ops
+ *   (kalit yo'q)                 (kalit shu yerda)
  *
- *   Brauzer ──POST /api/zavod──▶ Vercel Function ──▶ Zavod API
- *   (token yo'q)                 (kalit shu yerda)   (kalit bilan)
+ * Brauzer kalitni hech qachon ko'rmaydi. Zavodda CORS ham yo'q —
+ * shuning uchun brauzer to'g'ridan-to'g'ri yubora olmaydi.
  *
- * Brauzer hech qachon kalitni ko'rmaydi.
+ * PROTOKOL (docs/FACTORY_OPS_INTEGRATION.md)
+ * ------------------------------------------
+ *   multipart/form-data — FAQAT fayl qismlari:
+ *     job · preview · cut · source · thumbnail
+ *   Tekshirish: API key (401) → job JSON (422) → job qoidalari (422)
+ *   → preview+cut (422) → format (422) → hajm 50 MB (413)
+ *   → kvota 500 MB (507) → takroriy versiya (200 + ogohlantirish)
  *
- * ENV (Vercel Dashboard → Environment Variables)
- * ----------------------------------------------
- *   FACTORY_URL        — zavod API manzili (majburiy)
- *   FACTORY_API_KEY    — maxfiy kalit (ixtiyoriy, Bearer sifatida)
- *   FACTORY_PATH       — qo'shimcha yo'l (default: /patterns/submit)
- *
- * Agar `FACTORY_URL` bo'sh bo'lsa — funksiya `{ demo: true }` qaytaradi
- * va UI demo rejimni ko'rsatadi. Ya'ni noto'g'ri konfiguratsiya
- * foydalanuvchini chalg'itmaydi.
+ * ENV
+ * ---
+ *   FACTORY_API_KEY   — majburiy (atk_…), faqat serverda
+ *   FACTORY_URL       — ixtiyoriy, default https://54-206-19-175.sslip.io
+ *   FACTORY_PATH      — ixtiyoriy, default /api/v1/jobs
  */
 
-/* ─────────────────── Turlar ─────────────────── */
+/* ─────────────────── Konfiguratsiya ─────────────────── */
 
-interface ZavodJavob {
-  ok: boolean;
-  demo?: boolean;
-  sabab?: string;
-  orderId?: string;
-  message?: string;
-  httpStatus?: number;
-  detail?: string;
+const STANDART_URL = "https://54-206-19-175.sslip.io";
+const STANDART_YOL = "/api/v1/jobs";
+
+/** Server FAQAT shu qism nomlarini qabul qiladi */
+const RUXSAT_ETILGAN = new Set(["job", "preview", "cut", "source", "thumbnail"]);
+
+interface Konfig {
+  url: string;
+  yol: string;
+  kalit: string;
+  bor: boolean;
 }
 
-/* ─────────────────── Yordamchi ─────────────────── */
-
-/** Env dan konfiguratsiya */
-function konfiguratsiya() {
-  const url = (process.env.FACTORY_URL ?? "").trim().replace(/\/+$/, "");
+function konfiguratsiya(): Konfig {
+  const url = ((process.env.FACTORY_URL ?? "") || STANDART_URL).trim().replace(/\/+$/, "");
+  const yolRaw = ((process.env.FACTORY_PATH ?? "") || STANDART_YOL).trim();
   const kalit = (process.env.FACTORY_API_KEY ?? "").trim();
-  const yol = (process.env.FACTORY_PATH ?? "/patterns/submit").trim();
   return {
     url,
+    yol: yolRaw.startsWith("/") ? yolRaw : `/${yolRaw}`,
     kalit,
-    yol: yol.startsWith("/") ? yol : `/${yol}`,
-    bor: url.length > 0,
+    bor: kalit.length > 0,
   };
 }
 
-/** JSON javob */
-function javob(data: ZavodJavob, status = 200): Response {
+function javob(data: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "no-store",
-    },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 
 /* ─────────────────── Handler ─────────────────── */
 
 export default async function handler(request: Request): Promise<Response> {
-  /* Faqat POST */
   if (request.method !== "POST") {
-    return javob({ ok: false, sabab: "Faqat POST ruxsat etilgan" }, 405);
+    return javob({ ok: false, error: "Faqat POST ruxsat etilgan" }, 405);
   }
 
   const k = konfiguratsiya();
 
-  /* ── Env yo'q — demo ── */
+  /* ── Kalit yo'q — demo ── */
   if (!k.bor) {
     return javob({
       ok: false,
       demo: true,
       sabab:
-        "FACTORY_URL sozlanmagan. Vercel → Settings → Environment Variables ga qo'shing. " +
-        "DXF fayl lokal yuklab olinadi — zavodga yuborilmadi.",
+        "FACTORY_API_KEY sozlanmagan. Vercel → Settings → Environment Variables ga qo'shing. " +
+        "Paket lokal yuklab olinadi — zavodga yuborilmadi.",
+      manzil: `${k.url}${k.yol}`,
     });
   }
 
@@ -90,68 +93,117 @@ export default async function handler(request: Request): Promise<Response> {
   try {
     forma = await request.formData();
   } catch {
-    return javob({ ok: false, sabab: "So'rov form-data emas" }, 400);
+    return javob({ ok: false, error: "So'rov form-data emas" }, 400);
   }
 
-  const dxf = forma.get("dxf");
-  if (!dxf) {
-    return javob({ ok: false, sabab: "`dxf` fayl yo'q" }, 400);
+  /* ── Qismlarni filtrlash: faqat ruxsat etilgan fayllar ──
+     Bu SSRF/noto'g'ri maydon yuborishning oldini oladi va
+     server tomonidagi `additionalProperties:false` ni buzmaydi. */
+  const yuboriladi = new FormData();
+  let jami = 0;
+  const nomlar: string[] = [];
+
+  for (const [nom, qiymat] of forma.entries()) {
+    if (typeof qiymat === "string") continue; // matn maydoni YO'Q
+    if (!RUXSAT_ETILGAN.has(nom)) continue;
+    yuboriladi.append(nom, qiymat, (qiymat as File).name || nom);
+    jami += qiymat.size;
+    nomlar.push(nom);
+  }
+
+  if (nomlar.length === 0) {
+    return javob(
+      { ok: false, error: "Fayl qismlari yo'q. Kerak: job, preview, cut" },
+      400,
+    );
+  }
+
+  /* Majburiy uchtasi */
+  const yetishmaydi = ["job", "preview", "cut"].filter((n) => !nomlar.includes(n));
+  if (yetishmaydi.length) {
+    return javob(
+      { ok: false, error: `Majburiy qismlar yetishmaydi: ${yetishmaydi.join(", ")}` },
+      400,
+    );
   }
 
   /* ── Zavodga yuborish ── */
   const nazorat = new AbortController();
-  const taymer = setTimeout(() => nazorat.abort(), 25000);
+  const taymer = setTimeout(() => nazorat.abort(), 45000);
 
   try {
-    const sarlavhalar: Record<string, string> = {};
-    if (k.kalit) sarlavhalar.Authorization = `Bearer ${k.kalit}`;
+    const sarlavhalar: Record<string, string> = {
+      "X-API-Key": k.kalit,
+      Accept: "application/json",
+    };
+
+    /* Dizayner va bo'lim — brauzerdan (ixtiyoriy) */
+    const dizayner = request.headers.get("x-designer-id");
+    const bolim = request.headers.get("x-department");
+    if (dizayner) sarlavhalar["X-Designer-Id"] = dizayner.slice(0, 80);
+    if (bolim) sarlavhalar["X-Department"] = bolim.slice(0, 60);
 
     const javobZavod = await fetch(`${k.url}${k.yol}`, {
       method: "POST",
-      body: forma,
+      body: yuboriladi,
       headers: sarlavhalar,
       signal: nazorat.signal,
     });
 
+    const matn = await javobZavod.text().catch(() => "");
+
+    /* ── Xato ── */
     if (!javobZavod.ok) {
-      const matn = await javobZavod.text().catch(() => "");
-      return javob({
-        ok: false,
-        sabab: `Zavod HTTP ${javobZavod.status}`,
-        httpStatus: javobZavod.status,
-        detail: matn.slice(0, 800),
-      }, 502);
+      return javob(
+        {
+          ok: false,
+          error: `Factory Ops HTTP ${javobZavod.status}`,
+          httpStatus: javobZavod.status,
+          detail: matn.slice(0, 800),
+          manzil: `${k.url}${k.yol}`,
+        },
+        javobZavod.status === 413 ? 413 : 502,
+      );
     }
 
-    /* Zavod javobi — matn yoki JSON bo'lishi mumkin */
-    const matn = await javobZavod.text().catch(() => "");
-    let malumot: { orderId?: string; status?: string; message?: string } = {};
+    /* ── Muvaffaqiyat — JobReceipt ── */
+    let malumot: Record<string, unknown> = {};
     try {
       malumot = JSON.parse(matn);
     } catch {
-      malumot = { message: matn.slice(0, 300) };
+      malumot = { xabar: matn.slice(0, 300) };
     }
 
     return javob({
       ok: true,
-      orderId: malumot.orderId,
-      message: malumot.message ?? "Zavod qabul qildi",
+      id: malumot.id ?? null,
+      holat: malumot.holat ?? "yangi",
+      qabul: malumot.qabul ?? null,
+      fayllar: malumot.files ?? [],
+      ogohlantirish: malumot.ogohlantirish ?? [],
       httpStatus: javobZavod.status,
+      manzil: `${k.url}${k.yol}`,
+      yuborilganQismlar: nomlar,
+      hajmBayt: jami,
     });
   } catch (xato) {
     const sabab = xato instanceof Error ? xato.message : String(xato);
     const timeout = sabab.toLowerCase().includes("abort");
-    return javob({
-      ok: false,
-      sabab: timeout
-        ? "Zavod 25 sekundda javob bermadi"
-        : "Zavodga ulanib bo'lmadi",
-      detail: sabab.slice(0, 300),
-    }, 504);
+    return javob(
+      {
+        ok: false,
+        error: timeout
+          ? "Factory Ops 45 sekundda javob bermadi"
+          : "Factory Ops ga ulanib bo'lmadi",
+        detail: sabab.slice(0, 300),
+        manzil: `${k.url}${k.yol}`,
+      },
+      504,
+    );
   } finally {
     clearTimeout(taymer);
   }
 }
 
-/** Vercel Edge/Node runtime uchun konfiguratsiya */
-export const config = { runtime: "edge" };
+/** Node.js runtime — FormData va fetch to'liq qo'llab-quvvatlanadi */
+export const config = { runtime: "nodejs" };

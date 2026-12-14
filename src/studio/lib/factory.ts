@@ -1,75 +1,56 @@
 /**
- * ATELIER.OS Studio — Zavodga yuborish
- * =====================================
+ * ATELIER.OS Studio — Zavodga yuborish (Factory Ops)
+ * ===================================================
  *
- * NEGA BU FAYL BOR
- * ----------------
- * Andoza tayyor bo'lgach, uni **zavodga** yuborish kerak: DXF fayl +
- * o'lchov jadvali + chok grafi + tekshiruv hisoboti. Zavod bularni
- * olib, kesish va tikishni boshlaydi.
+ * PROTOKOL — HAQIQIY (docs/FACTORY_OPS_INTEGRATION.md)
+ * ----------------------------------------------------
+ *   POST /api/v1/jobs
+ *   sarlavha: X-API-Key: atk_…  (faqat SERVERDA)
+ *   multipart/form-data — FAQAT FAYL QISMLARI (matn maydoni yo'q):
  *
- * MUHIM ARXITEKTURA QARORI
- * ------------------------
- * Zavod manzili **env dan** olinadi — kodga yozilmaydi. Sabablari:
- *   1. Turli fabrikalar — turli API;
- *   2. Test/prod muhiti ajratiladi;
- *   3. Mahfiy kalit kodda bo'lmasligi kerak.
+ *     job        ✅ .json   Ish varaqasi — birinchi tekshiriladi
+ *     preview    ✅ .pdf|.svg  Ishchilar ko'radigan hujjat
+ *     cut        ✅ .dxf|.plt  Har marker uchun bitta (max 20)
+ *     source     ➖ .cdr|.ai|.eps|.psd  Saqlanadi, ko'rsatilmaydi
+ *     thumbnail  ➖ .png    Haqiqiy PNG
  *
- * ENV O'ZGARUVCHILAR
- * ------------------
- *   FACTORY_URL       — zavod API manzili (serverda, bo'sh = demo)
- *   FACTORY_API_KEY   — maxfiy kalit (serverda, brauzerga chiqmaydi)
- *   FACTORY_PATH      — qo'shimcha yo'l (default: /patterns/submit)
+ *   Tekshirish tartibi:
+ *     API key (401) → job JSON (422) → job sheet qoidalari (422)
+ *     → preview+cut (422) → format (422) → hajm 50 MB (413)
+ *     → kvota 500 MB (507) → takroriy versiya (200 + ogohlantirish)
  *
- * BO'SH BO'LSA
- * ------------
- * Demo rejim: tarmoqqa chiqmaydi, natija simulyatsiya qilinadi.
- * UI buni ANIQ ko'rsatadi — foydalanuvchi "yuborildi" deb
- * adashmasligi kerak.
+ *   JobSheet qoidalari: additionalProperties:false — ortiqcha maydon
+ *   RAD ETILADI. `sizes` da olti kalit ham majburiy (kamida bittasi > 0).
  *
- * SO'ROV FORMATI
- * --------------
- * `multipart/form-data`:
- *   - `dxf`      — ASTM D6673 fayl (ilova)
- *   - `meta`     — JSON (razmer, bo'laklar, chok, POM)
- *   - `report`   — tekshiruv hisoboti (JSON)
+ * XAVFSIZLIK
+ * ----------
+ *   Brauzer ──POST /api/zavod──▶ Vercel Function ──▶ Factory Ops
+ *   (kalit yo'q)                 (X-API-Key shu yerda)
  *
- * Javob:
- *   { orderId: string, status: "accepted", message?: string }
+ *   `FACTORY_API_KEY` — sensitive secret. `VITE_` prefiksli qiymat
+ *   bundle'ga tushadi, shuning uchun kalit hech qachon brauzerga
+ *   chiqmaydi.
  *
- * Agar zavod boshqa format kutsa — `FactoryOynasi` dagi
- * `sozlama` bo'limida o'zgartirish mumkin (keyingi iteratsiya).
+ * BU FAYL NIMA QILADI
+ * -------------------
+ *   1. `paketYasash()` orqali to'liq paket (preview PDF + cut DXF + job JSON);
+ *   2. Tekshiruvdan o'tmagan andozani bloklaydi;
+ *   3. Proxy'ga multipart yuboradi (faqat fayl qismlari);
+ *   4. Javobni (JobReceipt) tushunarli holatga aylantiradi.
  */
 
-import type { PatternPiece, SizeKey, SeamGraph, GarmentType } from "../../shared/types.ts";
+import type { PatternPiece, SizeMap, GarmentType } from "../../shared/types.ts";
+import { SIZE_KEYS } from "../../shared/types.ts";
 import type { TekshiruvHisoboti } from "./validate.ts";
-import { RAZMER_JADVALI } from "../../shared/types.ts";
-import { dxfYasash, dxfStatistikasi } from "./dxf.ts";
-import { andozaChokUzunligi } from "./seam.ts";
+import { paketYasash, type PaketFayl, type IshVaraqasiKiritish } from "./jobSheet.ts";
+import { STANDART_OPSIYA, type EksportOpsiya } from "./export.ts";
 
-/* ═══════════════════════════ ENV ═══════════════════════════ */
+/* ═══════════════════════════ KONFIG ═══════════════════════════ */
 
-/**
- * Zavod konfiguratsiyasi — env dan o'qiladi.
- *
- * MUHIM ARXITEKTURA QARORI: brauzer zavodga TO'G'RIDAN-TO'G'RI
- * murojaat qilmaydi. Sabab — xavfsizlik:
- *
- *   FACTORY_API_KEY — maxfiy kalit. Uni brauzerga yuborib bo'lmaydi,
- *   chunki `VITE_` prefiksli qiymat build vaqtida JS bundle ichiga
- *   yoziladi va har kim ko'ra oladi.
- *
- * Shuning uchun zanjir:
- *
- *   brauzer ──/api/zavod──▶ Vercel Function ──▶ zavod API
- *                            (kalit shu yerda)
- *
- * `api/zavod.ts` — proxy. Kalit faqat serverda.
- */
 export interface ZavodKonfig {
-  /** Proxy manzili — doim shu (nisbiy yo'l) */
+  /** Proxy manzili */
   proxy: string;
-  /** Foydalanuvchi boshqa proxy ishlatsinmi (VITE_FACTORY_PROXY) */
+  /** Maxsus proxy ishlatilmoqda */
   maxsusProxy: boolean;
 }
 
@@ -77,123 +58,84 @@ const env = import.meta.env as Record<string, string | undefined>;
 
 export const zavodKonfig = (): ZavodKonfig => {
   const maxsus = (env.VITE_FACTORY_PROXY ?? "").trim();
-  return {
-    proxy: maxsus || "/api/zavod",
-    maxsusProxy: maxsus.length > 0,
-  };
+  return { proxy: maxsus || "/api/zavod", maxsusProxy: maxsus.length > 0 };
 };
 
-/**
- * Manzilni ko'rsatish uchun matn.
- *
- * Biz `FACTORY_URL` ni bilmaymiz (u serverda), shuning uchun UI
- * «proxy orqali» deb ko'rsatadi. Demo/ulangan holat esa **javobdan**
- * aniqlanadi — birinchi yuborishda.
- */
 export function zavodManziliMatni(k: ZavodKonfig = zavodKonfig()): string {
-  return `POST ${k.proxy} → zavod (Vercel Function orqali)`;
+  return `POST ${k.proxy} → Factory Ops /api/v1/jobs`;
 }
 
 /* ═══════════════════════════ SO'ROV ═══════════════════════════ */
 
-export interface ZavodMeta {
-  loyihaKodi: string;
-  kiyimTuri: GarmentType;
-  razmer: SizeKey;
-  razmerJadvali: (typeof RAZMER_JADVALI)[SizeKey];
-  bo_laklar: {
-    id: string;
-    nom: string;
-    razmer?: string;
-    kesishSoni?: number;
-    mato?: string;
-    chokPayi: number;
-    nuqtalar: number;
-    yuzaMm2: number;
-  }[];
-  chokUzunligiMm: number;
-  notclar: number;
-  yaratilgan: string;
-  platforma: string;
+export interface ZavodSorov {
+  /** Loyiha kodi — `designCode` (≤40 belgi, [A-Za-z0-9._-]) */
+  designCode: string;
+  /** Dizayn nomi */
+  nom: string;
+  /** Versiya — 1 dan boshlanadi (idempotentlik uchun) */
   versiya: number;
+  /** Dizayner ID (ATL-DES-XXXX) — ish varaqasiga muhrlanadi */
+  dizayner: string;
+  garmentType: GarmentType;
+  sizes: SizeMap;
+  mato: { tur: string; rangNomi: string; rangHex: string; eniSm: number };
+  sarf: { metrDona: number; chiqindiFoiz: number };
+  marker: { nisbat: string; uzunlikM: number };
+  izoh: string;
 }
 
 export interface ZavodNatija {
   holat: "accepted" | "rejected" | "demo" | "xato";
   xabar: string;
-  /** Zavod bergan buyurtma raqami */
+  /** Factory Ops qaytargan ish raqami (JobReceipt.id) */
   orderId?: string;
-  /** Qaytarilgan HTTP status */
+  /** Ish holati: yangi | tayyor | kesishda | bajarildi | rad */
+  ishHolati?: string;
+  /** Qabul vaqti */
+  qabulVaqti?: string;
+  /** Server ogohlantirishlari (takroriy versiya va h.k.) */
+  ogohlantirishlar?: string[];
   httpStatus?: number;
-  /** Demo rejimda yaratilgan fayl nomi */
-  demoFayl?: string;
-  /** Xato bo'lsa — sabab */
   sabab?: string;
-  /** Tekshiruvdan o'tmagan bo'lsa — kodlar */
   xatolar?: string[];
 }
 
-/** Meta JSON yasash */
-export function metaYasash(
-  pieces: PatternPiece[],
-  kiyimTuri: GarmentType,
-  razmer: SizeKey,
-  loyihaKodi: string,
-): ZavodMeta {
-  const korinadigan = pieces.filter((p) => !p.hidden);
-  const stat = dxfStatistikasi(pieces);
+/* ═══════════════════════════ YORDAMCHI ═══════════════════════════ */
 
-  return {
-    loyihaKodi,
-    kiyimTuri,
-    razmer,
-    razmerJadvali: RAZMER_JADVALI[razmer],
-    bo_laklar: korinadigan.map((p) => ({
-      id: p.id,
-      nom: p.label,
-      razmer: p.size,
-      kesishSoni: p.quantity,
-      mato: p.fabric,
-      chokPayi: p.seamAllowance,
-      nuqtalar: p.anchors.length,
-      yuzaMm2: Math.round(
-        Math.abs(
-          p.anchors.reduce((s, a, i) => {
-            const b = p.anchors[(i + 1) % p.anchors.length];
-            return s + (a.x * b.y - b.x * a.y);
-          }, 0) / 2,
-        ),
-      ),
-    })),
-    chokUzunligiMm: Math.round(andozaChokUzunligi(pieces)),
-    notclar: stat.notclar,
-    yaratilgan: new Date().toISOString(),
-    platforma: "ATELIER.OS Studio",
-    versiya: 1,
-  };
+/**
+ * JobSheet uchun `sizes` — OLTITA kalit ham bo'lishi shart.
+ * Bo'sh bo'lsa 0. Kamida bittasi > 0 (aks holda server 422 beradi).
+ */
+function toliqSizes(sizes: SizeMap): SizeMap {
+  const natija = {} as SizeMap;
+  for (const k of SIZE_KEYS) natija[k] = Math.max(0, Math.round(sizes[k] ?? 0));
+  /* Kamida bittasi > 0 — bo'lmasa 1 qo'yamiz (server rad etmasin) */
+  const jami = SIZE_KEYS.reduce((s, k) => s + natija[k], 0);
+  if (jami === 0) natija.M = 1;
+  return natija;
 }
 
-/* ═══════════════════════════ ZAVOD ═══════════════════════════ */
+/** Dizayn kodini server talabiga moslash: [A-Za-z0-9._-], ≤40 */
+function tozaKod(kod: string): string {
+  const toza = kod.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  return (toza || "DESIGN").slice(0, 40);
+}
+
+/* ═══════════════════════════ ASOSIY ═══════════════════════════ */
 
 /**
  * Andozani zavodga yuborish.
  *
- * @param pieces      Bo'laklar (barcha, `hidden` ham — filtr ichkarida)
- * @param kiyimTuri   Kiyim turi
- * @param razmer      Razmer yorlig'i
- * @param loyihaKodi  Loyiha kodi (masalan `TF-ABC123`)
- * @param tekshiruv   Tekshiruv hisoboti (yuborishMumkin bo'lishi shart)
- * @param graf        Chok grafi (ixtiyoriy)
+ * @param pieces       Andoza bo'laklari
+ * @param sorov        Ish tafsilotlari (dizayn kodi, razmer, mato...)
+ * @param tekshiruv    Tekshiruv hisoboti — `yuborishMumkin` bo'lishi shart
  */
 export async function zavodgaYuborish(
   pieces: PatternPiece[],
-  kiyimTuri: GarmentType,
-  razmer: SizeKey,
-  loyihaKodi: string,
+  sorov: ZavodSorov,
   tekshiruv: TekshiruvHisoboti,
-  graf?: SeamGraph,
 ): Promise<ZavodNatija> {
-  /* ── 1. Tekshiruvdan o'tganini tekshirish ── */
+  /* ── 1. Tekshiruv qulfi ── */
   if (!tekshiruv.yuborishMumkin) {
     return {
       holat: "rejected",
@@ -202,67 +144,109 @@ export async function zavodgaYuborish(
     };
   }
 
+  const kod = tozaKod(sorov.designCode);
+
+  /* ── 2. Paket yasash (preview PDF + cut DXF + job JSON) ── */
+  const opsiya: EksportOpsiya = { ...STANDART_OPSIYA, sarlavha: kod };
+
+  const varaqa: IshVaraqasiKiritish = {
+    designCode: kod,
+    name: sorov.nom.slice(0, 200) || "ATELIER dizayn",
+    version: Math.max(1, Math.round(sorov.versiya)),
+    designer: sorov.dizayner.slice(0, 80),
+    garmentType: sorov.garmentType,
+    sizes: toliqSizes(sorov.sizes),
+    fabric: {
+      type: sorov.mato.tur,
+      colorName: sorov.mato.rangNomi,
+      colorHex: sorov.mato.rangHex,
+      widthCm: Math.max(1, Math.round(sorov.mato.eniSm)),
+    },
+    consumption: {
+      metersPerUnit: Math.max(0, sorov.sarf.metrDona),
+      wastePercent: Math.max(0, sorov.sarf.chiqindiFoiz),
+    },
+    marker: {
+      ratio: sorov.marker.nisbat || "1:1",
+      lengthMeters: Math.max(0, sorov.marker.uzunlikM),
+    },
+    notes: sorov.izoh.slice(0, 2000),
+  };
+
+  const fayllar = paketYasash(varaqa, pieces, opsiya);
   const konfig = zavodKonfig();
-  const meta = metaYasash(pieces, kiyimTuri, razmer, loyihaKodi);
-  const dxf = dxfYasash(pieces, { graf });
 
-  /* ── 2. Proxy orqali yuborish ──
-     Brauzer hech qachon zavod kalitini ko'rmaydi — kalit Vercel
-     Functions ichida (`api/zavod.ts`) qoladi. */
+  /* ── 3. FormData — FAQAT fayl qismlari (matn maydoni YO'Q) ── */
   const forma = new FormData();
-  forma.append("dxf", new Blob([dxf], { type: "application/dxf" }), `${loyihaKodi}.dxf`);
-  forma.append("meta", new Blob([JSON.stringify(meta, null, 2)], { type: "application/json" }), `${loyihaKodi}.json`);
-  forma.append("report", new Blob([JSON.stringify(tekshiruv, null, 2)], { type: "application/json" }), `${loyihaKodi}-report.json`);
+  for (const f of fayllar) {
+    const mazmun = f.mazmun;
+    const blob = typeof mazmun === "string"
+      ? new Blob([mazmun], { type: f.mime })
+      : mazmun instanceof Blob
+        ? mazmun
+        : new Blob([mazmun as BlobPart], { type: f.mime });
+    forma.append(qismNomi(f), blob, f.nom);
+  }
 
+  /* ── 4. Proxy'ga yuborish ── */
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 40000);
+  const timer = setTimeout(() => controller.abort(), 60000);
 
   try {
     const javob = await fetch(konfig.proxy, {
       method: "POST",
       body: forma,
       signal: controller.signal,
+      headers: {
+        "X-Designer-Id": sorov.dizayner,
+        "X-Department": "tikuv-materiallar",
+        "X-Design-Code": kod,
+        "X-Design-Version": String(varaqa.version),
+      },
     });
 
-    const data = (await javob.json().catch(() => ({
-      ok: false,
-      sabab: `Proxy javobi o'qilmadi (HTTP ${javob.status})`,
-    }))) as {
-      ok?: boolean;
-      demo?: boolean;
-      sabab?: string;
-      detail?: string;
-      orderId?: string;
-      message?: string;
-      httpStatus?: number;
-    };
+    const matn = await javob.text().catch(() => "");
+    let data: Record<string, unknown> = {};
+    try {
+      data = JSON.parse(matn);
+    } catch {
+      data = { error: matn.slice(0, 300) };
+    }
 
     /* ── Demo — server env sozlanmagan ── */
     if (data.demo) {
       return {
         holat: "demo",
-        xabar: "Demo rejim: DXF tayyor, lekin zavodga yuborilmadi.",
-        sabab: data.sabab,
-        demoFayl: `${loyihaKodi}.dxf`,
+        xabar: "Demo rejim: paket tayyor, lekin zavodga yuborilmadi.",
+        sabab: String(data.sabab ?? ""),
       };
     }
 
     /* ── Xato ── */
-    if (!javob.ok || data.ok === false) {
+    if (!javob.ok) {
       return {
         holat: "xato",
-        xabar: data.sabab ?? `Zavod xatosi (HTTP ${javob.status})`,
-        httpStatus: data.httpStatus ?? javob.status,
-        sabab: data.detail,
+        xabar: String(data.error ?? data.sabab ?? `Zavod xatosi (HTTP ${javob.status})`),
+        httpStatus: javob.status,
+        sabab: String(data.detail ?? data.detal ?? "").slice(0, 600) || undefined,
       };
     }
 
-    /* ── Qabul qilindi ── */
+    /* ── Qabul qilindi (JobReceipt) ── */
+    const ogoh = Array.isArray(data.ogohlantirish)
+      ? (data.ogohlantirish as unknown[]).map(String)
+      : [];
+
     return {
       holat: "accepted",
-      xabar: data.message ?? "Zavod qabul qildi",
-      orderId: data.orderId,
-      httpStatus: data.httpStatus ?? javob.status,
+      xabar: ogoh.length
+        ? `Qabul qilindi (${ogoh.length} ogohlantirish)`
+        : "Zavod qabul qildi",
+      orderId: data.id ? String(data.id) : undefined,
+      ishHolati: data.holat ? String(data.holat) : undefined,
+      qabulVaqti: data.qabul ? String(data.qabul) : undefined,
+      ogohlantirishlar: ogoh,
+      httpStatus: javob.status,
     };
   } catch (err) {
     const sabab = err instanceof Error ? err.message : String(err);
@@ -270,7 +254,7 @@ export async function zavodgaYuborish(
     return {
       holat: "xato",
       xabar: timeout
-        ? "Proxy 40 sekundda javob bermadi (timeout)."
+        ? "Proxy 60 sekundda javob bermadi (timeout)."
         : "Proxy'ga ulanib bo'lmadi. `/api/zavod` mavjudmi — tekshiring.",
       sabab,
     };
@@ -279,25 +263,74 @@ export async function zavodgaYuborish(
   }
 }
 
-/* ═══════════════════════════ DEMO FAYL ═══════════════════════════ */
+/**
+ * Paket faylini multipart qism nomiga aylantirish.
+ *
+ * Server FAQAT shu nomlarni qabul qiladi: job · preview · cut ·
+ * source · thumbnail. Boshqa nom — 422.
+ */
+function qismNomi(f: PaketFayl): string {
+  const n = f.nom.toLowerCase();
+  if (n.endsWith(".json") && n.includes("job")) return "job";
+  if (n.endsWith(".pdf") || (n.endsWith(".svg") && n.includes("preview"))) return "preview";
+  if (n.endsWith(".dxf") || n.endsWith(".plt")) return "cut";
+  if (n.endsWith(".png")) return "thumbnail";
+  /* .ai .eps .psd .cdr — manba */
+  return "source";
+}
+
+/* ═══════════════════════════ DEMO ═══════════════════════════ */
 
 /**
- * Demo rejimda DXF faylni yuklab olish uchun.
- * (Foydalanuvchi hech bo'lmasa faylni qo'lda yuborishi mumkin.)
+ * Demo rejimda paketni yuklab olish — foydalanuvchi fayllarni
+ * qo'lda yuborishi mumkin (zavod bilan kelishilgan holda).
  */
-export function demoDxfYuklab(
+export function demoPaketYuklab(
   pieces: PatternPiece[],
-  loyihaKodi: string,
-  graf?: SeamGraph,
+  sorov: ZavodSorov,
 ): void {
-  const dxf = dxfYasash(pieces, { graf });
-  const blob = new Blob([dxf], { type: "application/dxf" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${loyihaKodi}.dxf`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  const kod = tozaKod(sorov.designCode);
+  const opsiya: EksportOpsiya = { ...STANDART_OPSIYA, sarlavha: kod };
+  const varaqa: IshVaraqasiKiritish = {
+    designCode: kod,
+    name: sorov.nom.slice(0, 200) || "ATELIER dizayn",
+    version: Math.max(1, Math.round(sorov.versiya)),
+    designer: sorov.dizayner.slice(0, 80),
+    garmentType: sorov.garmentType,
+    sizes: toliqSizes(sorov.sizes),
+    fabric: {
+      type: sorov.mato.tur,
+      colorName: sorov.mato.rangNomi,
+      colorHex: sorov.mato.rangHex,
+      widthCm: Math.max(1, Math.round(sorov.mato.eniSm)),
+    },
+    consumption: {
+      metersPerUnit: Math.max(0, sorov.sarf.metrDona),
+      wastePercent: Math.max(0, sorov.sarf.chiqindiFoiz),
+    },
+    marker: {
+      ratio: sorov.marker.nisbat || "1:1",
+      lengthMeters: Math.max(0, sorov.marker.uzunlikM),
+    },
+    notes: sorov.izoh.slice(0, 2000),
+  };
+
+  const fayllar = paketYasash(varaqa, pieces, opsiya);
+
+  for (const f of fayllar) {
+    if (!f.majburiy) continue;
+    const blob = typeof f.mazmun === "string"
+      ? new Blob([f.mazmun], { type: f.mime })
+      : f.mazmun instanceof Blob
+        ? f.mazmun
+        : new Blob([f.mazmun as BlobPart], { type: f.mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = f.nom;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 }

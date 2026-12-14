@@ -27,6 +27,7 @@ import { ModelYaratish } from './components/ModelYaratish.tsx';
 import { UmumiyChizma } from './components/UmumiyChizma.tsx';
 import { TekshiruvPanel } from './components/TekshiruvPanel.tsx';
 import { ZavodOynasi } from './components/ZavodOynasi.tsx';
+import { AiYordamchi } from './components/AiYordamchi.tsx';
 import { QalamKuzatuvchi, qalamAniqlash, snapQil, QALAM_SOZLAMA } from './lib/stylus.ts';
 import { glbYukla, glbManzil, glbTayyorla, glbBalandlik, manekenUla, GLB_MODELLAR } from './lib/glb.ts';
 
@@ -2948,6 +2949,11 @@ export function Studio({
           matoNomi={store.fabricColorName}
         />
       )}
+
+      {/* AI yordamchi — suzuvchi panel.
+          Ikki qatlam: ekspert tizimi (lokal, doim ishlaydi) va
+          Gemini (server proxy orqali, faqat matn). */}
+      <AiYordamchi />
 
     </>
   );

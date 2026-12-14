@@ -246,6 +246,48 @@ export function bolakChekkalari(piece: PatternPiece): SeamEdge[] {
 }
 
 /**
+ * Bo'lak qaysi tomonga tegishli: `l` (chap), `r` (o'ng) yoki `null`.
+ *
+ * Chap va o'ng juftlar bir xil shaklga ega (oyna) — faqat oxirgi
+ * harfda farq qiladi: `sleeve_l` / `sleeve_r`, `cuff_l` / `cuff_r`.
+ * Chok faqat bir xil tomondagi bo'laklar orasida bo'lishi mumkin.
+ */
+function tarafBelgisi(id: string): "l" | "r" | null {
+  if (/[_-]l$/i.test(id)) return "l";
+  if (/[_-]r$/i.test(id)) return "r";
+  return null;
+}
+
+/**
+ * Bo'lak «juft» turkumi — bir xil shakl, faqat tomon bilan farq.
+ *
+ * `sleeve_l` va `sleeve_r` — BIR turkum (juft): ular bir-biri bilan
+ * tikilmaydi, chunki har biri o'z qo'ltig'iga boradi.
+ *
+ * `front_short_l` va `back_short_l` — TURLI turkum: ular bir xil
+ * tomonda (chap oyoq), lekin old va orqa — ya'ni tikiladi.
+ */
+function turkum(id: string): string {
+  /* Oxiridagi tomon belgisini olib tashlaymiz, qolgani — turkum */
+  return id.replace(/[_-][lr]$/i, "");
+}
+
+/**
+ * Bo'lak «old» yoki «orqa»mi — chok semantikasi uchun.
+ *
+ * Old panel ↔ orqa panel — **asosiy yon chok** (har kiyimda bor).
+ * Old ↔ old (front_l ↔ front_r) — faqat tugma yoqasi bo'lsa; muhim
+ * emas. Shuning uchun old↔orqa juftligi ustuvor, aks holda yonma-yon
+ * turgan front_l↔front_r birinchi bo'lib «band» qiladi va yon chok
+ * umuman topilmaydi (jaketda aynan shu bo'lgan).
+ */
+function qismBelgisi(id: string): "old" | "orqa" | null {
+  if (/^(front|old)/i.test(id) || /_old$/i.test(id)) return "old";
+  if (/^(back|orqa)/i.test(id) || /_orqa$/i.test(id)) return "orqa";
+  return null;
+}
+
+/**
  * Ikki nur (ray) orasidagi masofa — chekka markazlari orasidagi.
  * Ya'ni ikki chekka qanchalik yaqin joylashgan (bo'lak sahna'da).
  */
@@ -280,7 +322,13 @@ function chekkaMarkaziMasofasi(
  */
 export function avtoChokJuftlari(
   pieces: PatternPiece[],
-  radius = 400,
+  /**
+   * Qidiruv radiusi (mm). Yirik kiyim (jaket: 770 mm panel) uchun
+   * 900 mm kerak — chok juftligi yonma-yon panellar orasida bo'ladi.
+   * Ishonch chegarasi (0.55) va chap/o'ng qo'riqchi ortiqcha
+   * juftlarni filtrlaydi, shuning uchun katta radius xavfsiz.
+   */
+  radius = 600,
   minIshonch = 0.55,
 ): SeamPair[] {
   interface Nomzod {
@@ -298,6 +346,18 @@ export function avtoChokJuftlari(
       const p1 = pieces[i];
       const p2 = pieces[j];
       if (p1.hidden || p2.hidden) continue;
+
+      /* ── CHAP/O'NG QO'RIQCHI ──
+         Chap yeng O'NG yeng bilan, chap manjet O'NG manjet bilan
+         TIKILMAYDI: ular tananing ikki tomoni, chekkalari bir xil
+         uzunlikda bo'lsa ham geometrik juft emas. Ilgari avto-juftlash
+         aynan shu xatoni qilardi (cuff_l ↔ cuff_r, sleeve_l ↔ sleeve_r)
+         va E10 bloklardi. */
+      const t1 = tarafBelgisi(p1.id);
+      const t2 = tarafBelgisi(p2.id);
+      /* Bir xil turkumdagi qarama-qarshi tomonlar — juft EMAS.
+         Boshqa turkum (front_short ↔ back_short) — aynan tikiladi. */
+      if (t1 && t2 && t1 !== t2 && turkum(p1.id) === turkum(p2.id)) continue;
 
       const e1 = bolakChekkalari(p1);
       const e2 = bolakChekkalari(p2);
@@ -320,7 +380,17 @@ export function avtoChokJuftlari(
              Ikkalasi ham yaxshi bo'lsa — 1.0 ga yaqin. */
           const uzunlikIshonch = Math.max(0, 1 - farq / 0.08);   // 8% da 0
           const masofaIshonch = Math.max(0, 1 - masofa / radius);
-          const ishonch = uzunlikIshonch * 0.65 + masofaIshonch * 0.35;
+
+          /* OLD ↔ ORQA — asosiy yon chok. Geometrik yaqinlik ikkinchi
+             darajali: tanani o'rab turgan chok aynan shu juftlik. */
+          const q1 = qismBelgisi(p1.id);
+          const q2 = qismBelgisi(p2.id);
+          const asosiy = q1 && q2 && q1 !== q2 ? 0.08 : 0;
+
+          const ishonch = Math.min(
+            1,
+            uzunlikIshonch * 0.65 + masofaIshonch * 0.35 + asosiy,
+          );
 
           nomzodlar.push({ a, b, masofa, farq, ishonch });
         }
@@ -329,7 +399,12 @@ export function avtoChokJuftlari(
   }
 
   /* Eng yaxshi nomzodlarni tanlash — masofa + uzunlik farqi bo'yicha */
-  nomzodlar.sort((x, y) => (x.masofa + x.farq * 2000) - (y.masofa + y.farq * 2000));
+  /* Tartib: eng YUQORI ishonch birinchi.
+     Ilgari masofa asosiy mezon edi — natijada bir bo'lakning barcha
+     chekkalari band bo'lib, unga mos ikkinchi juft qolmaydi (jaketda
+     front_l ↔ back choki umuman topilmasdi). Ishonch esa uzunlik
+     mosligi + old↔orqa semantikasini hisobga oladi. */
+  nomzodlar.sort((x, y) => y.ishonch - x.ishonch || x.masofa - y.masofa);
 
   const ishlatilgan = new Set<string>();
   const juftlar: SeamPair[] = [];
@@ -339,18 +414,45 @@ export function avtoChokJuftlari(
     const kb = `${n.b.pieceId}:${n.b.a}-${n.b.b}`;
     if (ishlatilgan.has(ka) || ishlatilgan.has(kb)) continue;
 
+    /* ── BITTA BO'LAK, IKKI CHOK ──
+       Orqa panel O'RTA bo'lak: uning chap chekkasi chap old panelga,
+       o'ng chekkasi o'ng old panelga tikiladi. Ya'ni bitta bo'lak
+       bir nechta juftlikda qatnashishi MUMKIN — faqat bir xil
+       chekka ikki marta ishlatilmaydi.
+
+       Ilgari har bir juftlik ikkala chekani ham «band» qilardi va
+       jaketda front_l ↔ back choki umuman topilmasdi (`back` ning
+       chekkalari front_r bilan to'liq band bo'lardi). */
+
+
     /* Zaif taxminlarni umuman qo'shmaymiz — ular faqat shovqin.
        Foydalanuvchi kerak bo'lsa qo'lda juftlaydi. */
     if (n.ishonch < minIshonch) continue;
 
     ishlatilgan.add(ka);
     ishlatilgan.add(kb);
+    const la = chekkaUzunligi(
+      pieces.find((p) => p.id === n.a.pieceId)!,
+      n.a,
+    );
+    const lb = chekkaUzunligi(
+      pieces.find((p) => p.id === n.b.pieceId)!,
+      n.b,
+    );
     juftlar.push({
       id: `seam_${juftlar.length + 1}`,
       a: n.a,
       b: n.b,
       ease: 0,
-      tolerance: Math.max(3, Math.round(n.farq * 100)),
+      /* TOLERANCE — FAQAT EASE CHEGARASI (mm), foiz emas.
+         Ilgari `farq * 100` edi: 1.24% farq → 3 mm ruxsat, lekin
+         haqiqiy farq 4 mm → E10 xato berardi. Endi ruxsat chok
+         uzunligiga mutanosib: qisqa chekkada 3 mm, uzun chekkada
+         1% (322 mm → 3.2 mm) — sanoat normasiga mos. */
+      tolerance: Math.max(
+        3,
+        Math.ceil(Math.max(la, lb) * 0.01),
+      ),
       confidence: Math.round(n.ishonch * 100) / 100,
     });
   }

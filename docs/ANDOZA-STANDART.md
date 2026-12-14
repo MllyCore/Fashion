@@ -220,72 +220,84 @@ Status bar'da **`qalam ON/OFF`** tugmasi va **STYLUS** indikatori bor.
 
 ## 5. Zavodga yuborish
 
+**Qabul qiluvchi:** ATELIER.OS Factory Ops — `https://54-206-19-175.sslip.io`
+**Endpoint:** `POST /api/v1/jobs` · `X-API-Key: atk_…`
+
+### Protokol — FAQAT FAYL QISMLARI
+
+Server `multipart/form-data` qabul qiladi, **matn maydoni yo'q**:
+
+| Qism | Majburiy | Format | Izoh |
+|---|---|---|---|
+| `job` | ✅ | `.json` | Ish varaqasi — birinchi tekshiriladi |
+| `preview` | ✅ | `.pdf` / `.svg` | Ishchilar ko'radigan hujjat |
+| `cut` | ✅ | `.dxf` / `.plt` | Har marker uchun bitta (max 20) |
+| `source` | ➖ | `.cdr .ai .eps .psd` | Saqlanadi, ko'rsatilmaydi |
+| `thumbnail` | ➖ | `.png` | Haqiqiy PNG |
+
+**Tekshirish tartibi:** API key (401) → job JSON (422) → job qoidalari
+(422) → preview+cut borligi (422) → format (422) → hajm 50 MB (413)
+→ kvota 500 MB (507) → takroriy versiya (200 + ogohlantirish).
+
+**Idempotentlik:** `designCode` + `version` — takror yuborilsa yangi
+ish yaratilmaydi, mavjudi qaytadi.
+
+**Javob (JobReceipt):**
+
+```json
+{ "id": "ebe44d0f6e97", "holat": "yangi",
+  "qabul": "2026-12-13T19:03:57.050+00:00",
+  "files": [{"nom": "job.json", "tur": "job", "hajm": 650}],
+  "ogohlantirish": [] }
+```
+
+`holat`: `yangi` → `tayyor` → `kesishda` → `bajarildi` (yoki `rad`).
+
+### JobSheet qoidalari (qat'iy)
+
+- `additionalProperties: false` — **ortiqcha maydon rad etiladi**;
+- `sizes` da **olti kalit ham** majburiy (kamida bittasi > 0);
+- `designCode`: `^[A-Za-z0-9._-]+$`, ≤ 40 belgi;
+- `designer`: ≤ 80 belgi.
+
 ### Xavfsizlik arxitekturasi — NEGA PROXY
 
-Zavod API kaliti **maxfiy**. Uni brauzerga yuborib bo'lmaydi: `VITE_`
-prefiksli har qanday qiymat build vaqtida JS bundle ichiga yoziladi va
-har kim ko'ra oladi.
-
-Shuning uchun:
+Zavod API kaliti (`FACTORY_API_KEY`) **maxfiy**. `VITE_` prefiksli
+har qanday qiymat build vaqtida JS bundle ichiga yoziladi va har kim
+ko'ra oladi. Zavodda CORS ham yo'q — brauzer to'g'ridan-to'g'ri
+yubora olmaydi.
 
 ```
-Brauzer ──POST /api/zavod──▶ Vercel Function ──▶ Zavod API
-(kalit yo'q)                 (kalit shu yerda)   (Bearer kalit)
+Brauzer ──POST /api/zavod──▶ Vercel Function ──X-API-Key──▶ Factory Ops
+(kalit yo'q)                 (kalit shu yerda)              /api/v1/jobs
 ```
 
-Brauzer hech qachon kalitni ko'rmaydi. Proxy —
-`api/zavod.ts` (Vercel Edge Function).
+Proxy: `api/zavod.ts` (Node.js runtime). U faqat ruxsat etilgan qism
+nomlarini (`job` `preview` `cut` `source` `thumbnail`) o'tkazadi —
+matn maydonlari va notanish qismlar tashlab yuboriladi.
 
 ### Env o'zgaruvchilar (SERVER tomon)
 
 ```env
-FACTORY_URL=https://factory.example.com   # bo'sh = demo
-FACTORY_API_KEY=                          # maxfiy, brauzerga chiqmaydi
-FACTORY_PATH=/patterns/submit
+FACTORY_API_KEY=atk_…     # MAJBURIY, maxfiy
+# quyidagilar standart — faqat kerak bo'lsa:
+FACTORY_URL=https://54-206-19-175.sslip.io
+FACTORY_PATH=/api/v1/jobs
 ```
 
-**Diqqat:** bu o'zgaruvchilarda `VITE_` prefiksi **yo'q** — ataylab.
-Ular faqat serverless funksiya ichida o'qiladi.
+**Diqqat:** `VITE_` prefiksi **yo'q** — ataylab. Ular faqat
+serverless funksiya ichida o'qiladi. `FACTORY_URL` sozlanmasa ham
+yuqoridagi standart manzil ishlatiladi — ya'ni faqat kalit kerak.
 
-Ixtiyoriy: boshqa proxy ishlatish uchun `VITE_FACTORY_PROXY` (bu
-brauzerda ko'rinadi va faqat **manzil** — kalit emas).
+### Brauzer tomoni
 
-### Sozlash
+`src/studio/lib/factory.ts`:
 
-- **Vercel:** Settings → Environment Variables → qo'shing → Redeploy
-- **Lokal:** `vercel dev` bilan ishlaydi (Vite dev server proxy'ni
-  bilmaydi — bu normal, demo rejim ochiladi)
-
-### So'rov
-
-`POST /api/zavod` → `multipart/form-data`:
-
-| Maydon | Mazmun |
-|---|---|
-| `dxf` | ASTM D6673 fayl |
-| `meta` | JSON: razmer, bo'laklar, POM, chok uzunligi |
-| `report` | Tekshiruv hisoboti |
-
-**Proxy javobi:**
-
-```json
-{ "ok": true, "orderId": "ORD-123", "message": "Qabul qilindi", "httpStatus": 200 }
-```
-
-Xato bo'lsa: `{ ok: false, sabab, detail, httpStatus }`.
-Demo bo'lsa: `{ ok: false, demo: true, sabab: "FACTORY_URL sozlanmagan" }`.
-
-### Demo holati qanday aniqlanadi
-
-Brauzer env ni **ko'rmaydi** — shuning uchun demo/ulangan holat
-**javobdan** aniqlanadi:
-
-1. Foydalanuvchi «Zavodga yuborish» ni bosadi;
-2. Proxy `{ demo: true }` qaytarsa — UI demo rejimni ko'rsatadi va
-   DXF ni avtomatik yuklab beradi;
-3. `{ ok: true }` bo'lsa — `orderId` ko'rsatiladi.
-
-Bu ataylab shunday: UI hech qachon «yuborildi» deb yolg'on aytmaydi.
+- `paketYasash()` — `job.json` + `preview.pdf` + `marker.dxf` yasaydi;
+- `zavodgaYuborish()` — tekshiruvdan o'tmagan andozani **bloklaydi**;
+  FormData'ga faqat fayl qismlarini qo'shadi; `X-Designer-Id`,
+  `X-Department`, `X-Design-Code` sarlavhalarini yuboradi;
+- demo rejimda `demoPaketYuklab()` — paketni lokal yuklab beradi.
 
 ## 6. Razmer va o'lchov
 
@@ -349,3 +361,58 @@ qayta tekshiriladi. Bu keyingi bosqich.
 | `scripts/test-andoza-yadro.mjs` | 37 test |
 
 `npm run test:andoza-yadro` — yadro testlari.
+
+---
+
+## 6. AI yordamchi
+
+`src/studio/components/AiYordamchi.tsx` — suzuvchi panel, ikki qatlam:
+
+1. **Ekspert tizimi** (`aiBuyruq.ts` · `aiTahlil.ts` · `aiBashorat.ts` ·
+   `aiVaraqa.ts`) — sof lokal mantiq, tarmoqsiz ishlaydi. Tabiiy til
+   buyrug'ini tushunadi («yengni 20 mm qisqartir»), andozani tahlil
+   qiladi, sarf/tannarx bashorat qiladi.
+2. **LLM gateway** (`src/shared/ai.ts`) — lokal-first. Tashqi AI faqat
+   `localhost` / `10.x` / `192.168.x` / `.local` manzillarga ruxsat
+   etilgan (`manzilXavfsiz()`); bulut AI kod darajasida taqiqlangan.
+   Model topilmasa ekspert zaxirasi ishlaydi.
+
+**Gemini varianti** (`api/gemini.js`) — ixtiyoriy, server proxy orqali:
+- faqat POST, Origin allowlist (`osatelier.vercel.app`, `localhost:5173/4173`);
+- model `gemini-2.0-flash` (`GEMINI_MODEL` bilan almashtiriladi);
+- 2000 belgi limit, API kaliti faqat serverda;
+- kalit sozlanmagan bo'lsa 503 qaytaradi — ekspert tizimi ishlashda davom etadi.
+
+**Audit:** har so'rov localStorage'ga meta sifatida yoziladi (200 yozuv,
+matn saqlanmaydi).
+
+---
+
+## 7. Andozalar tekshiruvi — topilgan va tuzatilgan xatolar
+
+`andozaniTekshir()` barcha olti kiyim turida, XS–XXL razmerlarda
+o'tkazildi (36 kombinatsiya). Boshlang'ich holatda **12 bloklovchi
+xato** bor edi:
+
+| Xato | Kiyim | Sabab | Tuzatish |
+|---|---|---|---|
+| **E05** | `v_neck_sweater` | `vYoqa()` da 4-anchor `(0,0)` birinchi anchor bilan aynan bir xil → yopiq konturda nol uzunlikdagi segment → o'zini kesish | Takroriy anchor olib tashlandi (yopiq kontur birinchi nuqtani avtomatik ulaydi) |
+| **E10** | `shirt` | `tolerance = round(farq×100)` — foiz mm deb talqin qilindi: 1.24% farq → 3 mm ruxsat, haqiqiy farq 4 mm | `tolerance = max(3, ceil(uzunlik×1%))` — uzunlikka mutanosib |
+| **E10** | `shirt` | `cuff_l ↔ cuff_r`, `sleeve_l ↔ sleeve_r` — chap va o'ng juftlar bir-biriga tikilardi | Chap/o'ng qo'riqchi: bir turkumdagi qarama-qarshi tomonlar juftlanmaydi |
+| **juft=0** | `shorts_chain` | Short panellari 460 mm uzoqlikda, qidiruv radiusi 400 mm | Panellar yaqinlashtirildi; default radius 600 mm |
+| **juft=2** | `jacket` | `front_l ↔ back` choki topilmasdi: `back` `front_r` ga 173 mm, `front_l` ga 419 mm; greedy tanlov `back` chekkalarini band qilardi | Tartib: `front_l` · `back` · `front_r` (orqa panel — markaziy, ikki yonga tikiladi) + tartiblash ishonch bo'yicha |
+| **E12** | — | O'chirilgan (notch ixtiyoriy) | — |
+
+**Yakuniy natija (36 kombinatsiya):**
+
+| Kiyim | Ball | Xato | Juft |
+|---|---|---|---|
+| `tshirt` | 92–94 | 0 | 6 |
+| `shirt` | 94–96 | 0 | 5 |
+| `jacket` | 88 | 0 | 6 |
+| `v_neck_sweater` | 94–96 | 0 | 4 |
+| `evening_dress` | 98 | 0 | 5 |
+| `shorts_chain` | 96–98 | 0 | 14 |
+
+Barcha ogohlantirishlar (`E10?` `E11` `E13` `E22`) — maslahat
+xarakterida, yuborishni bloklamaydi.

@@ -102,7 +102,12 @@ function manjet(taraf: "L" | "R", ox: number): PatternPiece {
  */
 function jaketOld(taraf: "L" | "R", kengaytir = 1.0): PatternPiece {
   const nomTaraf = taraf === "L" ? "CHAP" : "O'NG";
-  const xOffset = taraf === "L" ? 60 : 420;
+  /* Joylashuv ataylab: CHAP OLD | ORQA | O'NG OLD.
+       Orqa panel — markaziy bo'lak; uning chap chekkasi chap oldga,
+       o'ng chekkasi o'ng oldga tikiladi. Boshqa tartibda (old|old|orqa)
+       orqa panel faqat bitta old panelga yaqin bo'lib, ikkinchi yon
+       chok geometrik jihatdan topilmaydi. */
+  const xOffset = taraf === "L" ? 60 : 830;
   const k = kengaytir;
   /* Markaziy o'q: panel eni 20..240. Kengaytirish shu o'qdan tashqariga. */
   const mx = 130;
@@ -136,7 +141,7 @@ function jaketOrqa(kengaytir = 1.0): PatternPiece {
   const kx = (x: number) => Math.round(mx + (x - mx) * k);
   return {
     id: "back", label: "ORQA PANEL", closed: true,
-    fill: "rgba(22,105,122,0.08)", ox: 790, oy: 60,
+    fill: "rgba(22,105,122,0.08)", ox: 340, oy: 60,
     rotation: 0, seamAllowance: 12, grainAngle: 0,
     anchors: [
       { id: uid("a"), x: kx(230), y: 30 },
@@ -216,8 +221,11 @@ function shortPanel(taraf: "L" | "R", qism: "old" | "orqa" = "old"): PatternPiec
     fill: qism === "old"
       ? (taraf === "L" ? "rgba(56,189,248,0.08)" : "rgba(14,165,233,0.08)")
       : (taraf === "L" ? "rgba(45,170,220,0.08)" : "rgba(10,140,200,0.08)"),
+    /* Panellar sahna'da YAQIN turishi kerak: avto-chok juftlash
+       radiusi (400 mm) ichida bo'lmasa chok topilmaydi va short
+       tikuvsiz qoladi. Ilgari orqa panel 460 mm pastda edi. */
     ox: taraf === "L" ? 60 : 490,
-    oy: qism === "old" ? 60 : 520,
+    oy: qism === "old" ? 60 : 400,
     rotation: 0, seamAllowance: 10, grainAngle: 0,
     anchors: [
       { id: uid("a"), x: 180, y: 30 },
@@ -273,11 +281,14 @@ function vYoqa(): PatternPiece {
     id: "v_collar", label: "V-YOQA", closed: true,
     fill: "rgba(167,139,250,0.10)", ox: 1760, oy: 60,
     rotation: 0, seamAllowance: 8, grainAngle: 45,
+    /* V-yoqa — uchburchak. OXIRGI anchor TAKRORLANMAYDI: yopiq
+       konturda birinchi nuqta avtomatik ulanadi. Ilgari bu yerda
+       (0,0) takrorlanardi va nol uzunlikdagi segment konturni
+       o'zini kesib o'tkazardi → E05 bloklovchi xato. */
     anchors: [
       { id: uid("a"), x: 0, y: 0 },
       { id: uid("a"), x: 300, y: 0 },
       { id: uid("a"), x: 150, y: 210 },
-      { id: uid("a"), x: 0, y: 0 },
     ],
   };
 }

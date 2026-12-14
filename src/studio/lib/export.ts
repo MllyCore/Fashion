@@ -40,6 +40,17 @@ export interface EksportOpsiya {
   sarlavha: string;
   /** Kiyim turi (meta uchun) */
   kiyimTuri?: string;
+  /**
+   * Tech-pack sarlavha bloki — PDF/SVG da yuqori qismda chiqadi.
+   * Zavodga yuboriladigan preview uchun MAJBURIY: ishchi qaysi
+   * dizayn, qanday mato, qaysi razmerlar ekanini bir qarashda biladi.
+   */
+  blok?: {
+    designCode: string;
+    name: string;
+    fabric: string;
+    sizes: string;
+  };
 }
 
 export const STANDART_OPSIYA: EksportOpsiya = {
@@ -53,7 +64,7 @@ export const STANDART_OPSIYA: EksportOpsiya = {
 
 /* ═══════════ Geometriya yordamchilari ═══════════ */
 
-interface Nuqta {
+export interface Nuqta {
   x: number;
   y: number;
 }
@@ -81,13 +92,13 @@ interface Segment {
   t?: Nuqta;
 }
 
-interface Yol {
+export interface Yol {
   boshi: Nuqta;
   segmentlar: Segment[];
   yopiq: boolean;
 }
 
-function yolYasash(p: PatternPiece): Yol | null {
+export function yolYasash(p: PatternPiece): Yol | null {
   if (!p.anchors?.length || p.anchors.length < 2) return null;
   const a = p.anchors;
   const boshi = qolla(a[0].x, a[0].y, p);
