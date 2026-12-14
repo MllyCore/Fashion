@@ -12,7 +12,9 @@
  *   · Har bir so'rov audit jurnaliga tushadi (frontend tomonida)
  */
 
-const GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models";
+/* GEMINI_BASE_URL — ixtiyoriy: hackathon/gateway bo'lsa shu yerga yoziladi.
+   Bo'sh bo'lsa — Google'ning rasmiy endpointi. */
+const GEMINI_API = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/models";
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
 
 const IZIN_MANBALAR = new Set([

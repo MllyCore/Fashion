@@ -91,8 +91,9 @@ function aiProxy(mode: string): Plugin {
               return;
             }
             const model = env.GEMINI_MODEL || "gemini-2.0-flash";
+            const base = env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/models";
             const javob = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(kalit)}`,
+              `${base}/${model}:generateContent?key=${encodeURIComponent(kalit)}`,
               {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
