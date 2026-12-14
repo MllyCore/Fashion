@@ -18,6 +18,7 @@ import type {
   SeamPair,
 } from '../shared/types.ts';
 import { SIZE_KEYS } from '../shared/types.ts';
+import { gradatsiyaQil } from './lib/grading.ts';
 import { defaultPieces } from './data/pieces.ts';
 
 /** Yangi loyiha qaysi holatdan boshlanadi */
@@ -89,6 +90,18 @@ interface StudioState {
   /** Andoza razmerini o'zgartirish */
   setRazmer: (r: SizeKey) => void;
 
+  /* ── Gradatsiya (razmerlar qatori) ── */
+  /** Bazaviy razmer — boshqa razmerlar shundan hosil qilinadi */
+  bazaRazmer: SizeKey;
+  /** Bazaviy bo'laklar (gradatsiya manbai) */
+  bazaPieces: PatternPiece[] | null;
+  /** Baza razmerini o'rnatish va qatorni qayta hisoblash */
+  setBazaRazmer: (r: SizeKey) => void;
+  /** Joriy andozani baza sifatida qabul qilish */
+  bazaniYangila: () => void;
+  /** Boshqa razmerga o'tish — geometriya gradatsiyadan olinadi */
+  razmergaOt: (r: SizeKey) => void;
+
   /* ── Chok grafi amallari ── */
   setSeamGraph: (g: SeamGraph) => void;
   /** Chok juftligini qo'shish */
@@ -134,6 +147,8 @@ export const useStudioStore = create<StudioState>((set) => ({
   fabricColorName: "Raw Cotton",
   sizes: { ...STANDART_RAZMERLAR },
   razmer: "M",
+  bazaRazmer: "M",
+  bazaPieces: null,
   seamGraph: { edges: [], pairs: [] },
   seamPairlarKo_rinadi: true,
   pieces: defaultPieces("tshirt"),
@@ -179,6 +194,46 @@ export const useStudioStore = create<StudioState>((set) => ({
 
   /* Andoza razmeri */
   setRazmer: (r) => set({ razmer: r }),
+
+  /* ── GRADATSIYA ──
+     Sanoat tamoyili: bitta bazaviy razmer chiziladi, qolganlari undan
+     hosil qilinadi. Shuning uchun `bazaPieces` — «ota» andoza, u hech
+     qachon gradatsiya bilan o'zgartirilmaydi. `razmergaOt` esa bazadan
+     yangi nusxa yaratadi.
+
+     Bu muhim: agar baza o'rniga joriy `pieces` dan gradatsiya qilinsa,
+     M→L→XL qilganda xatolar yig'ilib ketadi (har safar ustiga qo'shiladi). */
+  setBazaRazmer: (r) => set((h) => {
+    /* Baza o'zgargan — joriy razmer YANGI bazadan qayta hisoblanadi.
+       Aks holda andoza eski (noto'g'ri) bazaga bog'lanib qoladi. */
+    const baza = h.bazaPieces ?? h.pieces;
+    return {
+      bazaRazmer: r,
+      bazaPieces: baza,
+      pieces: r === h.razmer ? baza : gradatsiyaQil(baza, r, h.razmer).pieces,
+      selectedAnchorIdx: -1,
+    };
+  }),
+
+  bazaniYangila: () => set((h) => ({
+    bazaPieces: h.pieces,
+    bazaRazmer: h.razmer,
+  })),
+
+  razmergaOt: (r) => set((h) => {
+    if (r === h.razmer) return h;
+    const baza = h.bazaPieces ?? h.pieces;
+    const bazaR = h.bazaPieces ? h.bazaRazmer : h.razmer;
+    const natija = gradatsiyaQil(baza, bazaR, r);
+    return {
+      razmer: r,
+      pieces: natija.pieces,
+      bazaPieces: baza,
+      bazaRazmer: bazaR,
+      /* Tanlov indekslari yangi geometriyada ham amal qiladi (id lar saqlanadi) */
+      selectedAnchorIdx: -1,
+    };
+  }),
 
   /* ── Chok grafi ── */
   setSeamGraph: (g) => set({ seamGraph: g }),
@@ -312,6 +367,8 @@ export const useStudioStore = create<StudioState>((set) => ({
     fabricColorName: BOSHLANGICH_RANG_NOMI,
     sizes: { ...STANDART_RAZMERLAR },
     razmer: "M",
+  bazaRazmer: "M",
+  bazaPieces: null,
     seamGraph: { edges: [], pairs: [] },
     pieces: defaultPieces(BOSHLANGICH_TUR),
     strokes: [],

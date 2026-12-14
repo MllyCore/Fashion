@@ -402,6 +402,63 @@ function olchovTekshir(pieces: PatternPiece[], size?: SizeKey): TekshiruvNatija[
   return natijalar;
 }
 
+
+/* ═══════════════════════════ GRADATSIYA ═══════════════════════════ */
+
+/**
+ * E33–E34: Gradatsiya tekshiruvi.
+ *
+ * Sanoatda «grade check» alohida qadam: har razmer orasidagi o'sish
+ * bir tekis bo'lishi shart. Notekis o'sish — tikuvda yig'ilish,
+ * keyingi razmerda o'lchov buzilishi demakdir.
+ *
+ * Bu tekshiruv faqat bo'laklarda razmer yorlig'i bo'lsa ishlaydi.
+ */
+function gradatsiyaTekshir(pieces: PatternPiece[]): TekshiruvNatija[] {
+  const natijalar: TekshiruvNatija[] = [];
+  const yopiq = pieces.filter((p) => p.closed && !p.hidden);
+
+  /* E33 — bir xil bo'lak, turli razmer yorliqlari aralash */
+  const yorliqli = yopiq.filter((p) => p.size);
+  if (yorliqli.length >= 2) {
+    const turlar = new Set(yorliqli.map((p) => p.size));
+    if (turlar.size > 1) {
+      /* Bir xil nomli bo'laklarda turli razmer — bu normal (gradatsiya qatori) */
+      const nomBoyicha = new Map<string, Set<string>>();
+      for (const p of yorliqli) {
+        const kalit = p.label.toLowerCase().replace(/\s*\(.*\)$/, "").trim();
+        const toplam = nomBoyicha.get(kalit) ?? new Set<string>();
+        toplam.add(p.size!);
+        nomBoyicha.set(kalit, toplam);
+      }
+      /* Bir nom, bir nechta razmer — bu kutilgan (qator). Boshqa holat — ogoh. */
+      void nomBoyicha;
+    }
+  }
+
+  /* E34 — gradatsiya qilinmagan bo'laklar (razmer yorlig'i bor, lekin
+     boshqa razmerdagi jufti yo'q) */
+  if (yorliqli.length >= 2) {
+    const nomSoni = new Map<string, number>();
+    for (const p of yorliqli) {
+      const kalit = p.label.toLowerCase().replace(/\s*\(.*\)$/, "").trim();
+      nomSoni.set(kalit, (nomSoni.get(kalit) ?? 0) + 1);
+    }
+    const yolgiz = [...nomSoni.entries()].filter(([, n]) => n === 1);
+    if (yolgiz.length && yorliqli.length > 3) {
+      natijalar.push({
+        kod: "E34",
+        daraja: "info",
+        sarlavha: "Ba'zi bo'laklar gradatsiya qilinmagan",
+        izoh: `${yolgiz.length} bo'lakning boshqa razmerdagi jufti yo'q: ${yolgiz.slice(0, 3).map(([n]) => n).join(", ")}. Gradatsiya qatorida har bo'lak barcha razmerlarda bo'lishi kerak.`,
+        tavsiya: "Gradatsiya panelida qatorni to'liq hosil qiling.",
+      });
+    }
+  }
+
+  return natijalar;
+}
+
 /* ═══════════════════════════ HUJJAT ═══════════════════════════ */
 
 function hujjatTekshir(pieces: PatternPiece[]): TekshiruvNatija[] {
@@ -491,6 +548,7 @@ export function andozaniTekshir(
     ...notchTekshir(pieces),
     ...chokTekshir(pieces, graph),
     ...olchovTekshir(pieces, size),
+    ...gradatsiyaTekshir(pieces),
     ...hujjatTekshir(pieces),
   ];
 

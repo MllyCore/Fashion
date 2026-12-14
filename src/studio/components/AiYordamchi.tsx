@@ -8,6 +8,7 @@
 
 import { useRef, useState } from "react";
 import { useStudioStore } from "../store.ts";
+import type { SizeKey } from "../../shared/types.ts";
 import { useUIStore } from "../../shared/uiStore.ts";
 import { useProfilStore } from "../../modules/profile/store.ts";
 import { aiSoRa, geminiSoRa, type AiJavob } from "../../shared/ai.ts";
@@ -15,6 +16,8 @@ import { buyruqTahlil, type BuyruqNatija } from "../lib/aiBuyruq.ts";
 import { bashoratQil } from "../lib/aiBashorat.ts";
 import { andozaniTekshir } from "../lib/validate.ts";
 import { uzunlikOzgartir, uzunlikXavfsiz } from "../lib/geometry.ts";
+import { qadamHisobla } from "../lib/grading.ts";
+import { avtoChokJuftlari, choklarniYurish } from "../lib/seam.ts";
 import { polygonArea } from "../lib/geometry.ts";
 import { Icon } from "../../shared/ui.tsx";
 
@@ -43,6 +46,57 @@ export function AiYordamchi() {
     const natija = buyruqTahlil(so_rov, bolakNomlari);
     const bajarildi = buyruqBajar(natija);
 
+    /* ── CHOK YURISHI — natija hisoboti ── */
+    if (natija.niyat === "chok-yurish") {
+      const r = sonNatijaRef.current;
+      if (!r) {
+        return {
+          manba: "ekspert-tizimi",
+          javob: "Chok juftliklari topilmadi. Har bo'lakda kamida 2 ta ochiq chekka bo'lishi kerak.",
+          tafsilot: natija,
+        };
+      }
+      const qatorlar = [
+        `Chok yurishi: ${r.jami} juftlik tekshirildi.`,
+        "",
+        `✅ Mos: ${r.okSoni}`,
+        `⚠️ Ogoh: ${r.xato.length}`,
+        r.notchXato ? `🔺 Notch mos emas: ${r.notchXato}` : "",
+      ];
+      if (r.xato.length) {
+        qatorlar.push("", "Muammolar:");
+        r.xato.slice(0, 6).forEach((x) => qatorlar.push(`• ${x}`));
+        if (r.xato.length > 6) qatorlar.push(`… va yana ${r.xato.length - 6} ta`);
+      } else {
+        qatorlar.push("", "Barcha choklar uzunlik, notch va yo'nalish bo'yicha mos.");
+      }
+      return {
+        manba: "ekspert-tizimi",
+        javob: qatorlar.filter((x) => x !== null).join("\n"),
+        tafsilot: natija,
+      };
+    }
+
+    /* ── GRADATSIYA — natija ── */
+    if (natija.niyat === "gradatsiya") {
+      const st = useStudioStore.getState();
+      const maqsad = natija.matn ?? st.razmer;
+      const q = qadamHisobla(st.bazaRazmer, maqsad as never);
+      return {
+        manba: "ekspert-tizimi",
+        javob: [
+          `Gradatsiya bajarildi: ${st.bazaRazmer} → ${maqsad}`,
+          "",
+          `Kenglik qadami: ${q.dxYon > 0 ? "+" : ""}${q.dxYon.toFixed(1)} mm (bir yon chok)`,
+          `Uzunlik qadami: ${q.dUzunlik > 0 ? "+" : ""}${q.dUzunlik.toFixed(1)} mm`,
+          `Ko'krak farqi: ${q.dKokrak > 0 ? "+" : ""}${q.dKokrak} sm`,
+          "",
+          "Gradatsiya panelida to'liq jadval va grade-check ko'rinadi.",
+        ].join("\n"),
+        tafsilot: natija,
+      };
+    }
+
     /* ── YORDAM — nima qila olaman ── */
     if (natija.niyat === "yordam") {
       return {
@@ -58,6 +112,9 @@ export function AiYordamchi() {
           "• «o'chir» — bo'lakni o'chirish",
           "• «tanla» — bo'lakni tanlash",
           "• «aylantir 90» — bo'lakni aylantirish",
+          "• «yengni 20 mm qisqartir» — uzunlik o'zgarishi",
+          "• «L razmerga o'tkaz» — gradatsiya",
+          "• «choklarni tekshir» — seam walk",
           "",
           "MA'LUMOT (hisoblab beraman):",
           "• «sarf qancha» — mato sarfi (m/dona)",
@@ -65,6 +122,7 @@ export function AiYordamchi() {
           "• «tekshir» — andoza tekshiruvi (ball, xatolar)",
           "• «nechta bo'lak» — statistika",
           "• «razmer» — joriy razmer va hajm",
+          "• «choklarni tekshir» — chok mosligi",
           "",
           "Bo'lak nomini ham qo'shishingiz mumkin: «OLD PANEL yashir».",
         ].join("\n"),
@@ -151,6 +209,9 @@ export function AiYordamchi() {
     };
   };
 
+  /** Chok yurishi natijasi — AI javobiga uzatiladi */
+  const sonNatijaRef = useRef<{ jami: number; okSoni: number; xato: string[]; notchXato: number } | null>(null);
+
   /** Buyruqni store'ga tatbiq etish */
   const buyruqBajar = (n: BuyruqNatija): boolean => {
     const store = useStudioStore.getState();
@@ -227,6 +288,62 @@ export function AiYordamchi() {
         toast("AI yordamchi", `${p.label} ${n.qiymat ?? 90}° aylantirildi`, "ok");
         return true;
       }
+      case "gradatsiya": {
+        /* Razmerga o'tish — o'lchov jadvali bo'yicha gradatsiya */
+        const maqsad = n.matn as SizeKey | undefined;
+        if (!maqsad) {
+          toast("AI yordamchi", "Qaysi razmer? «L razmerga o'tkaz» deb yozing", "warn");
+          return false;
+        }
+        const baza = store.bazaPieces ?? store.pieces;
+        const bazaR = store.bazaPieces ? store.bazaRazmer : store.razmer;
+        const q = qadamHisobla(bazaR, maqsad);
+        store.razmergaOt(maqsad);
+        toast(
+          "AI yordamchi",
+          `${bazaR} → ${maqsad}: kenglik ${q.dxYon > 0 ? "+" : ""}${q.dxYon.toFixed(0)} mm, uzunlik ${q.dUzunlik > 0 ? "+" : ""}${q.dUzunlik.toFixed(0)} mm`,
+          "ok",
+        );
+        void baza;
+        return true;
+      }
+
+      case "chok-yurish": {
+        /* Seam walk — chok juftliklarini yurib tekshirish.
+           Grafi bo'sh bo'lsa avtomatik juftlash ishlatiladi. */
+        const graf = store.seamGraph.pairs.length
+          ? store.seamGraph
+          : { ...store.seamGraph, pairs: avtoChokJuftlari(bolaklar) };
+        if (!graf.pairs.length) {
+          toast("AI yordamchi", "Chok juftliklari topilmadi — andozada kamida 2 bo'lak kerak", "warn");
+          return false;
+        }
+        const natijalar = choklarniYurish(bolaklar, graf);
+        const xato = natijalar.filter((r) => !r.mos || !r.yonalishOk);
+        const notchXato = natijalar.filter((r) => r.xabar?.includes("Notch"));
+        const jami = natijalar.length;
+        const okSoni = jami - xato.length;
+
+        if (jami === 0) {
+          toast("AI yordamchi", "Tekshirish uchun chok juftligi yo'q", "warn");
+          return false;
+        }
+
+        /* Batafsil javob — AI paneliga yoziladi */
+        sonNatijaRef.current = {
+          jami, okSoni,
+          xato: xato.map((r) => r.xabar ?? `Juftlik ${r.pairId}: farq ${Math.round(r.farq)} mm`),
+          notchXato: notchXato.length,
+        };
+
+        toast(
+          "AI yordamchi",
+          `${jami} juftlik: ${okSoni} mos, ${xato.length} ogoh${notchXato.length ? `, ${notchXato.length} notch` : ""}`,
+          xato.length ? "warn" : "ok",
+        );
+        return true;
+      }
+
       case "uzunlik": {
         /* Uzunlik o'zgarishi — grading usuli:
            pastki chet suriladi, yuqori chet qotib turadi.
@@ -300,7 +417,7 @@ export function AiYordamchi() {
         "chok-paylayi", "notch-qosh", "yashir", "korsat", "nusxa",
         "ochir", "tanla", "aylantir",
         "sarf", "tannarx", "tekshir", "statistika", "razmer", "yordam",
-        "uzunlik",
+        "uzunlik", "gradatsiya", "chok-yurish",
       ]);
       const lokalBor = LOKAL.has(dastlabki.niyat);
 

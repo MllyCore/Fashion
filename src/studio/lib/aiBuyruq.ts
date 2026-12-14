@@ -29,6 +29,8 @@ export type NiyatTuri =
   | "statistika"
   | "razmer"
   | "uzunlik"
+  | "gradatsiya"
+  | "chok-yurish"
   | "nomalum";
 
 export interface BuyruqNatija {
@@ -80,24 +82,6 @@ export function buyruqTahlil(matn: string, bolakNomlari: string[] = []): BuyruqN
 
   const qidiruv = bolakNomi(s, bolakNomlari);
 
-  /* Chok paylayi */
-  if (/chok[\s-]*(pay|payla|paylayi|qo'?shimcha)|seam|paylav|\bpay\b/.test(s)) {
-    const qiymat = sonOlish(s);
-    if (qiymat !== undefined && /qil|ozgartir|belgil|set|biriktir|mm/.test(s)) {
-      return {
-        niyat: "chok-paylayi", qiymat, qidiruv,
-        tushuntirish: `Chok paylayi ${qiymat} mm qilib belgilanadi${qidiruv ? ` (${qidiruv})` : " (barcha yopiq bo'laklarga)"}`,
-        ishonch: 0.95,
-      };
-    }
-    return {
-      niyat: "chok-paylayi", qidiruv,
-      tushuntirish: "Chok paylayi kerak — qiymatni yozing (masalan «chok paylayini 12 mm qil»)",
-      ishonch: 0.5,
-    };
-  }
-
-  /* Notch */
   /* ── UZUNLIK O'ZGARTIRISH ──
      «yengni 20 mm qisqartir», «etakni 30 mm uzaytir»,
      «bo'lakni 15 mm cho'z». Bu andozaning haqiqiy geometriyasini
@@ -123,6 +107,50 @@ export function buyruqTahlil(matn: string, bolakNomlari: string[] = []): BuyruqN
     };
   }
 
+  /* ── GRADATSIYA ──
+     «L razmerga o'tkaz», «gradatsiya qil XL», «M dan L ga».
+     Haqiqiy geometriya o'zgarishi — o'lchov jadvali bo'yicha.
+     MUHIM: bu blok chok-paylayi dan OLDIN turishi kerak, aks holda
+     «gradatsiya» so'zidagi harflar chok regexiga tushib qoladi. */
+  if (/gradatsiya|gradats|razmerga\s*o'?t|razmerga\s*ot|dan\s+[a-z]+\s+ga\s+o'?tkaz|l\s*razmerga/.test(s)) {
+    const razm = s.toUpperCase().match(/\b(XS|S|M|L|XL|XXL)\b/g);
+    const maqsad = razm && razm.length ? razm[razm.length - 1] : undefined;
+    return {
+      niyat: "gradatsiya",
+      matn: maqsad,
+      tushuntirish: maqsad
+        ? `Gradatsiya → ${maqsad} razmer`
+        : "Qaysi razmerga o'tishni yozing (masalan: «L razmerga»)",
+      ishonch: maqsad ? 0.9 : 0.5,
+    };
+  }
+
+  /* ── CHOK YURISHI (seam walk) ──
+     «choklarni tekshir», «seam walk», «tikuv mosligini ko'r».
+     Chok-paylayi regexidan oldin — «seam walk» da «walk» emas,
+     «seam» so'zi chok regexiga tushmasligi uchun. */
+  if (/chok(lar)?ni?\s*(yur|tekshir|ko'?r)|seam\s*walk|tikuv\s*mos|chok\s*mos/.test(s)) {
+    return { niyat: "chok-yurish", tushuntirish: "Chok juftliklari yurib tekshiriladi", ishonch: 0.9 };
+  }
+
+  /* Chok paylayi */
+  if (/chok[\s-]*(pay|payla|paylayi|qo'?shimcha)|seam|paylav|\bpay\b/.test(s)) {
+    const qiymat = sonOlish(s);
+    if (qiymat !== undefined && /qil|ozgartir|belgil|set|biriktir|mm/.test(s)) {
+      return {
+        niyat: "chok-paylayi", qiymat, qidiruv,
+        tushuntirish: `Chok paylayi ${qiymat} mm qilib belgilanadi${qidiruv ? ` (${qidiruv})` : " (barcha yopiq bo'laklarga)"}`,
+        ishonch: 0.95,
+      };
+    }
+    return {
+      niyat: "chok-paylayi", qidiruv,
+      tushuntirish: "Chok paylayi kerak — qiymatni yozing (masalan «chok paylayini 12 mm qil»)",
+      ishonch: 0.5,
+    };
+  }
+
+  /* Notch */
   /* ── SARF / TANNARX (bashorat) ── */
   if (/sarf|sarflanish|necha\s*metr|qancha\s*mato|mato\s*ketadi/.test(s)) {
     return { niyat: "sarf", tushuntirish: "Mato sarfi hisoblanadi", ishonch: 0.9 };

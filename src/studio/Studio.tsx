@@ -26,6 +26,7 @@ import { ModelLab } from './components/ModelLab.tsx';
 import { ModelYaratish } from './components/ModelYaratish.tsx';
 import { UmumiyChizma } from './components/UmumiyChizma.tsx';
 import { TekshiruvPanel } from './components/TekshiruvPanel.tsx';
+import { GradatsiyaPaneli } from './components/GradatsiyaPaneli.tsx';
 import { ZavodOynasi } from './components/ZavodOynasi.tsx';
 import { AiYordamchi } from './components/AiYordamchi.tsx';
 import { QalamKuzatuvchi, qalamAniqlash, snapQil, QALAM_SOZLAMA } from './lib/stylus.ts';
@@ -1250,7 +1251,7 @@ export function Studio({
 
 
   /* ═══════════ DOCKERLAR ═══════════ */
-  type DockerId = "layers" | "props" | "color" | "calc" | "history" | "check";
+  type DockerId = "layers" | "props" | "color" | "calc" | "history" | "check" | "grade";
   const [docker, setDocker] = useState<DockerId>("layers");
   const [zavodOchiq, setZavodOchiq] = useState(false);
   const [yorliqlarOchiq, setYorliqlarOchiq] = useState(false);
@@ -1548,6 +1549,7 @@ export function Studio({
     { id: "color", nom: "Rang", ikon: "palette" },
     { id: "calc", nom: "Hisob", ikon: "chart" },
     { id: "check", nom: "Tekshiruv", ikon: "check" },
+    { id: "grade", nom: "Gradatsiya", ikon: "layers" },
     { id: "history", nom: "Tarix", ikon: "clock" },
   ];
 
@@ -2121,7 +2123,7 @@ export function Studio({
 
         {/* ───────── DOCKERS ───────── */}
         <aside className={`flex shrink-0 flex-col border-l border-cad-line bg-cad-panel smooth ${
-          docker === "layers" || docker === "props" ? "w-[320px]" : docker === "check" ? "w-[310px]" : "w-[300px]"
+          docker === "layers" || docker === "props" ? "w-[320px]" : docker === "check" || docker === "grade" ? "w-[310px]" : "w-[300px]"
         }`}>
 
           {/* 3D ko'rinish — Model Lab ga kattalashtirish mumkin */}
@@ -2552,6 +2554,16 @@ export function Studio({
                   URL.revokeObjectURL(url);
                   ui.toast("Hisobot yuklandi", fayl, "ok");
                 }}
+              />
+            )}
+
+            {docker === "grade" && (
+              <GradatsiyaPaneli
+                pieces={store.pieces}
+                bazaRazmer={store.bazaRazmer}
+                razmer={store.razmer}
+                onBazaOzgartir={store.setBazaRazmer}
+                onRazmergaOt={store.razmergaOt}
               />
             )}
 
