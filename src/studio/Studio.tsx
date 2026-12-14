@@ -1515,7 +1515,7 @@ export function Studio({
       {/* ══════════════ MENUBAR ══════════════ */}
       <div className="flex h-9 shrink-0 items-center gap-0.5 border-b border-cad-line bg-cad-surface px-2">
         <div className="flex shrink-0 items-center gap-1.5 pr-2">
-          <Logo size={17} />
+          <Logo size={17} fon="qorong'i" />
           <span className="text-[10.5px] font-bold tracking-tight text-white">
             ATELIER<span className="text-accent-bright">.OS</span>
           </span>

@@ -1,12 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" fill="none">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0f4c5c"/>
-      <stop offset="100%" stop-color="#16697a"/>
-    </linearGradient>
-  </defs>
-  <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#g)"/>
-  <path d="M12 28.5 L20 11.5 L28 28.5" stroke="#f5f3ef" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M15.6 22.4 H24.4" stroke="#f0b429" stroke-width="2.3" stroke-linecap="round"/>
-  <circle cx="20" cy="11.5" r="1.7" fill="#f0b429"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 200" fill="none">
+  <!-- ATELIER logotip — qora (yorug' fon uchun) -->
+  <g stroke="#111111" fill="#111111">
+    <!-- Mark: oval (stadium) -->
+    <rect x="14" y="10" width="172" height="180" rx="86" stroke-width="7" fill="none"/>
+    <!-- A: chap oyoq (nozik) -->
+    <path d="M56 162 L100 38" stroke-width="12" stroke-linecap="round" fill="none"/>
+    <!-- A: o'ng oyoq (qalin qirra) -->
+    <path d="M100 38 L134 162 L108 162 L91 70 Z" stroke="none"/>
+    <!-- A: gorizontal chiziq -->
+    <path d="M32 124 H116" stroke-width="10" stroke-linecap="round" fill="none"/>
+  </g>
+  <!-- So'z belgisi -->
+  <text x="250" y="152" font-family="Futura, 'Century Gothic', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif"
+    font-size="128" font-weight="300" letter-spacing="14" fill="#111111">ATELIER</text>
 </svg>

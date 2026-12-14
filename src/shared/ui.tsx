@@ -4,21 +4,21 @@ import { useUIStore } from './uiStore.ts';
 
 /* ═══════════════════════════════════════════════════════════════
    LOGOTIP
-   1) public/logo.svg — jamoa bergan logotip (avtomatik ishlatiladi)
+   1) public/logo.svg (qora) yoki logo-white.svg (qorong'i fon uchun)
    2) Yo'q bo'lsa — ichki "A" monogrammasi (fallback)
+   Logotip keng (mark + ATELIER) — o'lcham balandlik bo'yicha.
    ═══════════════════════════════════════════════════════════════ */
-export function Logo({ size = 36 }: { size?: number }) {
+export function Logo({ size = 36, fon = "yorug'" }: { size?: number; fon?: "yorug'" | "qorong'i" }) {
   const [xato, setXato] = useState(false);
 
   if (!xato) {
     return (
       <img
-        src="/logo.svg"
-        width={size}
+        src={fon === "qorong'i" ? "/logo-white.svg" : "/logo.svg"}
         height={size}
-        alt="ATELIER.OS"
+        alt="ATELIER"
         onError={() => setXato(true)}
-        style={{ width: size, height: size, objectFit: "contain", display: "block" }}
+        style={{ height: size, width: "auto", maxWidth: size * 5, objectFit: "contain", display: "block" }}
       />
     );
   }

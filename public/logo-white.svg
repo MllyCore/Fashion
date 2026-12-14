@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 200" fill="none">
+  <!-- ATELIER logotip — oq (qorong'i fon uchun) -->
+  <g stroke="#ffffff" fill="#ffffff">
+    <rect x="14" y="10" width="172" height="180" rx="86" stroke-width="7" fill="none"/>
+    <path d="M56 162 L100 38" stroke-width="12" stroke-linecap="round" fill="none"/>
+    <path d="M100 38 L134 162 L108 162 L91 70 Z" stroke="none"/>
+    <path d="M32 124 H116" stroke-width="10" stroke-linecap="round" fill="none"/>
+  </g>
+  <text x="250" y="152" font-family="Futura, 'Century Gothic', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif"
+    font-size="128" font-weight="300" letter-spacing="14" fill="#ffffff">ATELIER</text>
+</svg>
