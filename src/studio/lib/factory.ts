@@ -17,10 +17,9 @@
  *
  * ENV O'ZGARUVCHILAR
  * ------------------
- *   VITE_FACTORY_URL      — zavod API manzili (bo'sh = demo rejim)
- *   VITE_FACTORY_TOKEN    — autentifikatsiya tokeni (ixtiyoriy)
- *   VITE_FACTORY_METHOD   — POST (default) | PUT
- *   VITE_FACTORY_ENDPOINT — qo'shimcha yo'l (default: /patterns/submit)
+ *   FACTORY_URL       — zavod API manzili (serverda, bo'sh = demo)
+ *   FACTORY_API_KEY   — maxfiy kalit (serverda, brauzerga chiqmaydi)
+ *   FACTORY_PATH      — qo'shimcha yo'l (default: /patterns/submit)
  *
  * BO'SH BO'LSA
  * ------------
@@ -53,39 +52,46 @@ import { andozaChokUzunligi } from "./seam.ts";
 /**
  * Zavod konfiguratsiyasi — env dan o'qiladi.
  *
- * `import.meta.env` Vite'da build vaqtida almashtiriladi.
- * Bo'sh bo'lsa — demo rejim.
+ * MUHIM ARXITEKTURA QARORI: brauzer zavodga TO'G'RIDAN-TO'G'RI
+ * murojaat qilmaydi. Sabab — xavfsizlik:
+ *
+ *   FACTORY_API_KEY — maxfiy kalit. Uni brauzerga yuborib bo'lmaydi,
+ *   chunki `VITE_` prefiksli qiymat build vaqtida JS bundle ichiga
+ *   yoziladi va har kim ko'ra oladi.
+ *
+ * Shuning uchun zanjir:
+ *
+ *   brauzer ──/api/zavod──▶ Vercel Function ──▶ zavod API
+ *                            (kalit shu yerda)
+ *
+ * `api/zavod.ts` — proxy. Kalit faqat serverda.
  */
 export interface ZavodKonfig {
-  url: string;
-  token: string;
-  method: "POST" | "PUT";
-  endpoint: string;
-  /** Demo rejimda ekanligi (UI uchun) */
-  demo: boolean;
+  /** Proxy manzili — doim shu (nisbiy yo'l) */
+  proxy: string;
+  /** Foydalanuvchi boshqa proxy ishlatsinmi (VITE_FACTORY_PROXY) */
+  maxsusProxy: boolean;
 }
 
 const env = import.meta.env as Record<string, string | undefined>;
 
 export const zavodKonfig = (): ZavodKonfig => {
-  const url = (env.VITE_FACTORY_URL ?? "").trim();
-  const token = (env.VITE_FACTORY_TOKEN ?? "").trim();
-  const method = (env.VITE_FACTORY_METHOD ?? "POST").toUpperCase() === "PUT" ? "PUT" : "POST";
-  const endpoint = (env.VITE_FACTORY_ENDPOINT ?? "/patterns/submit").trim();
-
+  const maxsus = (env.VITE_FACTORY_PROXY ?? "").trim();
   return {
-    url,
-    token,
-    method,
-    endpoint: endpoint.startsWith("/") ? endpoint : `/${endpoint}`,
-    demo: url.length === 0,
+    proxy: maxsus || "/api/zavod",
+    maxsusProxy: maxsus.length > 0,
   };
 };
 
-/** Sozlangan manzilni ko'rsatish uchun (token yashiriladi) */
+/**
+ * Manzilni ko'rsatish uchun matn.
+ *
+ * Biz `FACTORY_URL` ni bilmaymiz (u serverda), shuning uchun UI
+ * «proxy orqali» deb ko'rsatadi. Demo/ulangan holat esa **javobdan**
+ * aniqlanadi — birinchi yuborishda.
+ */
 export function zavodManziliMatni(k: ZavodKonfig = zavodKonfig()): string {
-  if (k.demo) return "Demo rejim — VITE_FACTORY_URL sozlanmagan";
-  return `POST ${k.url}${k.endpoint}`;
+  return `POST ${k.proxy} → zavod (Vercel Function orqali)`;
 }
 
 /* ═══════════════════════════ SO'ROV ═══════════════════════════ */
@@ -200,60 +206,63 @@ export async function zavodgaYuborish(
   const meta = metaYasash(pieces, kiyimTuri, razmer, loyihaKodi);
   const dxf = dxfYasash(pieces, { graf });
 
-  /* ── 2. Demo rejim ── */
-  if (konfig.demo) {
-    /* Tarmoqqa chiqmaydi — lekin foydalanuvchi faylni saqlab olishi
-       uchun mazmun qaytariladi. */
-    return {
-      holat: "demo",
-      xabar:
-        "Demo rejim: DXF va meta tayyor, lekin zavodga yuborilmadi. " +
-        "Haqiqiy yuborish uchun VITE_FACTORY_URL ni sozlang.",
-      demoFayl: `${loyihaKodi}.dxf`,
-      orderId: `DEMO-${Date.now().toString(36).toUpperCase()}`,
-    };
-  }
-
-  /* ── 3. Haqiqiy yuborish ── */
+  /* ── 2. Proxy orqali yuborish ──
+     Brauzer hech qachon zavod kalitini ko'rmaydi — kalit Vercel
+     Functions ichida (`api/zavod.ts`) qoladi. */
   const forma = new FormData();
   forma.append("dxf", new Blob([dxf], { type: "application/dxf" }), `${loyihaKodi}.dxf`);
   forma.append("meta", new Blob([JSON.stringify(meta, null, 2)], { type: "application/json" }), `${loyihaKodi}.json`);
   forma.append("report", new Blob([JSON.stringify(tekshiruv, null, 2)], { type: "application/json" }), `${loyihaKodi}-report.json`);
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
+  const timer = setTimeout(() => controller.abort(), 40000);
 
   try {
-    const javob = await fetch(`${konfig.url}${konfig.endpoint}`, {
-      method: konfig.method,
+    const javob = await fetch(konfig.proxy, {
+      method: "POST",
       body: forma,
       signal: controller.signal,
-      headers: konfig.token
-        ? { Authorization: `Bearer ${konfig.token}` }
-        : undefined,
     });
 
-    if (!javob.ok) {
-      const matn = await javob.text().catch(() => "");
+    const data = (await javob.json().catch(() => ({
+      ok: false,
+      sabab: `Proxy javobi o'qilmadi (HTTP ${javob.status})`,
+    }))) as {
+      ok?: boolean;
+      demo?: boolean;
+      sabab?: string;
+      detail?: string;
+      orderId?: string;
+      message?: string;
+      httpStatus?: number;
+    };
+
+    /* ── Demo — server env sozlanmagan ── */
+    if (data.demo) {
       return {
-        holat: "xato",
-        xabar: `Zavod javob berdi: HTTP ${javob.status}`,
-        httpStatus: javob.status,
-        sabab: matn.slice(0, 500) || undefined,
+        holat: "demo",
+        xabar: "Demo rejim: DXF tayyor, lekin zavodga yuborilmadi.",
+        sabab: data.sabab,
+        demoFayl: `${loyihaKodi}.dxf`,
       };
     }
 
-    const data = (await javob.json().catch(() => ({}))) as {
-      orderId?: string;
-      status?: string;
-      message?: string;
-    };
+    /* ── Xato ── */
+    if (!javob.ok || data.ok === false) {
+      return {
+        holat: "xato",
+        xabar: data.sabab ?? `Zavod xatosi (HTTP ${javob.status})`,
+        httpStatus: data.httpStatus ?? javob.status,
+        sabab: data.detail,
+      };
+    }
 
+    /* ── Qabul qilindi ── */
     return {
       holat: "accepted",
       xabar: data.message ?? "Zavod qabul qildi",
       orderId: data.orderId,
-      httpStatus: javob.status,
+      httpStatus: data.httpStatus ?? javob.status,
     };
   } catch (err) {
     const sabab = err instanceof Error ? err.message : String(err);
@@ -261,8 +270,8 @@ export async function zavodgaYuborish(
     return {
       holat: "xato",
       xabar: timeout
-        ? "Zavod 30 sekundda javob bermadi (timeout)."
-        : "Zavodga ulanib bo'lmadi. Manzilni yoki tarmoqni tekshiring.",
+        ? "Proxy 40 sekundda javob bermadi (timeout)."
+        : "Proxy'ga ulanib bo'lmadi. `/api/zavod` mavjudmi — tekshiring.",
       sabab,
     };
   } finally {

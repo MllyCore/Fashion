@@ -35,6 +35,9 @@ export function ZavodOynasi({
   onClose, pieces, seamGraph, razmer, garmentType, loyihaKodi,
 }: Props) {
   const konfig = useMemo(() => zavodKonfig(), []);
+  /** Demo holati faqat JAVOBDAN aniqlanadi — env brauzerda ko'rinmaydi */
+  const [demoAniqlandi, setDemoAniqlandi] = useState<boolean | null>(null);
+  const demo = demoAniqlandi === true;
   const tekshiruv = useMemo(
     () => andozaniTekshir(pieces, seamGraph, razmer),
     [pieces, seamGraph, razmer],
@@ -81,9 +84,15 @@ export function ZavodOynasi({
   const yubor = async () => {
     setBand(true);
     setNatija(null);
-    /* Demo rejimda ham DXF ni yuklab olish mumkin bo'lsin */
-    if (konfig.demo) demoDxfYuklab(pieces, loyihaKodi, seamGraph);
     const r = await zavodgaYuborish(pieces, garmentType, razmer, loyihaKodi, tekshiruv, seamGraph);
+    /* Demo — server env sozlanmagan. DXF ni avtomatik yuklab beramiz,
+       chunki foydalanuvchi hech bo'lmasa faylni qo'lda yuborishi mumkin. */
+    if (r.holat === "demo") {
+      setDemoAniqlandi(true);
+      demoDxfYuklab(pieces, loyihaKodi, seamGraph);
+    } else {
+      setDemoAniqlandi(false);
+    }
     setNatija(r);
     setBand(false);
   };
@@ -107,31 +116,48 @@ export function ZavodOynasi({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          {/* ── ENV HOLATI ── */}
+          {/* ── PROXY HOLATI ──
+              Brauzer zavod kalitini KO'RMAYDI. So'rov Vercel Function
+              orqali ketadi — kalit serverda qoladi. Shuning uchun bu
+              yerda «demo» yoki «ulangan» faqat birinchi yuborishdan
+              keyin aniqlanadi. */}
           <div className={`rounded-xl border p-3 ${
-            konfig.demo
-              ? "border-amber-500/30 bg-amber-500/[0.06]"
-              : "border-emerald-500/30 bg-emerald-500/[0.06]"
+            demoAniqlandi === null
+              ? "border-cad-line bg-cad-bg"
+              : demo
+                ? "border-amber-500/30 bg-amber-500/[0.06]"
+                : "border-emerald-500/30 bg-emerald-500/[0.06]"
           }`}>
             <div className="flex items-start gap-2">
-              <Icon name={konfig.demo ? "alert" : "check"}
-                className={`mt-0.5 h-4 w-4 shrink-0 ${konfig.demo ? "text-amber-400" : "text-emerald-400"}`} />
+              <Icon
+                name={demoAniqlandi === null ? "lock" : demo ? "alert" : "check"}
+                className={`mt-0.5 h-4 w-4 shrink-0 ${
+                  demoAniqlandi === null
+                    ? "text-accent-bright"
+                    : demo ? "text-amber-400" : "text-emerald-400"
+                }`} />
               <div className="min-w-0 flex-1">
                 <div className={`text-[11px] font-semibold ${
-                  konfig.demo ? "text-amber-300" : "text-emerald-300"
+                  demoAniqlandi === null
+                    ? "text-cad-text"
+                    : demo ? "text-amber-300" : "text-emerald-300"
                 }`}>
-                  {konfig.demo ? "Demo rejim — env sozlanmagan" : "Zavod ulangan"}
+                  {demoAniqlandi === null
+                    ? "Xavfsiz proxy orqali yuboriladi"
+                    : demo
+                      ? "Demo rejim — server env sozlanmagan"
+                      : "Zavod ulangan"}
                 </div>
                 <div className="idx mt-1 break-all rounded bg-black/25 px-2 py-1 text-[9px] text-cad-text">
                   {zavodManziliMatni(konfig)}
                 </div>
-                {konfig.demo && (
-                  <p className="mt-1.5 text-[9px] leading-relaxed text-cad-mute">
-                    Haqiqiy yuborish uchun <b className="text-cad-text">VITE_FACTORY_URL</b> ni
-                    sozlang (.env yoki Vercel → Environment Variables). Hozir DXF faqat
-                    yuklab olinadi.
-                  </p>
-                )}
+                <p className="mt-1.5 text-[9px] leading-relaxed text-cad-mute">
+                  {demoAniqlandi === null
+                    ? "Kalit (FACTORY_API_KEY) brauzerga chiqmaydi — Vercel Function ichida qoladi. Yuborishda holat aniqlanadi."
+                    : demo
+                      ? "FACTORY_URL sozlanmagan. DXF yuklab olindi — uni zavodga qo'lda yuborish mumkin."
+                      : "So'rovlar zavodga proxy orqali yetib boradi."}
+                </p>
               </div>
             </div>
           </div>
@@ -270,22 +296,23 @@ export function ZavodOynasi({
           )}
 
           {/* ── SOZLASH YO'RIQNOMASI ── */}
-          {konfig.demo && (
+          {demo && (
             <details className="mt-3 rounded-xl border border-cad-line bg-cad-bg">
               <summary className="cursor-pointer px-3 py-2 text-[9.5px] font-semibold text-cad-mute hover:text-cad-text">
                 Env qanday sozlanadi?
               </summary>
               <div className="space-y-1.5 border-t border-cad-line px-3 py-2.5">
                 <p className="text-[9px] leading-relaxed text-cad-mute">
-                  <b className="text-cad-text">Lokal:</b> loyiha ildizida <code className="rounded bg-black/30 px-1">.env</code> yarating:
+                  Bu o'zgaruvchilar <b className="text-cad-text">server tomonda</b> —
+                  brauzerga chiqmaydi. Vercel → Settings → Environment Variables:
                 </p>
-                <pre className="idx overflow-auto rounded bg-black/40 p-2 text-[8.5px] leading-relaxed text-emerald-300/80">{`VITE_FACTORY_URL=https://factory.example.com
-VITE_FACTORY_TOKEN=ixtiyoriy
-VITE_FACTORY_METHOD=POST
-VITE_FACTORY_ENDPOINT=/patterns/submit`}</pre>
+                <pre className="idx overflow-auto rounded bg-black/40 p-2 text-[8.5px] leading-relaxed text-emerald-300/80">{`FACTORY_URL=https://factory.example.com
+FACTORY_API_KEY=***        # maxfiy
+FACTORY_PATH=/patterns/submit`}</pre>
                 <p className="text-[9px] leading-relaxed text-cad-mute">
-                  <b className="text-cad-text">Production:</b> Vercel → Settings → Environment Variables →
-                  qo'shing → Redeploy.
+                  Qo'shgandan keyin <b className="text-cad-text">Redeploy</b> qiling.
+                  Kalit `VITE_` prefiksisiz bo'lishi shart — aks holda u
+                  brauzer bundle'iga tushib qoladi.
                 </p>
               </div>
             </details>
@@ -308,7 +335,7 @@ VITE_FACTORY_ENDPOINT=/patterns/submit`}</pre>
             {band ? (
               <><span className="h-3 w-3 animate-spin rounded-full border-2 border-cad-deep/30 border-t-cad-deep" /> Yuborilmoqda…</>
             ) : (
-              <><Icon name="upload" className="h-3.5 w-3.5" /> {konfig.demo ? "Demo: DXF olish" : "Zavodga yuborish"}</>
+              <><Icon name="upload" className="h-3.5 w-3.5" /> Zavodga yuborish</>
             )}
           </button>
         </div>

@@ -218,28 +218,47 @@ Status bar'da **`qalam ON/OFF`** tugmasi va **STYLUS** indikatori bor.
 
 ---
 
-## 5. Zavodga yuborish (`src/studio/lib/factory.ts`)
+## 5. Zavodga yuborish
 
-### Env o'zgaruvchilar
+### Xavfsizlik arxitekturasi — NEGA PROXY
 
-```env
-VITE_FACTORY_URL=https://factory.example.com   # bo'sh = demo
-VITE_FACTORY_TOKEN=                            # ixtiyoriy
-VITE_FACTORY_METHOD=POST
-VITE_FACTORY_ENDPOINT=/patterns/submit
+Zavod API kaliti **maxfiy**. Uni brauzerga yuborib bo'lmaydi: `VITE_`
+prefiksli har qanday qiymat build vaqtida JS bundle ichiga yoziladi va
+har kim ko'ra oladi.
+
+Shuning uchun:
+
+```
+Brauzer ──POST /api/zavod──▶ Vercel Function ──▶ Zavod API
+(kalit yo'q)                 (kalit shu yerda)   (Bearer kalit)
 ```
 
-**Bo'sh bo'lsa — DEMO rejim:** tarmoqqa chiqilmaydi, DXF yuklab olinadi.
-UI buni **aniq** ko'rsatadi — foydalanuvchi «yuborildi» deb adashmaydi.
+Brauzer hech qachon kalitni ko'rmaydi. Proxy —
+`api/zavod.ts` (Vercel Edge Function).
+
+### Env o'zgaruvchilar (SERVER tomon)
+
+```env
+FACTORY_URL=https://factory.example.com   # bo'sh = demo
+FACTORY_API_KEY=                          # maxfiy, brauzerga chiqmaydi
+FACTORY_PATH=/patterns/submit
+```
+
+**Diqqat:** bu o'zgaruvchilarda `VITE_` prefiksi **yo'q** — ataylab.
+Ular faqat serverless funksiya ichida o'qiladi.
+
+Ixtiyoriy: boshqa proxy ishlatish uchun `VITE_FACTORY_PROXY` (bu
+brauzerda ko'rinadi va faqat **manzil** — kalit emas).
 
 ### Sozlash
 
-- **Lokal:** `.env` (`.env.example` dan nusxa)
-- **Production:** Vercel → Settings → Environment Variables → Redeploy
+- **Vercel:** Settings → Environment Variables → qo'shing → Redeploy
+- **Lokal:** `vercel dev` bilan ishlaydi (Vite dev server proxy'ni
+  bilmaydi — bu normal, demo rejim ochiladi)
 
 ### So'rov
 
-`POST multipart/form-data`:
+`POST /api/zavod` → `multipart/form-data`:
 
 | Maydon | Mazmun |
 |---|---|
@@ -247,12 +266,26 @@ UI buni **aniq** ko'rsatadi — foydalanuvchi «yuborildi» deb adashmaydi.
 | `meta` | JSON: razmer, bo'laklar, POM, chok uzunligi |
 | `report` | Tekshiruv hisoboti |
 
-Javob: `{ orderId, status: "accepted", message? }`
+**Proxy javobi:**
 
-**Xavfsizlik:** `VITE_` prefiksli qiymatlar brauzerga ochiq. Bu yerga
-faqat **ochiq/klient token** qo'yiladi — maxfiy kalit emas.
+```json
+{ "ok": true, "orderId": "ORD-123", "message": "Qabul qilindi", "httpStatus": 200 }
+```
 
----
+Xato bo'lsa: `{ ok: false, sabab, detail, httpStatus }`.
+Demo bo'lsa: `{ ok: false, demo: true, sabab: "FACTORY_URL sozlanmagan" }`.
+
+### Demo holati qanday aniqlanadi
+
+Brauzer env ni **ko'rmaydi** — shuning uchun demo/ulangan holat
+**javobdan** aniqlanadi:
+
+1. Foydalanuvchi «Zavodga yuborish» ni bosadi;
+2. Proxy `{ demo: true }` qaytarsa — UI demo rejimni ko'rsatadi va
+   DXF ni avtomatik yuklab beradi;
+3. `{ ok: true }` bo'lsa — `orderId` ko'rsatiladi.
+
+Bu ataylab shunday: UI hech qachon «yuborildi» deb yolg'on aytmaydi.
 
 ## 6. Razmer va o'lchov
 
