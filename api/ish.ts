@@ -1059,9 +1059,15 @@ export default async function handler(req: So_rov, res: Javob) {
   }
 }
 
-/** Vercel uchun body parser — katta JSON uchun */
-export const config = {
-  api: {
-    bodyParser: { sizeLimit: `${MAKS_FAYL_BAYT}` },
-  },
-};
+/**
+ * Vercel Function sozlamasi.
+ *
+ * `maxDuration` — 60 s: fayl yuklash + zavodga yuborish (45 s timeout)
+ * sig'ishi uchun. Hobby plan chegarasi 60 s.
+ *
+ * ⚠️ `bodyParser` BU YERDA ISHLATILMAYDI: Vercel Node Function'da JSON
+ * body o'zi parse qilinadi, multipart esa biz `req` oqimidan o'qib
+ * olamiz (`fayl/yukla`). Next.js uslubidagi `config.api` bu yerda
+ * ma'nosiz — olib tashlandi.
+ */
+export const config = { maxDuration: 60 };

@@ -39,13 +39,16 @@ const STANDART_YOL = "/api/v1/jobs";
 export function zavodKonfig() {
   const url = ((process.env.FACTORY_URL ?? "") || STANDART_URL).trim().replace(/\/+$/, "");
   const yolRaw = ((process.env.FACTORY_PATH ?? "") || STANDART_YOL).trim();
+  /* Bitta joyda normallashtiramiz — ichma-ich template literal
+     Vercel transpilyatorida muammo bergan edi. */
+  const yol = yolRaw.charAt(0) === "/" ? yolRaw : "/" + yolRaw;
   const kalit = (process.env.FACTORY_API_KEY ?? "").trim();
   return {
     url,
-    yol: yolRaw.startsWith("/") ? yolRaw : `/${yolRaw}`,
+    yol,
     kalit,
     bor: kalit.length > 0,
-    manzil: `${url}${yolRaw.startsWith("/") ? yolRaw : `/${yolRaw}`}`,
+    manzil: url + yol,
   };
 }
 
