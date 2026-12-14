@@ -18,6 +18,13 @@
  * Brauzer kalitni hech qachon ko'rmaydi. Zavodda CORS ham yo'q —
  * shuning uchun brauzer to'g'ridan-to'g'ri yubora olmaydi.
  *
+ * ⚠️ AUTENTIFIKATSIYA MAJBURIY
+ * ---------------------------
+ * Bu endpoint serverdagi kalit bilan **tashqi tizimga yozadi**.
+ * `Authorization: Bearer <token>` bo'lmasa → 401.
+ * `topshiriq.qabul` ruxsati bo'lmasa → 403.
+ * Himoyasiz qolsa, istalgan odam zavodga soxta ish yuboradi.
+ *
  * PROTOKOL (docs/FACTORY_OPS_INTEGRATION.md)
  * ------------------------------------------
  *   multipart/form-data — FAQAT fayl qismlari:
@@ -32,6 +39,9 @@
  *   FACTORY_URL       — ixtiyoriy, default https://54-206-19-175.sslip.io
  *   FACTORY_PATH      — ixtiyoriy, default /api/v1/jobs
  */
+
+import { tokenTekshir } from "./_lib/auth.ts";
+import { ruxsatBormi } from "../src/shared/ishlab.ts";
 
 /* ─────────────────── Konfiguratsiya ─────────────────── */
 
@@ -80,6 +90,30 @@ function javob(data: Record<string, unknown>, status = 200): Response {
 export async function zavodgaUzat(request: Request): Promise<Response> {
   if (request.method !== "POST") {
     return javob({ ok: false, error: "Faqat POST ruxsat etilgan" }, 405);
+  }
+
+  /* ── AUTENTIFIKATSIYA ──
+     Bu endpoint serverdagi FACTORY_API_KEY bilan zavodga yozadi.
+     Himoyasiz qolsa, istalgan tashqi odam zavodga soxta ish yuboradi:
+     zavod buni HAQIQIY buyurtma deb qabul qiladi, kvota tugaydi,
+     kuzatuvda barcha soxta ishlar bizning hisobimizda qoladi.
+
+     Shuning uchun: imzolangan token + `topshiriq.qabul` ruxsati
+     (ya'ni faqat topshiriqni qabul qiladigan rollar). */
+  const auth = request.headers.get("authorization");
+  const m = auth ? /^Bearer\s+(.+)$/i.exec(auth.trim()) : null;
+  const s = m ? tokenTekshir(m[1]) : null;
+  if (!s) {
+    return javob(
+      { ok: false, error: "Avtorizatsiya kerak — tizimga kiring", kod: "AUTH" },
+      401,
+    );
+  }
+  if (!ruxsatBormi(s.rol, "topshiriq.qabul")) {
+    return javob(
+      { ok: false, error: `Ruxsat yo'q (rol: ${s.rol})`, kod: "FORBIDDEN" },
+      403,
+    );
   }
 
   const k = konfiguratsiya();

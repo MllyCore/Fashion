@@ -62,7 +62,7 @@ echo "════════ 3/3 API SERVER ════════"
 PORT="$API_PORT" \
 FACTORY_URL="http://127.0.0.1:$MOCK_PORT" \
 FACTORY_API_KEY="atk_test_kalit_123" \
-ATELIER_SIR="sinov-sir-$RANDOM$RANDOM" \
+ATELIER_SIR="sinov-sir-$RANDOM$RANDOM-$RANDOM$RANDOM-pad" \
   npx vite-node scripts/api-server.mjs >/tmp/atelier-api.log 2>&1 &
 PIDS+=($!)
 kutish "http://127.0.0.1:$API_PORT/api/ish?yol=salomatlik" "API server" || exit 1
@@ -72,7 +72,7 @@ server_kotar() {  # $1=port $2=log
   PORT="$1" \
   FACTORY_URL="http://127.0.0.1:$MOCK_PORT" \
   FACTORY_API_KEY="atk_test_kalit_123" \
-  ATELIER_SIR="sinov-sir-$RANDOM$RANDOM$1" \
+  ATELIER_SIR="sinov-sir-$RANDOM$RANDOM-$RANDOM$RANDOM-$1-pad" \
     npx vite-node scripts/api-server.mjs >"$2" 2>&1 &
   PIDS+=($!)
   kutish "http://127.0.0.1:$1/api/ish?yol=salomatlik" "API server :$1"

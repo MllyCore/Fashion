@@ -34,13 +34,50 @@ export interface Sessiya {
   exp: number;
 }
 
-const SIR: string =
-  (process.env.ATELIER_SIR ?? "").trim() ||
-  (() => {
-    /* Barqaror bo'lmagan sir — faqat demo. Logda ogohlantiramiz. */
-    console.warn("[auth] ATELIER_SIR yo'q — vaqtinchalik sir ishlatilmoqda");
-    return randomBytes(32).toString("hex");
-  })();
+/**
+ * Imzo kaliti — **majburiy** (ishlab chiqarishda).
+ *
+ * NEGA FAIL-FAST: Vercel'da har Function instansiyasi alohida jarayon.
+ * Sir bo'lmasa har biri o'z tasodifiy sirini yasaydi va foydalanuvchi
+ * A instansiyasida token olib, B instansiyasida 401 oladi — xato
+ * tasodifiy va takrorlanmaydigan bo'ladi (debugging dahshatli).
+ * Bundan yomonroq: kod "ishlayapti" ko'rinadi.
+ *
+ * Shuning uchun production'da sir yo'q bo'lsa — **umuman ishga
+ * tushmaymiz**. Aniq xato soxta ishlagandan yaxshiroq.
+ *
+ * Demo/lokal rejimda (`NODE_ENV !== "production"`) ruxsat beriladi,
+ * lekin logda ochiq ogohlantirish yoziladi.
+ */
+const SIR: string = (() => {
+  const k = (process.env.ATELIER_SIR ?? "").trim();
+  const ishlab = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
+
+  if (k) {
+    if (k.length < 32) {
+      throw new Error(
+        `ATELIER_SIR juda qisqa (${k.length} belgi). Kamida 32 kerak. ` +
+          "Yarating: openssl rand -hex 32",
+      );
+    }
+    return k;
+  }
+
+  if (ishlab) {
+    throw new Error(
+      "ATELIER_SIR sozlanmagan. Bu MAJBURIY: usiz har Function " +
+        "instansiyasi o'z sirini yasaydi va sessiyalar tasodifiy buziladi.\n" +
+        "Vercel → Settings → Environment Variables → ATELIER_SIR\n" +
+        "Qiymat: openssl rand -hex 32",
+    );
+  }
+
+  console.warn(
+    "[auth] ⚠️ DEMO REJIM — ATELIER_SIR yo'q, vaqtinchalik sir. " +
+      "Server qayta ishga tushsa barcha sessiyalar bekor bo'ladi.",
+  );
+  return randomBytes(32).toString("hex");
+})();
 
 /** Token muddati — 7 kun */
 const MUDDAT_MS = 7 * 24 * 60 * 60 * 1000;
