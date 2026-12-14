@@ -642,14 +642,16 @@ export interface KiyimMeta {
  * GALEREYA — FAQAT DRIVE'DAN YUKLANGAN MODELLAR.
  *
  * Foydalanuvchi talabi: «faqat men yakunida glb bergan modellarni qoldir».
- * Shu sababli ro'yxatda aynan Drive'dagi 3 ta kiyim qoldi:
+ * Shu sababli ro'yxatda aynan Drive'dagi 4 ta kiyim bor:
  *
  *   tshirt         ← t_shirt.glb
  *   jacket         ← jeans_denim_jacket.glb
  *   evening_dress  ← evening_dress_1894.glb
+ *   v_neck_sweater ← men_chest_printed_raglan_sweatshirt_with_a_pose.glb
+ *                    (5.06 MB → 1.67 MB optimallashtirilgan)
  *
- * `shirt`, `puffer_jacket`, `v_neck_sweater`, `shorts_chain` ro'yxatdan
- * olib tashlandi: ularning GLB modeli yo'q yoki Drive'da mavjud emas.
+ * `shirt`, `puffer_jacket`, `shorts_chain` ro'yxatdan olib tashlandi:
+ * ularning GLB modeli yo'q yoki Drive'da mavjud emas.
  * Kod tarmoqlari (procedural zaxira) saqlanadi — mavjud loyihalar
  * buzilmasin, lekin galereyada yangi loyiha sifatida taklif qilinmaydi.
  */
@@ -675,9 +677,18 @@ export const KIYIMLAR: KiyimMeta[] = [
     ranglar: ["#5b1f2e", "#1a1a2e", "#4c1d95"],
     mato: "Ipak",
   },
+  {
+    id: "v_neck_sweater",
+    nom: "Raglan sviter",
+    nomEn: "Raglan Sweatshirt",
+    tavsif: "V-bo'yin, raglan yeng, ko'krakda bosma naqsh",
+    manba: "men_chest_printed_raglan_sweatshirt_with_a_pose.glb",
+    ranglar: ["#2dd4bf", "#1e293b", "#9333ea"],
+    mato: "Paxta · trikotaj",
+  },
 ];
 
-/** Drive to'plamidan kelgan asosiy 3 ta kiyim — galereyada birinchi */
+/** Drive to'plamidan kelgan asosiy 4 ta kiyim — galereyada birinchi */
 export const ASOSIY_KIYIMLAR = KIYIMLAR.filter((k) => k.manba);
 
 /**

@@ -2700,11 +2700,11 @@ export function Studio({
 
             {/* Ro'yxat */}
             <div className="overflow-y-auto p-4">
-              {/* Asosiy 3 ta */}
+              {/* Asosiy modellar — Drive'dan yuklangan (4 ta) */}
               <div className="mb-1.5 text-[8.5px] font-bold uppercase tracking-[0.14em] text-cad-faint">
-                Asosiy modellar
+                Asosiy modellar · {ASOSIY_KIYIMLAR.length} ta
               </div>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {ASOSIY_KIYIMLAR.map((k) => (
                   <div
                     key={k.id}
