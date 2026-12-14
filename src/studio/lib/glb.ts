@@ -63,9 +63,21 @@ import type { GarmentType } from "../../shared/types.ts";
  *   butunlay tashlandi (kesish emas — kesish etakda teshik qoldirardi).
  *   Faqat `Jeans_Denim_Jacket` qoldi → 42 084 uchburchak, 977 kB.
  */
+/*
+ * FAQAT DRIVE'DAN YUKLANGAN MODELLAR.
+ *
+ * Drive (`search_files` bilan tekshirilgan) da 4 ta kiyim fayli bor:
+ *   t_shirt.glb           6.8 MB  → optimallashtirilgan 2.6 MB
+ *   jeans_denim_jacket.glb 1.5 MB → 0.98 MB
+ *   evening_dress_1894.glb 55 MB  → 4.3 MB
+ *   sewing_mannequin.glb   5.5 MB → 0.49 MB
+ *
+ * `puffer_jacket` va `v_neck_sweater` Drive'da YO'Q — ular eski,
+ * avvalgi sessiyalarda boshqa manbadan kelgan. Foydalanuvchi talabi:
+ * «faqat Drive'dan yuklanganlari qolsin». Shu sababli ular ro'yxatdan
+ * olib tashlandi: procedural zaxira model bilan ko'rsatiladi.
+ */
 export const GLB_MODELLAR: Partial<Record<GarmentType, string>> = {
-  v_neck_sweater: "/models/v_neck_sweater.glb",
-  puffer_jacket: "/models/puffer_jacket.glb",
   tshirt: "/models/t_shirt.glb",
   jacket: "/models/denim_jacket.glb",
   evening_dress: "/models/evening_dress.glb",
@@ -86,8 +98,9 @@ export const TOLIQ_TANA: Partial<Record<GarmentType, boolean>> = {
 
 /** Kiyim balandligi (m). To'liq tana modellari uchun — inson bo'yi. */
 const NISHON_BALANDLIK: Partial<Record<GarmentType, number>> = {
-  v_neck_sweater: 1.18,
-  puffer_jacket: 1.0,    // jaket (A-pozada, qo'li yozgan)
+  /* v_neck_sweater va puffer_jacket — eski, Drive'da yo'q (yuqoriga qarang).
+     Ular procedural zaxira bilan ko'rsatiladi, shuning uchun bu yerda
+     balandlik kerak emas. */
   tshirt: 0.72,          // futbolka: yelka–etak (optimizer --balandlik=0.72)
   jacket: 1.05,          // denim jaket: model o'zida 86.9→156.1 birlik
   /* Kechki libos: yubka tayanch ustuni ustida to'xtaydi.
@@ -295,12 +308,14 @@ export function manekenOtirishNuqtasi(tur: GarmentType): number {
  */
 const MANEKENDA_CHIQADI: Partial<Record<GarmentType, boolean>> = {
   tshirt: true,
-  v_neck_sweater: true,
   evening_dress: true,
-  jacket: false,
-  puffer_jacket: false,
+  jacket: false,   // A-pozada — kiyim o'zi yetarli
   shirt: true,
   shorts_chain: true,
+  /* v_neck_sweater va puffer_jacket — Drive'da yo'q, procedural zaxira.
+     Zaxira kiyim manekenga kiymaydi: u o'z shakli bilan turadi. */
+  v_neck_sweater: false,
+  puffer_jacket: false,
 };
 
 /** Shu kiyim manekenda ko'rsatiladimi? */
@@ -412,14 +427,49 @@ export function manekenKiyimMos(
   const nuqta = tur ? manekenOtirishNuqtasi(tur) : MANEKEN_PROPORSIYA.yelka;
   const nishon = manekenBoyi * nuqta;
 
-  const quti = new THREE.Box3().setFromObject(kiyim);
-  if (quti.isEmpty()) {
-    kiyim.position.y += nishon - (kiyimBoyi ?? 1.0);
-    return;
+  /*
+   * IDEMPOTENTLIK — ENG MUHIM QISM.
+   *
+   * Bu funksiya bir necha marta chaqirilishi mumkin (React effekti qayta
+   * ishga tushadi, kiyim rangi o'zgaradi, `sahnaKalit` yangilanadi).
+   *
+   * Agar har safar JORIY qutini o'lchab, masshtab va siljish qo'llasak,
+   * o'zgarishlar TO'PLANADI: 1.0 → 0.56 → 0.31 → 0.17 ... — kiyim va
+   * maneken asta-sekin kichrayib, pastga cho'kib ketadi. Aynan shu
+   * foydalanuvchi ko'rgan «crash» edi.
+   *
+   * Shuning uchun ASL (bazaviy) qutini `userData` da bir marta saqlaymiz
+   * va har chaqiruvda o'shandan hisoblaymiz. Natija har doim bir xil.
+   */
+  const baza = kiyim.userData.bazaQuti as
+    | { minY: number; maxY: number; eni: number }
+    | undefined;
+  if (!baza) {
+    /* Joriy (allaqachon `glbTayyorla` masshtabini olgan) holatdagi quti.
+       Keyingi chaqiruvlarda faqat shu baza ishlatiladi — to'planish yo'q. */
+    const q = new THREE.Box3().setFromObject(kiyim);
+    if (q.isEmpty()) {
+      kiyim.position.y += nishon - (kiyimBoyi ?? 1.0);
+      return;
+    }
+    kiyim.userData.bazaQuti = {
+      minY: q.min.y,
+      maxY: q.max.y,
+      eni: Math.max(q.max.x - q.min.x, 1e-6),
+      /* Joriy pozitsiya va masshtab — keyingi chaqiruvlar shu MUTLAQ
+         holatdan qayta hisoblaydi, joriydan emas. */
+      posY: kiyim.position.y,
+      sc: kiyim.scale.x,
+      scY: kiyim.scale.y,
+      scZ: kiyim.scale.z,
+    };
   }
-
-  const baland = Math.max(quti.max.y - quti.min.y, 1e-6);
-  const eni = Math.max(quti.max.x - quti.min.x, 1e-6);
+  const asl = kiyim.userData.bazaQuti as {
+    minY: number; maxY: number; eni: number;
+    posY: number; sc: number; scY: number; scZ: number;
+  };
+  const baland = Math.max(asl.maxY - asl.minY, 1e-6);
+  const eni = asl.eni;
 
   /*
    * MASSHTAB — YELKA KENGLIGI BO'YICHA.
@@ -428,7 +478,6 @@ export function manekenKiyimMos(
    *
    *   t_shirt        eni = bo'yining  93%  (yenglar yon tomonda)
    *   denim_jacket   eni = bo'yining 155%  (A-pozada, qo'llar yozilgan)
-   *   v_neck_sweater eni = bo'yining 105%  (yelkalari juda keng)
    *   evening_dress  eni = bo'yining  35%
    *
    * Maneken yelkasi esa ~23% (0.394 / 1.70). Kiyimni faqat balandlikka
@@ -438,14 +487,12 @@ export function manekenKiyimMos(
    *
    * Shuning uchun kiyim ENINI yelka eniga keltiramiz. Kiyim tanaga
    * o'tirishi uchun yelka eni manekennikidan bir oz keng bo'lishi
-   * tabiiy (mato qalinligi) — 1.12 koeffitsiyent.
+   * tabiiy (mato qalinligi).
    */
-  const MANEKEN_YELKA = manekenBoyi * 0.343; // 0.394 · (1.15 / 1.70) ≈ 0.267
+  const MANEKEN_YELKA = manekenBoyi * 0.343; // yangi maneken: 0.367 · 0.93
 
-  /*
-   * Chegaralar: kiyim juda tor bo'lsa (dress 0.40 m) uni KATTALASHTIRMAYMIZ
-   * — bu proporsiyani buzadi. Faqat juda keng bo'lsa kichraytiramiz.
-   */
+  /* Chegaralar: kiyim juda tor bo'lsa uni KATTALASHTIRMAYMIZ —
+     bu proporsiyani buzadi. Faqat juda keng bo'lsa kichraytiramiz. */
   const sozlama = tur ? KIYIM_SOZLAMA[tur] : undefined;
   const kengK = sozlama?.kengMasshtab ?? 1.45;
   const kerak = MANEKEN_YELKA * kengK;
@@ -453,20 +500,34 @@ export function manekenKiyimMos(
   let k = 1;
   if (kengK !== 1 && eni > kerak) k = kerak / eni;
 
-  /* Qo'shimcha: etak pol ostiga tushmasin (sviter 1.18 m — yelka 0.99 m) */
+  /* Qo'shimcha: etak pol ostiga tushmasin */
   if (baland * k > nishon) k = Math.min(k, nishon / baland);
 
   /*
-   * MUHIM: `kiyim.position` ni emas, BOLALARNI suramiz.
-   * `manekenUla` manekenni shu guruhning ICHIGA qo'shadi. Agar guruhning
-   * o'zi surilsa, maneken ham u bilan birga ketadi — natijada kiyim
-   * yelkada, maneken esa 0.33 m tepada qolib, ustma-ust tushmaydi.
+   * QO'LLASH — MUTLAQ holatdan (idempotent).
+   *
+   * `bazaQuti` da kiyimning BIRINCHI chaqiruvdagi holati saqlangan:
+   * pozitsiyasi (`posY`), masshtabi (`sc…`) va jahon qutisi.
+   *
+   * Har chaqiruvda masshtab va joyni shu BAZADAN qayta hisoblaymiz —
+   * `multiplyScalar` yoki `+=` ishlatmaymiz, aks holda effekt bir necha
+   * marta ishlaganda o'zgarish to'planib, kiyim kichrayib cho'kib ketadi.
+   *
+   * Geometriya formulasi: bazadagi jahon tepasi
+   *     tepa = posY + (qMaxY − posY)
+   * Masshtabni `sc·k` ga o'zgartirsak, lokal tepa `k` marta bo'ladi:
+   *     tepa' = P + (qMaxY − posY)·k  =  nishon
+   *   ⇒ P = nishon − (qMaxY − posY)·k
    */
-  const siljish = nishon - quti.max.y * k;
-  for (const bola of [...kiyim.children]) {
-    if (k !== 1) bola.scale.multiplyScalar(k);
-    bola.position.y = bola.position.y * k + siljish;
-  }
+  kiyim.scale.set(asl.sc * k, asl.scY * k, asl.scZ * k);
+  kiyim.position.y = nishon - (asl.maxY - asl.posY) * k;
+
+  /* DIAGNOSTIKA — keyingi sessiyada tekshirish uchun */
+  kiyim.userData.moslangan = {
+    k: Number(k.toFixed(4)),
+    tepa: Number((nishon).toFixed(3)),
+    manekenYelka: Number((manekenBoyi * 0.82).toFixed(3)),
+  };
 }
 
 /**
@@ -493,7 +554,51 @@ export function manekenUla(
       const m = o as THREE.Mesh;
       if (m.isMesh) m.renderOrder = 1;
     });
+    /*
+     * IKKI QATLAMLI GURUH MANTIG'I.
+     *
+     *   tashqi guruh (guruh)   — aylanish, tebranish. Maneken HAM shu yerda.
+     *   └── ichki guruh        — masshtab va siljish. Faqat kiyim.
+     *
+     * Ilgari masshtab tashqi guruhga qo'llanardi va maneken undan
+     * tashqariga chiqarilardi. Natijada sahna aylanganda kiyim aylanib,
+     * maneken joyida qolardi — foydalanuvchi ko'rgan «crash».
+     *
+     * Endi masshtab faqat ichki guruhga tegadi, maneken esa tashqi
+     * guruhga qo'shiladi: aylanish va tebranish ikkalasiga birdek
+     * ta'sir qiladi, kiyim esa baribir manekenga o'tirib turadi.
+     */
+    /*
+     * QATLAMLAR:
+     *   `guruh`        — KIYIM modeli (masshtab va siljish shu yerga).
+     *   `guruh.parent` — o'rab turuvchi guruh: aylanish va tebranish
+     *                     (Studio'da `s.grp`, ModelLab'da ham shunday).
+     *
+     * Maneken TASHQI guruhga qo'shiladi, kiyim modeli ichiga EMAS.
+     * Ichiga qo'shilsa, kiyimning masshtabi va siljishi manekenga ham
+     * qo'llanib, u surilib ketardi. Tashqi guruhga qo'shilsa esa u
+     * kiyim bilan birga aylanadi — sahna aylanganda ikkalasi birga
+     * harakatlanadi, ajralib qolmaydi.
+     */
     manekenKiyimMos(guruh, glbBalandlik(tur), MANEKEN_BOYI, tur);
-    guruh.add(manq.group);
+
+    /* Takroriy chaqiruvda ikkinchi maneken qo'shilmasin */
+    const ota = guruh.parent ?? guruh;
+    const eski = guruh.userData.maneken as THREE.Object3D | undefined;
+    if (eski && eski.parent) eski.parent.remove(eski);
+
+    /* `manekenYukla` pozitsiya va masshtabni ALLAQACHON normallashtirgan
+       (polga qo'yilgan, markazi nolga keltirilgan). Ularga TEGMAYMIZ. */
+    ota.add(manq.group);
+    guruh.userData.maneken = manq.group;
   });
+}
+
+/** Kiyim guruhiga ulangan manekenni olib tashlash */
+export function manekenniOl(kiyim: THREE.Object3D): void {
+  const manq = kiyim.userData.maneken as THREE.Object3D | undefined;
+  if (manq) {
+    manq.parent?.remove(manq);
+    kiyim.userData.maneken = undefined;
+  }
 }

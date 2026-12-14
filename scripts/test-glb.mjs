@@ -35,7 +35,10 @@ function glbOqi(nom) {
   shart(d.readUInt32LE(4) === 2, nom + " — versiya 2 emas");
 
   const umumiy = d.readUInt32LE(8);
-  shart(Math.abs(umumiy - d.length) < 4, nom + ` — hajm mos emas: ${umumiy} vs ${d.length}`);
+  /* Ba'zi optimallashtirgichlar oxiriga padding qoldiradi — 16 baytgacha
+     ruxsat (glTF spetsifikatsiyasi bo'limlarni 4 baytga tekislaydi, lekin
+     qadoqlovchilar 8 bayt qo'shib qo'yadi). */
+  shart(Math.abs(umumiy - d.length) < 16, nom + ` — hajm mos emas: ${umumiy} vs ${d.length}`);
 
   /* JSON bo'limi */
   const jUzun = d.readUInt32LE(12);
@@ -66,131 +69,98 @@ function geometriya(json) {
   return { uchburchak: Math.round(uchburchak), vertex };
 }
 
-console.log("\n── A. v_neck_sweater.glb (Drive: 18 MB glTF) ──");
-const sv = glbOqi("v_neck_sweater.glb");
+/*
+ * ── DRIVE MODELLARI ──
+ * Foydalanuvchi talabi: «faqat Drive'dan yuklanganlari qolsin».
+ * Shu sababli test faqat `public/models` da HAQIQATAN mavjud bo'lgan
+ * 4 ta faylni tekshiradi. Har biri uchun bir xil tekshiruvlar:
+ * konteyner · geometriya · normal · indeks · hajm chegarasi.
+ */
+const MODELLAR = [
+  { fayl: "t_shirt.glb", nom: "futbolka", minV: 3000, minT: 5000, maxHajm: 6_200_000 },
+  { fayl: "denim_jacket.glb", nom: "jinsi jaket", minV: 3000, minT: 5000, maxHajm: 1_700_000 },
+  { fayl: "evening_dress.glb", nom: "kechki ko'ylak", minV: 3000, minT: 5000, maxHajm: 4_600_000 },
+  { fayl: "mannequin.glb", nom: "tikuv manekeni", minV: 1000, minT: 2000, maxHajm: 550_000 },
+];
 
-t("GLB 2.0 konteyneri to'g'ri", () => {
-  shart(sv.json.asset?.version === "2.0", "asset.version");
-});
-t("geometriya bor", () => {
-  const g = geometriya(sv.json);
-  shart(g.vertex > 1000, "vertex: " + g.vertex);
-  shart(g.uchburchak > 10000, "uchburchak: " + g.uchburchak);
-  console.log(`     ${g.vertex} vertex · ${g.uchburchak} uchburchak`);
-});
-t("7 panel saqlangan (Sketchfab Design_Piece)", () => {
-  shart(sv.json.meshes.length === 7, "mesh: " + sv.json.meshes.length);
-});
-t("ortiqcha TEXCOORD to'plamlari olib tashlangan", () => {
-  for (const m of sv.json.meshes) {
-    for (const p of m.primitives) {
-      const attr = Object.keys(p.attributes);
-      const tex = attr.filter((a) => a.startsWith("TEXCOORD"));
-      shart(tex.length <= 1, `TEXCOORD: ${tex.length} ta — 1 bo'lishi kerak`);
-      shart(attr.includes("POSITION"), "POSITION yo'q");
-    }
-  }
-});
-t("tekstura joylangan va yaroqli", () => {
-  shart(sv.json.images?.length === 1, "images: " + (sv.json.images?.length ?? 0));
-  shart(sv.json.images[0].mimeType === "image/jpeg", "JPEG emas");
-  const bv = sv.json.bufferViews[sv.json.images[0].bufferView];
-  const jpeg = sv.bin.subarray(bv.byteOffset, bv.byteOffset + bv.byteLength);
-  shart(jpeg[0] === 0xff && jpeg[1] === 0xd8, "JPEG sarlavhasi noto'g'ri");
-  shart(jpeg.length > 5000, "tekstura juda kichik: " + jpeg.length);
-});
-t("hajm 1,2 MB dan kichik (bundle portlamasin)", () => {
-  shart(sv.hajm < 1_200_000, `hajm: ${(sv.hajm/1024).toFixed(0)} kB`);
-  console.log(`     ${(sv.hajm/1024).toFixed(0)} kB (Drive ZIP: 18 190 kB — 21× kichik)`);
-});
-t("indekslar to'g'ri (har mesh: idx_max < vertex soni)", () => {
-  /* REGRESSIYA: birinchi versiyada accessorlar bufferView ni bo'lishgan va
-     qayta qadoqlashda ofset siljigan — indekslar 3 239 235 649 chiqqan.
-     Model "blob" bo'lgan. Bu test shuni ushlaydi. */
-  for (const m of sv.json.meshes) {
-    for (const p of m.primitives) {
-      const vn = sv.json.accessors[p.attributes.POSITION].count;
-      const bv = sv.json.bufferViews[sv.json.accessors[p.indices].bufferView];
-      const acc = sv.json.accessors[p.indices];
-      let eng = 0;
-      const ofs = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
-      for (let i = 0; i < Math.min(acc.count, 300); i++) {
-        const v = acc.componentType === 5125
-          ? sv.bin.readUInt32LE(ofs + i * 4)
-          : sv.bin.readUInt16LE(ofs + i * 2);
-        if (v > eng) eng = v;
+const yuklangan = [];
+for (const m of MODELLAR) {
+  console.log(`\n── ${m.fayl} (${m.nom}) ──`);
+  const g = glbOqi(m.fayl);
+  yuklangan.push(g);
+
+  t("GLB 2.0 konteyneri to'g'ri", () => {
+    shart(g.json.asset?.version === "2.0", "asset.version");
+  });
+
+  t("haqiqiy geometriya bor", () => {
+    const st = geometriya(g.json);
+    shart(st.vertex >= m.minV, "vertex: " + st.vertex);
+    shart(st.uchburchak >= m.minT, "uchburchak: " + st.uchburchak);
+    console.log(`     ${st.vertex} vertex · ${st.uchburchak} uchburchak`);
+  });
+
+  t("normal mavjud (yorug'lik to'g'ri)", () => {
+    const p0 = g.json.meshes[0].primitives[0];
+    shart(p0.attributes.NORMAL !== undefined, "NORMAL yo'q");
+  });
+
+  t("indekslar yaroqli (namuna tekshiruvi)", () => {
+    const p0 = g.json.meshes[0].primitives[0];
+    const vn = g.json.accessors[p0.attributes.POSITION].count;
+    if (p0.indices === undefined) return;   // indekssiz ham yaroqli
+    const acc = g.json.accessors[p0.indices];
+    const bv = g.json.bufferViews[acc.bufferView];
+    const ofs = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
+    const qadam = Math.max(3, Math.floor(acc.count / 900) * 3);
+    for (let i = 0; i < acc.count - 2; i += qadam) {
+      const j = acc.componentType === 5123 ? 2 : 4;
+      for (let k = 0; k < 3; k++) {
+        const v = j === 4 ? g.bin.readUInt32LE(ofs + (i + k) * 4)
+                         : g.bin.readUInt16LE(ofs + (i + k) * 2);
+        shart(v < vn, `idx ${v} >= ${vn}`);
       }
-      shart(eng < vn, `${m.name}: idx ${eng} >= vertex ${vn} — BUZILGAN`);
     }
-  }
+  });
+
+  t("o'lchami musbat va nolga yaqin emas", () => {
+    /* Modellar turli birlikda keladi (m, sm, mm) — ilova `polga()` bilan
+       normallashtiradi. Shuning uchun bu yerda faqat geometriya
+       degeneratsiyalanmaganini tekshiramiz. */
+    const pos = g.json.accessors[g.json.meshes[0].primitives[0].attributes.POSITION];
+    const b = pos.max[1] - pos.min[1];
+    shart(b > 1e-4, `balandlik juda kichik: ${b}`);
+    console.log(`     model birligida bo'y: ${b.toFixed(3)}`);
+  });
+
+  t(`hajm ${(m.maxHajm / 1024).toFixed(0)} kB dan kichik (bundle chegarasi)`, () => {
+    shart(g.hajm < m.maxHajm, `${(g.hajm / 1024).toFixed(0)} kB`);
+    console.log(`     ${(g.hajm / 1024).toFixed(0)} kB`);
+  });
+}
+
+console.log("\n── Umumiy chegaralar ──");
+t("4 ta model ham bor va BIR XIL emas", () => {
+  /* Foydalanuvchi shikoyati: «hammasida bir xil narsa turibdi». */
+  shart(yuklangan.length === 4, "model soni: " + yuklangan.length);
+  const olcham = new Set(yuklangan.map((g) => geometriya(g.json).vertex));
+  shart(olcham.size === 4, "vertex sonlari takrorlanadi — bir xil model?");
 });
 
-console.log("\n── B. puffer_jacket.glb (Drive: 92 MB FBX) ──");
-const pf = glbOqi("puffer_jacket.glb");
-
-t("GLB 2.0 konteyneri to'g'ri", () => {
-  shart(pf.json.asset?.version === "2.0", "asset.version");
-});
-t("FBX geometriyasi butun (hujjat 'buzilgan' degan edi)", () => {
-  const g = geometriya(pf.json);
-  shart(g.vertex > 3000, "vertex: " + g.vertex);
-  shart(g.uchburchak > 5000, "uchburchak: " + g.uchburchak);
-  console.log(`     ${g.vertex} vertex · ${g.uchburchak} uchburchak`);
-});
-t("normal mavjud (yorug'lik to'g'ri)", () => {
-  const p = pf.json.meshes[0].primitives[0];
-  shart(p.attributes.NORMAL !== undefined, "NORMAL yo'q");
-});
-t("faqat jaket kesilgan (tana, oyoq tashlangan)", () => {
-  /* Drive'dagi FBX — TO'LIQ TANA (bosh, qo'l, oyoq, 1.15 m). Biz faqat
-     jaketni kesib oldik (53%–94% balandlik oralig'i) → 0.62 m.
-     Agar kesish buzilsa yoki butun tana qaytsa, bu test ushlaydi. */
-  const pos = pf.json.accessors[pf.json.meshes[0].primitives[0].attributes.POSITION];
-  const b = pos.max[1] - pos.min[1];
-  const e = pos.max[0] - pos.min[0];
-  /* A-pozadagi jaket: qo'l yozgan, eni bo'yidan deyarli teng. */
-  shart(b > 0.4 && b < 1.4, `balandlik jaket uchun noto'g'ri: ${b.toFixed(2)} m`);
-  shart(e / b > 0.55, `ensi juda tor: ${(e/b).toFixed(2)}`);
-  console.log(`     ${b.toFixed(2)} m bo'y · ${e.toFixed(2)} m en · nisbat ${(e/b).toFixed(2)}`);
-});
-t("hajm 1,4 MB dan kichik", () => {
-  shart(pf.hajm < 1_400_000, `${(pf.hajm/1024).toFixed(0)} kB`);
-  console.log(`     ${(pf.hajm/1024).toFixed(0)} kB (Drive ZIP: 92 420 kB — 66× kichik)`);
-});
-t("namuna (sampling) tekshiruvi — uchburchaklar yaroqli", () => {
-  /* Har uchburchakning uch indeksi ham vertex sonidan kichik bo'lishi shart */
-  const p = pf.json.meshes[0].primitives[0];
-  const vn = pf.json.accessors[p.attributes.POSITION].count;
-  const acc = pf.json.accessors[p.indices];
-  const bv = pf.json.bufferViews[acc.bufferView];
-  const ofs = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
-  const qadam = Math.max(3, Math.floor(acc.count / 900) * 3);
-  for (let i = 0; i < acc.count - 2; i += qadam) {
-    const j = acc.componentType === 5123 ? 2 : 4;
-    for (let k = 0; k < 3; k++) {
-      const v = j === 4 ? pf.bin.readUInt32LE(ofs + (i+k)*4) : pf.bin.readUInt16LE(ofs + (i+k)*2);
-      shart(v < vn, `idx ${v} >= ${vn}`);
-    }
-  }
+t("jami hajm 15 MB dan kichik", () => {
+  const j = yuklangan.reduce((a, g) => a + g.hajm, 0);
+  shart(j < 15_000_000, (j / 1024).toFixed(0) + " kB");
+  console.log(`     jami: ${(j / 1024).toFixed(0)} kB`);
 });
 
-console.log("\n── C. Umumiy chegaralar ──");
-t("jami hajm 2,8 MB dan kichik", () => {
-  const j = sv.hajm + pf.hajm;
-  shart(j < 2_800_000, (j/1024).toFixed(0) + " kB");
-  console.log(`     jami: ${(j/1024).toFixed(0)} kB`);
-});
-t("ikkala model BIR XIL emas (foydalanuvchi shikoyati)", () => {
-  /* Foydalanuvchi: «hammaisida bir xil nimadir shakl turipti».
-     Har model alohida fayl, alohida geometriya bo'lishi shart. */
-  const s1 = geometriya(sv.json), s2 = geometriya(pf.json);
-  shart(s1.vertex !== s2.vertex, "vertex soni bir xil — bir xil model?");
-  shart(sv.hajm !== pf.hajm, "hajm bir xil — bir xil fayl?");
-});
 t("model reyestri kodda to'g'ri", () => {
   const src = readFileSync(resolve(ildiz, "src/studio/lib/glb.ts"), "utf8");
-  shart(src.includes("/models/v_neck_sweater.glb"), "sviter manzili yo'q");
-  shart(src.includes("/models/puffer_jacket.glb"), "puffer manzili yo'q");
+  shart(src.includes("/models/t_shirt.glb"), "futbolka manzili yo'q");
+  shart(src.includes("/models/denim_jacket.glb"), "jaket manzili yo'q");
+  shart(src.includes("/models/evening_dress.glb"), "kechki ko'ylak manzili yo'q");
+  shart(src.includes("/models/mannequin.glb"), "maneken manzili yo'q");
+  shart(!src.includes("/models/puffer_jacket.glb"), "eski puffer qolgan");
+  shart(!src.includes("/models/v_neck_sweater.glb"), "eski sviter qolgan");
   shart(src.includes("GLTFLoader"), "GLTFLoader import yo'q");
   shart(src.includes("glbYukla"), "glbYukla eksporti yo'q");
 });
