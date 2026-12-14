@@ -14,7 +14,7 @@
    va vite faqat IPv4 da eshitadi → ECONNREFUSED. `localhost` ishonchli. */
 const BAZA = process.env.BAZA || "http://localhost:4173";
 const MODELLAR = [
-  "v_neck_sweater", "puffer_jacket", "t_shirt", "denim_jacket",
+  "t_shirt", "denim_jacket", "evening_dress", "mannequin",
   "evening_dress", "mannequin",
 ];
 

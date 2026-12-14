@@ -44,8 +44,8 @@ const teng = (a, b, m) => {
 
 console.log("\n── A. Maydonlar yo'q eski loyiha (06acc35 dan oldin) ──");
 t("kiyimTuriKodi sahnadan tiklanadi", () => {
-  const l = { id: "x", nom: "X", kiyimTuri: "Futbolka", sahna: sahna("puffer_jacket", "#2c2c2c") };
-  teng(korsatishMaydonlari(l).kiyimTuriKodi, "puffer_jacket", "kod");
+  const l = { id: "x", nom: "X", kiyimTuri: "Futbolka", sahna: sahna("jacket", "#2c2c2c") };
+  teng(korsatishMaydonlari(l).kiyimTuriKodi, "jacket", "kod");
 });
 t("matoRangHex sahnadan tiklanadi", () => {
   teng(korsatishMaydonlari({ id: "x", sahna: sahna("shorts_chain", "#be123c") }).matoRangHex, "#be123c", "hex");
@@ -67,11 +67,11 @@ t("muqova hech qachon 'undefined' emas", () => {
 
 console.log("\n── B. Har xil loyiha → har xil ko'rinish ──");
 const turlar = [
-  "tshirt", "shirt", "jacket", "puffer_jacket", "shorts_chain",
+  "tshirt", "shirt", "jacket", "shorts_chain",
   "v_neck_sweater", "evening_dress",
 ];
-const ranglar = ["#2c2c2c", "#be123c", "#0369a1", "#7c3aed", "#15803d", "#e7d8bf", "#5b1f2e"];
-t("7 xil kiyim → 7 xil muqova", () => {
+const ranglar = ["#2c2c2c", "#be123c", "#0369a1", "#15803d", "#e7d8bf", "#5b1f2e"];
+t("6 xil kiyim → 6 xil muqova", () => {
   const n = turlar.map((tur, i) => {
     const k = korsatishMaydonlari({ id: "x", sahna: sahna(tur, ranglar[i]) });
     return `${k.kiyimTuriKodi}|${muqovaFoni(k.matoRangHex, k.kiyimTuriKodi)}`;
@@ -88,10 +88,11 @@ t("eski loyihalar yo'qolmaydi va normallashadi", () => {
     sahna: sahna(tur, ranglar[i]),
   }));
   const r = migratsiyaV3({ loyihalar: eski });
-  /* 6 ta foydalanuvchi loyihasi + yetishmayotgan namunalar.
-     `namunalarYasa()` 4 ta namuna beradi (kechki libos — namuna-4) — Bu ataylab: yangi namuna mavjud
-     foydalanuvchiga ham ko'rinishi kerak. */
-  teng(r.loyihalar.length, turlar.length + 4, "soni");
+  /* Foydalanuvchi loyihalari + namunalar.
+     `namunalarYasa()` endi **3 ta** namuna beradi: futbolka, jaket,
+     kechki libos. Puffer va sviter olib tashlandi (foydalanuvchi
+     talabi: faqat Drive'dan yuklangan modellar qolsin). */
+  teng(r.loyihalar.length, turlar.length + 3, "soni");
   shart(r.loyihalar.some((l) => l.id === "namuna-4"), "kechki libos namunasi yo'q");
   for (const l of r.loyihalar) {
     if (!l.kiyimTuriKodi) throw new Error(l.id + " kodsiz");
@@ -105,12 +106,12 @@ t("qo'lda tahrirlangan bo'laklar tegilmaydi", () => {
     yaratilgan: 1, ozgartirilgan: 1,
     sahna: {
       pieces: [blok("mening_bolagim")], strokes: [], sizes: { S: 1 },
-      garmentType: "puffer_jacket", fabricColorHex: "#7c3aed", fabricColorName: "B",
+      garmentType: "jacket", fabricColorHex: "#7c3aed", fabricColorName: "B",
     },
   };
   const l = migratsiyaV3({ loyihalar: [qolda] }).loyihalar[0];
   teng(l.sahna.pieces.map((p) => p.id), ["mening_bolagim"], "bo'laklar");
-  teng(l.kiyimTuriKodi, "puffer_jacket", "kod");
+  teng(l.kiyimTuriKodi, "jacket", "kod");
 });
 
 console.log("\n── D. Chidamlilik (noto'g'ri ma'lumot) ──");

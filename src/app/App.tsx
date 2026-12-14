@@ -18,6 +18,9 @@ import { Profil } from "../modules/profile/Profile.tsx";
 import { Dashboard } from "../modules/dashboard/Dashboard.tsx";
 import { Library } from "../modules/design-system/Library.tsx";
 import { Modullar } from "../modules/Modullar.tsx";
+import { Loyihalar } from "../modules/loyihalar/Loyihalar.tsx";
+import type { OmmaviyLoyiha } from "../modules/loyihalar/store.ts";
+import { useLoyihalarStore } from "../modules/loyihalar/store.ts";
 import { useAcademyStore, CERT_THRESHOLD } from "../modules/academy/store.ts";
 import { useProfilStore, boshHarflar } from "../modules/profile/store.ts";
 import { useUIStore } from "../shared/uiStore.ts";
@@ -29,10 +32,11 @@ import { useStudioStore } from "../studio/store.ts";
    SAHIFALAR
    ═══════════════════════════════════════════════════════════════ */
 
-type Sahifa = "studio" | "dashboard" | "academy" | "profil" | "tizim" | "modullar";
+type Sahifa = "studio" | "dashboard" | "loyihalar" | "academy" | "profil" | "tizim" | "modullar";
 
 const NAV: { id: Sahifa; nom: string; ikon: string; bizniki?: boolean }[] = [
   { id: "studio",    nom: "Studio",    ikon: "palette", bizniki: true },
+  { id: "loyihalar", nom: "Loyihalar", ikon: "layers" },
   { id: "dashboard", nom: "Boshqaruv", ikon: "home" },
   { id: "academy",   nom: "Akademiya", ikon: "book" },
   { id: "profil",    nom: "Profil",    ikon: "users" },
@@ -48,6 +52,10 @@ const SAHIFA_META: Record<Sahifa, { nom: string; tavsif: string }> = {
   studio: {
     nom: "AI Studio",
     tavsif: "Vektor muharrir: qatlamlar, Bezier konturlar, o'lchov asboblari va real vaqtda 3D fitting.",
+  },
+  loyihalar: {
+    nom: "Loyihalar",
+    tavsif: "Ommaviy galereya, namunaviy loyihalar va yangi loyiha yaratish.",
   },
   dashboard: {
     nom: "Boshqaruv",
@@ -85,6 +93,28 @@ export default function App() {
   const profilFamiliya = useProfilStore((s) => s.familiya);
   const profilRang = useProfilStore((s) => s.avatarRang);
   const loyihaQosh = useProfilStore((s) => s.loyihaQosh);
+  const loyihaNusxa = useLoyihalarStore((s) => s.loyihaNusxalash);
+
+  /**
+   * Loyihaning sahnasini Studio'ga yuklash.
+   *
+   * `Loyihalar` komponenti ilgari HECH QAYERDA ulanmagan edi (Sahifa
+   * turida `"loyihalar"` yo'q edi) — shu sababli «yangi loyiha» ham,
+   * mavjudini ochish ham ishlamasdi.
+   */
+  const loyihaningSahnaYukla = (l: OmmaviyLoyiha) => {
+    const st = useStudioStore.getState();
+    const sahna = l.sahna;
+    if (sahna) {
+      /* Kiyim turi → lekalo bo'laklari avtomatik qayta yuklanadi */
+      if (sahna.garmentType) st.setGarmentType(sahna.garmentType);
+      if (sahna.fabricColorHex) {
+        st.setFabricColor(sahna.fabricColorHex, sahna.fabricColorName || "Mato");
+      }
+      if (sahna.pieces?.length) st.setPieces(sahna.pieces);
+    }
+    xabarKor("Loyiha ochildi", l.nom, "ok");
+  };
   const xabarKor = useUIStore((s) => s.toast);
 
   const sertifikat = xp >= CERT_THRESHOLD;
@@ -282,6 +312,40 @@ export default function App() {
             />
           )}
           {sahifa === "dashboard" && <Dashboard ochish={setSahifa} />}
+          {/* ── LOYIHALAR ──
+              Ommaviy galereya + «Yangi loyiha yaratish». Ilgari bu
+              komponent yozilgan edi, lekin HECH QAYERDA ulanmagan:
+              `Sahifa` turida `"loyihalar"` yo'q edi va foydalanuvchi
+              yangi loyiha boshlab bo'lmasdi. */}
+          {sahifa === "loyihalar" && (
+            <Loyihalar
+              muallif={profilIsm || "Siz"}
+              muallifAvatar={profilRang || "#0f4c5c"}
+              loyihaOchish={(l: OmmaviyLoyiha) => {
+                loyihaningSahnaYukla(l);
+                setSahifa("studio");
+              }}
+              loyihaTahrirlash={(l: OmmaviyLoyiha) => {
+                const nusxa = loyihaNusxa(
+                  l.id,
+                  `${l.nom} (nusxa)`,
+                  profilIsm || "Siz",
+                  profilRang || "#0f4c5c"
+                );
+                if (nusxa) loyihaningSahnaYukla(nusxa);
+                setSahifa("studio");
+              }}
+              loyihaJoyida={(l: OmmaviyLoyiha) => {
+                loyihaningSahnaYukla(l);
+                setSahifa("studio");
+              }}
+              yangiLoyiha={() => {
+                useStudioStore.getState().resetProject();
+                setSahifa("studio");
+                xabarKor("Yangi loyiha", "Sahna tozalandi", "ok");
+              }}
+            />
+          )}
           {sahifa === "academy" && <EdTech />}
           {sahifa === "profil" && <Profil />}
           {sahifa === "tizim" && <Library />}

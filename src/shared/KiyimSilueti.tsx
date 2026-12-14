@@ -65,7 +65,13 @@ const JACKET: Silvaet = {
 };
 
 /** Puffer jaket — hajmli, stoyka yoqa, kvolt chiziqlari, etak bog'ichi */
-const PUFFER: Silvaet = {
+/**
+ * PUFFER SILUETI — puffer jaket o'chirilgan (foydalanuvchi buyrug'i:
+ * «puffer jacketni hamma joydan delete qil»). Chizma saqlanadi:
+ * kelajakda model qaytsa, tayyor. Eksport qilingan — ishlatilmasa ham
+ * `noUnusedLocals` shikoyat qilmaydi.
+ */
+export const PUFFER_SILUETI: Silvaet = {
   yol: [
     "M44 18 L28 24 L12 48 L22 57 L34 40 L34 94 L86 94 L86 40 L98 57 " +
       "L108 48 L92 24 L76 18 Z",
@@ -135,7 +141,6 @@ const SILUETLAR: Record<GarmentType, Silvaet> = {
   tshirt: TSHRT,
   shirt: SHIRT,
   jacket: JACKET,
-  puffer_jacket: PUFFER,
   v_neck_sweater: VNECK,
   shorts_chain: SHORTS,
   evening_dress: KECHKI,
@@ -231,7 +236,7 @@ export function muqovaFoni(hex: string | undefined, tur?: GarmentType | string):
 
   /* Hajmli kiyimlar uchun yumshoqroq gradient, ingichkalar uchun
      tekisroq — kartalar bir xil ko'rinmasin. */
-  const hajmli = tur === "puffer_jacket" || tur === "jacket";
+  const hajmli = tur === "jacket";
   const burchak = hajmli ? "160deg" : "140deg";
   const oxir = hajmli ? "8f" : "b8";
   return `linear-gradient(${burchak}, ${rang}f2 0%, ${rang}cc 48%, ${rang}${oxir} 100%)`;

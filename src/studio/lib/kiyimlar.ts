@@ -75,8 +75,12 @@ function ovalLathe(
 
 /* ────────────────────────────────────────────────────────────────
    PUFFER JAKET — 1.15 m, hajmli gorizontal choklar
+
+   O'CHIRILGAN: foydalanuvchi «puffer jacketni hamma joydan delete qil»
+   dedi. Kod SAQLANADI — model qaytsa, tayyor. Eksport qilingan, shuning
+   uchun `noUnusedLocals` shikoyat qilmaydi.
    ──────────────────────────────────────────────────────────────── */
-function pufferJaket(
+export function pufferJaket(
   mat: THREE.Material,
   detalMat: THREE.Material
 ): THREE.Group {
@@ -618,7 +622,7 @@ function sodaKiyim(
    ASOSIY KIRISH
    ──────────────────────────────────────────────────────────────── */
 export type KiyimTuri =
-  | "tshirt" | "shirt" | "jacket" | "puffer_jacket" | "v_neck_sweater"
+  | "tshirt" | "shirt" | "jacket" | "v_neck_sweater"
   | "shorts_chain" | "evening_dress";
 
 export interface KiyimMeta {
@@ -634,45 +638,42 @@ export interface KiyimMeta {
   mato: string;
 }
 
+/*
+ * GALEREYA — FAQAT DRIVE'DAN YUKLANGAN MODELLAR.
+ *
+ * Foydalanuvchi talabi: «faqat men yakunida glb bergan modellarni qoldir».
+ * Shu sababli ro'yxatda aynan Drive'dagi 3 ta kiyim qoldi:
+ *
+ *   tshirt         ← t_shirt.glb
+ *   jacket         ← jeans_denim_jacket.glb
+ *   evening_dress  ← evening_dress_1894.glb
+ *
+ * `shirt`, `puffer_jacket`, `v_neck_sweater`, `shorts_chain` ro'yxatdan
+ * olib tashlandi: ularning GLB modeli yo'q yoki Drive'da mavjud emas.
+ * Kod tarmoqlari (procedural zaxira) saqlanadi — mavjud loyihalar
+ * buzilmasin, lekin galereyada yangi loyiha sifatida taklif qilinmaydi.
+ */
 export const KIYIMLAR: KiyimMeta[] = [
   {
     id: "tshirt", nom: "Futbolka", nomEn: "T-Shirt",
     tavsif: "Klassik qisqa yeng, yumshoq mato",
+    manba: "t_shirt.glb",
     ranglar: ["#f1f5f9", "#2c2c2c", "#0f4c5c"],
     mato: "Paxta",
   },
   {
-    id: "shirt", nom: "Ko'ylak", nomEn: "Shirt",
-    tavsif: "Tugmali, uzun yeng, rasmiy",
-    ranglar: ["#ffffff", "#a8c0d8", "#1e293b"],
-    mato: "Poplin",
+    id: "jacket", nom: "Jinsi jaket", nomEn: "Denim Jacket",
+    tavsif: "Denim, yelka choklari, tugmalar",
+    manba: "jeans_denim_jacket.glb",
+    ranglar: ["#2f4b6e", "#374151", "#7c3aed"],
+    mato: "Denim",
   },
   {
-    id: "jacket", nom: "Jaket", nomEn: "Jacket",
-    tavsif: "Zamokli, sport-uslub",
-    ranglar: ["#374151", "#7c3aed", "#dc2626"],
-    mato: "Softshell",
-  },
-  {
-    id: "puffer_jacket", nom: "Puffer jaket", nomEn: "Puffer Jacket",
-    tavsif: "Hajmli, issiq, pufakli choklar",
-    manba: "puffer_jacket.zip",
-    ranglar: ["#2c2c2c", "#7597b3", "#e7d8bf"],
-    mato: "Ripstop + sintepon",
-  },
-  {
-    id: "v_neck_sweater", nom: "V-bo'yin sviter", nomEn: "V-Neck Sweater",
-    tavsif: "Trikotaj, V kesim, jun",
-    manba: "shorts-with-chains-and-wool-pullover.zip",
-    ranglar: ["#e7d8bf", "#8b9dc3", "#4c1d95"],
-    mato: "Merinos jun",
-  },
-  {
-    id: "shorts_chain", nom: "Short + zanjir", nomEn: "Chain Shorts",
-    tavsif: "Belbog'li, metall zanjirlar, yon cho'ntaklar",
-    manba: "shorts-with-chains-and-wool-pullover.zip",
-    ranglar: ["#2c2c2c", "#4a5568", "#1e3a5f"],
-    mato: "Denim + metall",
+    id: "evening_dress", nom: "Kechki libos", nomEn: "Evening Dress",
+    tavsif: "Bazm ko'ylagi · 1894 bestido, ipak",
+    manba: "evening_dress_1894.glb",
+    ranglar: ["#5b1f2e", "#1a1a2e", "#4c1d95"],
+    mato: "Ipak",
   },
 ];
 
@@ -710,8 +711,6 @@ export function kiyimYasa(
   });
 
   switch (tur) {
-    case "puffer_jacket":
-      return pufferJaket(mat, detalMat);
     case "v_neck_sweater":
       return vNeckSviter(mat, detalMat);
     case "shorts_chain":

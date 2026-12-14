@@ -24,6 +24,7 @@ import { kiyimYasa, KIYIMLAR, ASOSIY_KIYIMLAR, type KiyimTuri } from './lib/kiyi
 import { andozadan3D } from './lib/kiyim2d.ts';
 import { ModelLab } from './components/ModelLab.tsx';
 import { ModelYaratish } from './components/ModelYaratish.tsx';
+import { UmumiyChizma } from './components/UmumiyChizma.tsx';
 import { glbYukla, glbManzil, glbTayyorla, glbBalandlik, manekenUla, GLB_MODELLAR } from './lib/glb.ts';
 
 /**
@@ -282,6 +283,8 @@ export function Studio({
   loyihalarOchish?: () => void;
 } = {}) {
   const store = useStudioStore(); const ui = useUIStore();
+  /* 2D ko'rinish: alohida bo'laklar (tahrirlash) yoki UMUMIY chizma (andoza) */
+  const [chizmaKorinishi, setChizmaKorinishi] = useState<"bolaklar" | "umumiy">("bolaklar");
   const [tool, setTool] = useState<ToolId>("pointer"); const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]); const [drawSize, setDrawSize] = useState(4); const [cursor, setCursor] = useState<Vec2>({ x: 0, y: 0 });
 
   /* ── Undo / Redo tarixi ── */
@@ -1805,6 +1808,19 @@ export function Studio({
             )}
 
             <div className={`relative flex-1 overflow-hidden bg-cad-bg ${store.korinishRejimi === "3d" ? "hidden" : ""}`}>
+              {/* ── UMUMIY CHIZMA (andoza) ──
+                  Barcha bo'laklar bitta varaqda: chok payi, ip yo'nalishi
+                  va mm o'lchamlari bilan. Tahrirlash uchun «Bo'laklar»
+                  ko'rinishiga qaytiladi. */}
+              {chizmaKorinishi === "umumiy" && (
+                <div className="absolute inset-0 z-20">
+                  <UmumiyChizma
+                    pieces={store.pieces}
+                    garment={store.garmentType}
+                    rang={store.fabricColorHex}
+                  />
+                </div>
+              )}
               {/* ── 2D SARLAVHA ──
                   Foydalanuvchi avval chizmani ko'radi, tayyor bo'lgach
                   «3D ko'rinishga keltirish» tugmasini bosadi. */}
@@ -1817,6 +1833,28 @@ export function Studio({
                   <span className="idx text-[8px] text-cad-faint">
                     {store.pieces.length} bo'lak
                   </span>
+                </div>
+
+                {/* Umumiy chizma — barcha bo'laklar bitta varaqda (andoza) */}
+                <div className="pointer-events-auto flex items-center gap-0.5 rounded-md border border-cad-line-2/60 bg-black/70 p-0.5 backdrop-blur">
+                  {[
+                    { id: "bolaklar" as const, nom: "Bo'laklar", belgi: "layers" },
+                    { id: "umumiy" as const, nom: "Umumiy chizma", belgi: "grid" },
+                  ].map((k) => (
+                    <button
+                      key={k.id}
+                      onClick={() => setChizmaKorinishi(k.id)}
+                      className={`smooth flex items-center gap-1 rounded px-1.5 py-0.5 ${
+                        chizmaKorinishi === k.id
+                          ? "bg-accent-bright/20 text-accent-bright"
+                          : "text-cad-faint hover:text-cad-text"
+                      }`}
+                      title={k.nom}
+                    >
+                      <Icon name={k.belgi} className="h-2.5 w-2.5" />
+                      <span className="idx text-[8px] font-bold uppercase tracking-[0.08em]">{k.nom}</span>
+                    </button>
+                  ))}
                 </div>
 
                 <button
@@ -2005,19 +2043,22 @@ export function Studio({
               <span className="idx text-[8px] font-bold uppercase tracking-[0.12em] text-cad-text">2D</span>
             </button>
 
-            {/* Maneken bilan / manikensiz — ikonka, joy egallamaydi */}
+            {/* Maneken bilan / manikensiz — ikonka + yozuv (ko'zga tashlanadi) */}
             <button
               onClick={(e) => { e.stopPropagation(); store.manekenAlmashtir(); }}
-              className={`smooth absolute right-2 top-2 z-30 flex h-6 w-6 items-center justify-center rounded-md border backdrop-blur ${
+              className={`smooth absolute right-2 top-2 z-30 flex items-center gap-1 rounded-md border px-2 py-1 backdrop-blur ${
                 store.manekenKorinadi
                   ? "border-accent-bright/60 bg-accent-bright/20 text-accent-bright"
                   : "border-cad-line-2/60 bg-black/60 text-cad-faint"
               }`}
-              title={store.manekenKorinadi ? "Manekenni yashirish" : "Manekenni ko'rsatish"}
+              title={store.manekenKorinadi ? "Manekenni yashirish (faqat kiyim)" : "Manekenni ko'rsatish"}
               aria-label={store.manekenKorinadi ? "Manekenni yashirish" : "Manekenni ko'rsatish"}
               aria-pressed={store.manekenKorinadi}
             >
               <Icon name="users" className="h-3 w-3" />
+              <span className="idx text-[8px] font-bold uppercase tracking-[0.1em]">
+                {store.manekenKorinadi ? "Maneken" : "Kiyim"}
+              </span>
             </button>
 
             <div className="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-cad-line-2/60 bg-black/60 p-0.5 backdrop-blur">

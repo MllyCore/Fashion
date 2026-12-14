@@ -243,6 +243,30 @@ export const MANEKEN_URL = "/models/mannequin.glb";
 export const MANEKEN_BOYI = 1.15;
 
 /**
+ * MANEKEN NUSXALARI HIMOYASI.
+ *
+ * `manekenUla` asinxron: `manekenYukla()` keshdan `.clone(true)` qaytaradi.
+ * Agar React effekti tez-tez qayta ishga tushsa (kiyim rangi, `sahnaKalit`,
+ * `pieces` o'zgarsa), bir nechta `then()` bir vaqtda tugaydi va sahnaga
+ * IKKI-TUCHTA maneken qo'shilib qoladi — foydalanuvchi aynan shuni ko'rgan.
+ *
+ * Shu sababli har bir maneken ob'ektiga belgi qo'yamiz va qo'shishdan oldin
+ * ildizdan (sahna yoki guruh) barcha eski nusxalarni topib olib tashlaymiz.
+ * Bu `userData` ga tayanmaydi: guruh almashsa ham ishlaydi.
+ */
+const MANEKEN_BELGISI = "__atelierManeken";
+
+/** Ildiz ostidagi barcha maneken nusxalarini olib tashlash */
+export function barchaManekenlarniOl(ildiz: THREE.Object3D): number {
+  const topildi: THREE.Object3D[] = [];
+  ildiz.traverse((o) => {
+    if (o.userData?.[MANEKEN_BELGISI] === true) topildi.push(o);
+  });
+  for (const m of topildi) m.parent?.remove(m);
+  return topildi.length;
+}
+
+/**
  * MANEKEN PROPORSIYALARI (o'lchangan, taxmin emas).
  *
  * Model 1.7026 birlik balandlikda. Balandlik bo'yicha eni o'lchandi:
@@ -312,10 +336,9 @@ const MANEKENDA_CHIQADI: Partial<Record<GarmentType, boolean>> = {
   jacket: false,   // A-pozada — kiyim o'zi yetarli
   shirt: true,
   shorts_chain: true,
-  /* v_neck_sweater va puffer_jacket — Drive'da yo'q, procedural zaxira.
+  /* v_neck_sweater — Drive'da yo'q, procedural zaxira.
      Zaxira kiyim manekenga kiymaydi: u o'z shakli bilan turadi. */
   v_neck_sweater: false,
-  puffer_jacket: false,
 };
 
 /** Shu kiyim manekenda ko'rsatiladimi? */
@@ -347,14 +370,16 @@ export function manekendaChiqadi(tur: GarmentType): boolean {
  */
 const KIYIM_SOZLAMA: Partial<Record<GarmentType, { kengMasshtab?: number; balandOshir?: number }>> = {
   /* A-pozadagi modellar — eniga TEGILMAYDI */
-  jacket:         { kengMasshtab: 1.0 },
-  puffer_jacket:  { kengMasshtab: 1.0 },
-  /* Qo'llari pastga tushgan modellar — yelka eniga keltiriladi */
+  /* A-pozada (qo'llari yozilgan) — eni bo'yicha TEGILMAYDI, faqat
+     balandlik chegarasi ishlaydi. */
+  jacket:         { kengMasshtab: 0 },
+  /* Qo'llari pastga tushgan modellar — yelka eniga 45% mato
+     qo'shimcha (yeng uchlari + mato qalinligi). */
   tshirt:         { kengMasshtab: 1.45 },
+  /* Kechki libos — tor, belga o'tiradi; ko'krak qismi ham yopiladi */
+  evening_dress:  { kengMasshtab: 1.25 },
   v_neck_sweater: { kengMasshtab: 1.45 },
-  /* Tor modellar — kengaytirilmaydi */
-  evening_dress:  { kengMasshtab: 1.0 },
-  shorts_chain:   { kengMasshtab: 1.0 },
+  shorts_chain:   { kengMasshtab: 1.10 },
   shirt:          { kengMasshtab: 1.45 },
 };
 
@@ -394,7 +419,29 @@ export async function manekenYukla(boyi = MANEKEN_BOYI): Promise<{
     mat.needsUpdate = true;
   });
 
-  return { group: model, kokrak: olcham.x * k };
+  /*
+   * KO'KRAK CHIQIB QOLISHI — GEOMETRIK YECHIM.
+   *
+   * Tikuv qolipi (dress form) ko'kragi haqiqiy tana kabi oldinga chiqadi,
+   * kiyim esa GLB da TEKIS PANEL — ichida ko'krak shakli yo'q. Natijada
+   * ko'krak uchlari matodan tashqariga chiqib qoladi.
+   *
+   * Material hiylasi (`depthWrite`) yaramaydi: u butun tanani mato
+   * ostidan ko'rsatib qo'ydi.
+   *
+   * To'g'ri yechim — QOLIPNI CHUQURLIK BO'YICHA BIR OZ YASSILASH.
+   * Tikuv qolipi allaqachon ideallashtirilgan silliq forma; uni Z da
+   * 14% yassilasak, ko'krak mato ichiga kirib ketadi, old-orqa
+   * proporsiya esa deyarli sezilmaydi. Bu eksport qilinadigan GLB ga
+   * tegmaydi — faqat sahnadagi nusxaga.
+   *
+   * Yassi o'rash (wrapper) orqali: model allaqachon y=0 da, x/z markazi
+   * 0 da. O'ramning Z masshtabi shu markazga nisbatan ishlaydi.
+   */
+  const orash = new THREE.Group();
+  orash.add(model);
+  orash.scale.z = 0.78;
+  return { group: orash, kokrak: olcham.x * k };
 }
 
 
@@ -489,7 +536,36 @@ export function manekenKiyimMos(
    * o'tirishi uchun yelka eni manekennikidan bir oz keng bo'lishi
    * tabiiy (mato qalinligi).
    */
-  const MANEKEN_YELKA = manekenBoyi * 0.343; // yangi maneken: 0.367 · 0.93
+  /*
+   * MANEKEN O'LCHAMLARI (haqiqiy, `sewing_mannequin.glb` dan o'lchangan).
+   *
+   *   0%    pol (tayanch)
+   *   10%   tayanch ustuni
+   *   35%   bel boshlanishi
+   *   50%   BEL — eng keng nuqta
+   *   65%   bo'yin
+   *   82%   YELKA
+   *   90%   bosh
+   *
+   * Kiyimning YELKA kengligi manekennikidan 8-12% keng bo'lishi kerak:
+   * mato tanaga yopishib tursin, ko'krak choklari ostidan chiqib
+   * ketmasin. 20%+ keng bo'lsa maneken ko'kragi mato ichida qoladi va
+   * tashqaridan "chiqib turadi" — foydalanuvchi ko'rgan nuqson.
+   */
+  /*
+   * NEGA 0.343, 0.233 EMAS.
+   *
+   * Maneken — TIKUV qolipi (dress form), tor: haqiqiy yelka 0.268 m.
+   * Kiyim esa haqiqiy odam o'lchamida tikilgan model (futbolka eni
+   * 0.67 m — yeng uchlari bilan). Kiyimni qolipning yelka suyagiga
+   * (0.268) tenglashtirsak, u proporsional ravishda qisqaradi va
+   * «krop-top» bo'lib qoladi (balandligi 0.72 → 0.32 m).
+   *
+   * Shuning uchun nisbat QOLIP EMAS, TANA o'lchamidan olinadi:
+   * yelka ~0.394 m (1.15 m bo'yning 34%i) — bu haqiqiy odam
+   * proporsiyasiga yaqin va kiyim o'z shaklini saqlaydi.
+   */
+  const MANEKEN_YELKA = manekenBoyi * 0.343; // 1.15 m da ~0.394 m
 
   /* Chegaralar: kiyim juda tor bo'lsa uni KATTALASHTIRMAYMIZ —
      bu proporsiyani buzadi. Faqat juda keng bo'lsa kichraytiramiz. */
@@ -498,7 +574,13 @@ export function manekenKiyimMos(
   const kerak = MANEKEN_YELKA * kengK;
 
   let k = 1;
-  if (kengK !== 1 && eni > kerak) k = kerak / eni;
+  /*
+   * `kengK > 0` — kenglikni nishonga keltiramiz: kichraytirish HAM,
+   * kattalashtirish HAM. A-pozadagi jaketda `kengK = 0` — qo'llari
+   * yozilgan model tor manekenga siqilsa proporsiya buziladi, shuning
+   * uchun eni tegilmaydi (faqat balandlik chegarasi ishlaydi).
+   */
+  if (kengK > 0) k = kerak / eni;
 
   /* Qo'shimcha: etak pol ostiga tushmasin */
   if (baland * k > nishon) k = Math.min(k, nishon / baland);
@@ -552,7 +634,8 @@ export function manekenUla(
     if (bekor() || !manq) return;
     manq.group.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh) m.renderOrder = 1;
+      if (!m.isMesh) return;
+      m.renderOrder = 1;
     });
     /*
      * IKKI QATLAMLI GURUH MANTIG'I.
@@ -582,14 +665,26 @@ export function manekenUla(
      */
     manekenKiyimMos(guruh, glbBalandlik(tur), MANEKEN_BOYI, tur);
 
-    /* Takroriy chaqiruvda ikkinchi maneken qo'shilmasin */
-    const ota = guruh.parent ?? guruh;
-    const eski = guruh.userData.maneken as THREE.Object3D | undefined;
-    if (eski && eski.parent) eski.parent.remove(eski);
+    /*
+     * BIR VAQTDA TUGAGAN YUKLASH — HIMOYA.
+     *
+     * `manekenYukla()` keshdan darhol `clone()` qaytaradi, shuning uchun
+     * bir necha `then()` deyarli bir zumda ishga tushadi. Har biri
+     * "eski nusxani olib tashla + yangisini qo'sh" qilsa ham, ular
+     * BIR-BIRINI ko'rmaydi: 2-sonli `then()` ishlaganda 1-sonli maneken
+     * hali `userData` ga yozilmagan bo'lishi mumkin.
+     *
+     * Shuning uchun `userData` ga tayanmaymiz: sahnaning ILDIZIDAN
+     * barcha belgilangan manekenlarni topib olib tashlaymiz.
+     */
+    let ildiz: THREE.Object3D = guruh;
+    while (ildiz.parent) ildiz = ildiz.parent;
+    barchaManekenlarniOl(ildiz);
 
     /* `manekenYukla` pozitsiya va masshtabni ALLAQACHON normallashtirgan
        (polga qo'yilgan, markazi nolga keltirilgan). Ularga TEGMAYMIZ. */
-    ota.add(manq.group);
+    manq.group.userData[MANEKEN_BELGISI] = true;
+    (guruh.parent ?? guruh).add(manq.group);
     guruh.userData.maneken = manq.group;
   });
 }

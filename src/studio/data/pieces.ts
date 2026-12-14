@@ -173,7 +173,12 @@ function astar(): PatternPiece {
  * ko'rsatadi. Boshqa kiyimlarda uchramaydi, shuning uchun puffer'ning
  * bo'laklar to'plami boshqalardan aniq farq qiladi.
  */
-function pufferKvolt(): PatternPiece {
+/**
+ * PUFFER KVOLT PANELI — puffer jaket o'chirilgan (foydalanuvchi
+ * buyrug'i). Chizma saqlanadi: model qaytsa, tayyor. Eksport —
+ * `noUnusedLocals` shikoyat qilmasin.
+ */
+export function pufferKvoltAndoza(): PatternPiece {
   return {
     id: "quilt", label: "KVOLT PANEL", closed: true,
     fill: "rgba(251,191,36,0.10)", ox: 1300, oy: 60,
@@ -382,15 +387,6 @@ export function defaultPieces(tur: GarmentType): PatternPiece[] {
         jaketOld("L"), jaketOld("R"), jaketOrqa(),
         yeng("jacket", "L"), yeng("jacket", "R"),
         astar(), yoqa(1600, 60),
-      ];
-    case "puffer_jacket":
-      /* Puffer: jaket bo'laklari + KVOLT paneli (faqat puffer'da) +
-         etak bog'ichi. Zamok = markaziy fermuar chizig'i. */
-      return [
-        /* kengaytir=1.28 — puffer kesimi oddiy jaketdan ~28% kengroq */
-        jaketOld("L", 1.28), jaketOld("R", 1.28), jaketOrqa(1.28),
-        yeng("jacket", "L"), yeng("jacket", "R"),
-        astar(), yoqa(1600, 60), pufferKvolt(),
       ];
     case "v_neck_sweater":
       /* Trikotaj: V-YOQA (boshqa yoqadan farqli) + RIB etagi. */

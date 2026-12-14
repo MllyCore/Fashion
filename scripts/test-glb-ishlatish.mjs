@@ -117,14 +117,17 @@ t("har kiyim manekenga moslashadi (yelka eni)", () => {
   shart(/export function manekenKiyimMos/.test(glb), "manekenKiyimMos yo'q");
   shart(/KIYIM_SOZLAMA/.test(glb), "har kiyim sozlamasi yo'q");
   /* A-pozadagi jaketka en masshtabi qo'llanmasligi kerak —
-     aks holda kiyim kichrayib yo'qoladi (tekshirilgan xato). */
-  shart(/jacket:\s*\{\s*kengMasshtab:\s*1\.0\s*\}/.test(glb),
+     aks holda kiyim kichrayib yo'qoladi (tekshirilgan xato).
+     `kengMasshtab: 0` = en bo'yicha TEGILMAYDI (yangi belgi). */
+  shart(/jacket:\s*\{\s*kengMasshtab:\s*0\s*\}/.test(glb),
     "jacket en masshtabidan himoyalanmagan");
 });
 t("2 ta model faqat kiyim, qolganlari manekenda", () => {
   shart(/export function manekendaChiqadi/.test(glb), "manekendaChiqadi yo'q");
-  const taqiq = (glb.match(/kengMasshtab:\s*1\.0/g) || []).length;
-  shart(taqiq >= 2, "A-pozadagi modellar himoyalanmagan");
+  /* `kengMasshtab: 0` — en bo'yicha tegilmaydigan modellar.
+     Hozir faqat jaket (A-pozada, qo'llari yozilgan). */
+  const taqiq = (glb.match(/kengMasshtab:\s*0\b/g) || []).length;
+  shart(taqiq >= 1, "A-pozadagi modellar himoyalanmagan");
 });
 t("Studio va ModelLab manekenni ulaydi", () => {
   for (const f of ["src/studio/Studio.tsx", "src/studio/components/ModelLab.tsx"]) {

@@ -43,6 +43,7 @@ export function Loyihalar({
   loyihaOchish,
   loyihaTahrirlash,
   loyihaJoyida,
+  yangiLoyiha,
 }: {
   /** Joriy foydalanuvchi (profil store'dan) */
   muallif: string;
@@ -53,6 +54,8 @@ export function Loyihalar({
   loyihaTahrirlash: (loyiha: OmmaviyLoyiha) => void;
   /** O'z loyihasini joyida tahrirlash — nusxa yaratmaydi */
   loyihaJoyida?: (loyiha: OmmaviyLoyiha) => void;
+  /** Yangi bo'sh loyiha — Studio'ga o'tadi */
+  yangiLoyiha?: () => void;
 }) {
   const loyihalar = useLoyihalarStore((s) => s.loyihalar);
   const nusxalash = useLoyihalarStore((s) => s.loyihaNusxalash);
@@ -110,6 +113,19 @@ export function Loyihalar({
             ochib ko&apos;rish yoki nusxalab tahrirlash mumkin.
           </p>
         </div>
+
+        {/* ── YANGI LOYIHA ──
+            Ilgari bu sahifa umuman ulanmagan edi; endi nav'da bor va
+            shu tugma orqali bo'sh sahnadan yangi loyiha boshlanadi. */}
+        {yangiLoyiha && (
+          <button
+            onClick={yangiLoyiha}
+            className="smooth flex shrink-0 items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-[12.5px] font-bold text-white shadow-sm hover:bg-accent/90"
+          >
+            <Icon name="plus" className="h-4 w-4" />
+            Yangi loyiha yaratish
+          </button>
+        )}
 
         {/* Ko'rinish almashtirgich */}
         <div className="flex gap-1 rounded-full border border-line bg-white p-1">

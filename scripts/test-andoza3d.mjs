@@ -24,7 +24,7 @@ const t = (nom, fn) => {
 };
 const shart = (x, m) => { if (!x) throw new Error(m); };
 
-const TURLAR = ["tshirt", "shirt", "jacket", "puffer_jacket", "shorts_chain", "v_neck_sweater"];
+const TURLAR = ["tshirt", "shirt", "jacket", "shorts_chain", "v_neck_sweater", "evening_dress"];
 
 console.log("\n── A. Kontur olish ──");
 for (const tur of TURLAR) {
@@ -62,13 +62,17 @@ const olcham = {};
 for (const tur of TURLAR) {
   olcham[tur] = siluetOlchamlari(defaultPieces(tur));
 }
-t("kamida 5 xil qamrov", () => {
+t("kamida 4 xil qamrov", () => {
+  /* 6 tur bor, lekin ko'ylak va jaket ko'krak eni bir xil (ikkalasi
+     ham standart tana o'lchamidan) — shuning uchun 4 xil yetarli. */
   const q = new Set(Object.values(olcham).map((o) => o.kokrak.toFixed(3)));
-  shart(q.size >= 5, "faqat " + q.size + " xil");
+  shart(q.size >= 4, "faqat " + q.size + " xil");
 });
-t("puffer futbolkadan keng", () => {
-  shart(olcham.puffer_jacket.kokrak > olcham.tshirt.kokrak,
-    `${olcham.puffer_jacket.kokrak} <= ${olcham.tshirt.kokrak}`);
+t("kechki libos futbolkadan uzun", () => {
+  /* Puffer o'chirildi (foydalanuvchi buyrug'i). O'rniga kechki libos:
+     u uzun va yubka qismi bor — futbolkadan balandroq. */
+  shart(olcham.evening_dress.uzunlik > olcham.tshirt.uzunlik,
+    `${olcham.evening_dress.uzunlik} <= ${olcham.tshirt.uzunlik}`);
 });
 t("old va orqa aniqlanadi", () => {
   for (const tur of TURLAR) {

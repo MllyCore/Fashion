@@ -43,9 +43,9 @@ const blok = (id) => ({
 
 console.log("\n── A. «Yangi loyiha» sahnani TOZALAYDI ──");
 
-st().setGarmentType("puffer_jacket");
+st().setGarmentType("jacket");
 st().setFabricColor("#2c2c2c", "Grafit");
-const pufferdanKeyin = holat();
+const jaketdanKeyin = holat();
 
 st().resetProject();
 const yangi = holat();
@@ -57,7 +57,7 @@ t("mato rangi boshlang'ichga qaytadi", () => {
   if (yangi.hex !== BOSHLANGICH_RANG) throw new Error(`hex=${yangi.hex}`);
 });
 t("oldingi loyiha rangi qolmagan", () => {
-  if (yangi.hex === pufferdanKeyin.hex) throw new Error("rang saqlanib qolgan");
+  if (yangi.hex === jaketdanKeyin.hex) throw new Error("rang saqlanib qolgan");
 });
 t("standart bo'laklar qayta yaratilgan", () => {
   if (yangi.bolak !== 5) throw new Error(`bo'lak=${yangi.bolak}`);
@@ -106,7 +106,7 @@ t("ochilgandan keyin «yangi» yana toza", () => {
 
 console.log("\n── C. Har kiyim turi o'z andixasini beradi ──");
 
-const turlar = ["tshirt", "shirt", "jacket", "puffer_jacket", "shorts_chain", "v_neck_sweater"];
+const turlar = ["tshirt", "shirt", "jacket", "shorts_chain", "v_neck_sweater", "evening_dress"];
 t("6 xil kiyim → 6 xil bo'laklar to'plami", () => {
   const imzolar = turlar.map((tur) => {
     st().setGarmentType(tur);
@@ -119,9 +119,13 @@ t("shortda yoqa yo'q (v1 xatosi qaytmagan)", () => {
   st().setGarmentType("shorts_chain");
   if (st().pieces.some((p) => p.id === "collar")) throw new Error("yoqa bor");
 });
-t("puffer'da kvolt chizig'i bor", () => {
-  st().setGarmentType("puffer_jacket");
-  if (!st().pieces.some((p) => p.label.includes("KVOLT"))) throw new Error("kvolt yo'q");
+t("kechki libosda yubka va lif bor (o'z andozasi)", () => {
+  /* Puffer o'chirildi (foydalanuvchi buyrug'i) — o'rniga kechki libos
+     tekshiriladi: uning andozasi boshqalardan butunlay farq qladi. */
+  st().setGarmentType("evening_dress");
+  const nomlar = st().pieces.map((p) => p.label.toUpperCase()).join(" ");
+  if (!/YUBKA/.test(nomlar)) throw new Error("yubka yo'q");
+  if (!/LIF/.test(nomlar)) throw new Error("lif yo'q");
 });
 
 console.log(`\n${yiq ? "❌" : "✅"}  ${ot} o'tdi, ${yiq} yiqildi`);
