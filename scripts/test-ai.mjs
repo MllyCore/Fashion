@@ -8,6 +8,7 @@ import { aiVaraqaTahlil } from '../src/studio/lib/aiVaraqa.ts';
 import { buyruqTahlil } from '../src/studio/lib/aiBuyruq.ts';
 import { bashoratQil, bashoratOqitish, bashoratKoeff, STANDART_KOEFFITSIENT } from '../src/studio/lib/aiBashorat.ts';
 import { manzilXavfsiz, matnOchir } from '../src/shared/ai.ts';
+import { bilimTop, BILIMLAR } from '../src/shared/bilim.ts';
 
 let ok = 0, fail = 0;
 const t = (nom, shart, qosh = '') => {
@@ -187,6 +188,19 @@ t('Ochir: telefon', !matnOchir('qo\'ng\'iroq: +998 90 123 45 67').includes('123 
 t('Ochir: katta son (narx)', !matnOchir('narxi 16166880 so\'m').includes('16166880'));
 t('Ochir: oddiy matn saqlanadi', matnOchir('chok paylayi nima?') === 'chok paylayi nima?');
 t('Ochir: 2000 belgidan oshmaydi', matnOchir('a'.repeat(5000)).length === 2000);
+
+/* ── Bilim bazasi (agent) ── */
+t('Bilim: bazada kamida 15 yozuv', BILIMLAR.length >= 15, `(${BILIMLAR.length})`);
+const kb1 = bilimTop('cut fayl nima?')[0];
+t('Bilim: cut fayl savoliga javob', !!kb1 && kb1.javob.includes('DXF'), kb1?.nom);
+const kb2 = bilimTop('chok paylayi nima')[0];
+t('Bilim: chok paylayi', !!kb2 && kb2.ishonch >= 0.5, `(${kb2?.ishonch})`);
+const kb3 = bilimTop("ma'lumot AI orqali chiqadimi?")[0];
+t('Bilim: xavfsizlik savoli', !!kb3 && kb3.javob.toLowerCase().includes('chiqmaydi'));
+const kb4 = bilimTop('sarlavha qanday shriftda?');
+t("Bilim: nomalum savolga javob yo'q", kb4.length === 0 || (kb4[0]?.ishonch ?? 0) < 0.5);
+const kb5 = bilimTop('marker nima')[0];
+t('Bilim: marker', !!kb5 && kb5.javob.includes('mato'));
 
 console.log(`\n${ok} o'tdi, ${fail} xato`);
 process.exit(fail > 0 ? 1 : 0);

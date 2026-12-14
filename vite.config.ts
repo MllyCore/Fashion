@@ -99,7 +99,7 @@ function aiProxy(mode: string): Plugin {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                   systemInstruction: {
-                    parts: [{ text: "Sen ATELIER.OS yordamchisan — kiyim lekalo dizayni platformasi. Javoblar o'zbek tilida, qisqa va aniq." }],
+                    parts: [{ text: "Sen ATELIER.OS yordamchisan — quyida tizim bilimlari. Javoblar o'zbek tilida, qisqa va aniq.\n\nATELIER.OS — kiyim lekalo dizayni va ishlab chiqarishga topshirish platformasi. Oqim: Studio (lekalo CAD) → ish paketi (preview PDF + cut DXF + ish varaqasi JSON) → Factory Ops (tasdiq → plotter). Tushunchalar: chok paylayi (seam allowance, mm), notch (tikuv nishoni), marker (mato rulosidagi joylashuv, nisbat 1:2:3:1:1), chiqindi normasi 8%. Fayllar: preview PDF (majburiy), cut DXF R12 (majburiy, CUT/SEAM/NOTCH/TEXT qatlamlari), job.json (designCode/name/version/designer/garmentType/sizes/fabric/consumption/marker/notes/files). ID karta: dizaynerlar ATL-DES-XXXX bilan yuborishlarini muhrlaydi. AI: sifat tahlili (ball 0-100), ML sarf/tannarx bashorati, buyruq yordamchisi (lokal). Xavfsizlik: kalitlar serverda, maxfiy ma'lumot AI orqali chiqmaydi. Platforma: Bosh sahifa (bulut loyihalar), Workspace (qabul), Akademiya, Profil, PWA." }],
                   },
                   contents: [{ role: "user", parts: [{ text: matn }] }],
                   generationConfig: { maxOutputTokens: 400, temperature: 0.4 },

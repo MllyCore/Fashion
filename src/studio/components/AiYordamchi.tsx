@@ -10,7 +10,8 @@ import { useRef, useState } from "react";
 import { useStudioStore } from "../store.ts";
 import { useUIStore } from "../../shared/uiStore.ts";
 import { useProfilStore } from "../../modules/profile/store.ts";
-import { aiSoRa, geminiSoRa, type AiJavob } from "../../shared/ai.ts";
+import { aiSoRa, geminiSoRa, aiAuditYoz, type AiJavob } from "../../shared/ai.ts";
+import { bilimTop } from "../../shared/bilim.ts";
 import { buyruqTahlil, type BuyruqNatija } from "../lib/aiBuyruq.ts";
 import { bashoratQil } from "../lib/aiBashorat.ts";
 import { Icon } from "../../shared/ui.tsx";
@@ -142,8 +143,8 @@ export function AiYordamchi() {
     }
   };
 
-  const yubor = async () => {
-    const so_rov = matn.trim();
+  const yubor = async (tayyor?: string) => {
+    const so_rov = (tayyor ?? matn).trim();
     if (!so_rov || band) return;
     setMatn("");
     qosh({ kim: "siz", matn: so_rov });
@@ -159,13 +160,19 @@ export function AiYordamchi() {
         const javob = await aiSoRa("buyruq", so_rov, () => ekspert(so_rov), foydalanuvchi);
         qosh({ kim: "ai", matn: javob.javob, manba: javob.manba });
       } else {
-        /* SAVOLLAR — Gemini (redaktlangan matn), bo'lmasa ekspert */
-        const g = await geminiSoRa(so_rov, foydalanuvchi);
-        if (g.ok) {
-          qosh({ kim: "ai", matn: g.javob, manba: "gemini · redaktlangan" });
+        /* SAVOLLAR — 1) bilim bazasi (lokal) 2) Gemini (redaktlangan) 3) ekspert */
+        const bilim = bilimTop(so_rov, 1)[0];
+        if (bilim && bilim.ishonch >= 0.5) {
+          aiAuditYoz({ modul: "savol", manba: "ekspert-tizimi", natija: "ok", foydalanuvchi, izoh: `bilim: ${bilim.nom}` });
+          qosh({ kim: "ai", matn: bilim.javob, manba: `bilim bazasi · ${bilim.nom}` });
         } else {
-          const javob = await aiSoRa("savol", so_rov, () => ekspert(so_rov), foydalanuvchi);
-          qosh({ kim: "ai", matn: javob.javob, manba: javob.manba });
+          const g = await geminiSoRa(so_rov, foydalanuvchi);
+          if (g.ok) {
+            qosh({ kim: "ai", matn: g.javob, manba: "gemini · redaktlangan" });
+          } else {
+            const javob = await aiSoRa("savol", so_rov, () => ekspert(so_rov), foydalanuvchi);
+            qosh({ kim: "ai", matn: javob.javob, manba: javob.manba });
+          }
         }
       }
     } catch (e) {
@@ -213,15 +220,26 @@ export function AiYordamchi() {
             <div ref={oxiriRef} />
           </div>
 
-          <div className="flex gap-1.5 border-t border-cad-line p-2">
-            <input value={matn} onChange={(e) => setMatn(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") yubor(); }}
-              placeholder="Buyruq yozing… (yordam)"
-              className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
-            <button onClick={yubor} disabled={band}
-              className="smooth flex h-8 w-8 items-center justify-center rounded-md bg-accent-bright text-cad-deep disabled:opacity-40">
-              <Icon name="arrow" className="h-3.5 w-3.5" />
-            </button>
+          <div className="border-t border-cad-line p-2">
+            {/* Tez savollar */}
+            <div className="mb-1.5 flex flex-wrap gap-1">
+              {["Tizim nima?", "Cut fayl nima?", "Sarfi qancha?", "Chok paylayi nima?", "Xavfsizlik qanday?"].map((s) => (
+                <button key={s} onClick={() => yubor(s)} disabled={band}
+                  className="idx rounded-full border border-cad-line bg-cad-surface px-2 py-0.5 text-[8px] text-cad-mute smooth hover:border-accent-bright/50 hover:text-accent-bright disabled:opacity-40">
+                  {s}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-1.5">
+              <input value={matn} onChange={(e) => setMatn(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") yubor(); }}
+                placeholder="Savol yozing… (yordam)"
+                className="idx h-8 min-w-0 flex-1 rounded-md border border-cad-line bg-cad-deep px-2.5 text-[10px] text-cad-text outline-none smooth placeholder:text-cad-faint focus:border-accent-bright/50" />
+              <button onClick={() => yubor()} disabled={band}
+                className="smooth flex h-8 w-8 items-center justify-center rounded-md bg-accent-bright text-cad-deep disabled:opacity-40">
+                <Icon name="arrow" className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       )}

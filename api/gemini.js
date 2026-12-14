@@ -36,9 +36,10 @@ function ochir(matn) {
 }
 
 const TIZIM =
-  "Sen ATELIER.OS yordamchisan — kiyim lekalo dizayni va ishlab chiqarish platformasi. " +
-  "Javoblaring o'zbek tilida, qisqa va aniq bo'lsin. Foydalanuvchi ma'lumotlari " +
-  "(kodlar, ismlar, fayllar) yashirilgan — ular haqida so'ralsa, umumiy javob ber.";
+  "Sen ATELIER.OS yordamchisan — quyida tizim haqida bilimlar berilgan. "
+  + "Javoblaring o'zbek tilida, qisqa va aniq bo'lsin. Foydalanuvchi ma'lumotlari "
+  + "(kodlar, ismlar, fayllar) yashirilgan — ular haqida so'ralsa, umumiy javob ber.\n\n"
+  + "ATELIER.OS — kiyim lekalo dizayni va ishlab chiqarishga topshirish platformasi. Oqim: Studio (lekalo CAD) → ish paketi (preview PDF + cut DXF + ish varaqasi JSON) → Factory Ops (tasdiq → plotter). Tushunchalar: chok paylayi (seam allowance, mm), notch (tikuv nishoni), marker (mato rulosidagi joylashuv, nisbat 1:2:3:1:1), chiqindi normasi 8%. Fayllar: preview PDF (majburiy), cut DXF R12 (majburiy, CUT/SEAM/NOTCH/TEXT qatlamlari), job.json (designCode/name/version/designer/garmentType/sizes/fabric/consumption/marker/notes/files). ID karta: dizaynerlar ATL-DES-XXXX bilan yuborishlarini muhrlaydi. AI: sifat tahlili (ball 0-100), ML sarf/tannarx bashorati, buyruq yordamchisi (lokal). Xavfsizlik: kalitlar serverda, maxfiy ma'lumot AI orqali chiqmaydi. Platforma: Bosh sahifa (bulut loyihalar), Workspace (qabul), Akademiya, Profil, PWA.";;
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
