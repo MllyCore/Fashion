@@ -64,30 +64,6 @@ const JACKET: Silvaet = {
   ],
 };
 
-/** Puffer jaket — hajmli, stoyka yoqa, kvolt chiziqlari, etak bog'ichi */
-/**
- * PUFFER SILUETI — puffer jaket o'chirilgan (foydalanuvchi buyrug'i:
- * «puffer jacketni hamma joydan delete qil»). Chizma saqlanadi:
- * kelajakda model qaytsa, tayyor. Eksport qilingan — ishlatilmasa ham
- * `noUnusedLocals` shikoyat qilmaydi.
- */
-export const PUFFER_SILUETI: Silvaet = {
-  yol: [
-    "M44 18 L28 24 L12 48 L22 57 L34 40 L34 94 L86 94 L86 40 L98 57 " +
-      "L108 48 L92 24 L76 18 Z",
-    "M44 18 L44 11 L76 11 L76 18 Q60 27 44 18 Z",   // stoyka yoqa
-  ],
-  chiziq: [
-    "M34 34 H86",   // kvolt
-    "M34 46 H86",
-    "M34 58 H86",
-    "M34 70 H86",
-    "M34 82 H86",
-    "M60 18 L60 94", // zamok
-    "M34 88 H86",    // etak bog'ichi
-  ],
-};
-
 /** V-bo'yin sviter — chuqur V, rezinka etak, toraygan yeng */
 const VNECK: Silvaet = {
   yol: [

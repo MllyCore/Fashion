@@ -180,42 +180,6 @@ export function astar(): PatternPiece {
 }
 
 /**
- * PUFFER KVOLT PANELI — puffer jaketning o'ziga xos belgisi.
- *
- * Puffer tikuvda mato ikki qatlam orasiga "kvolt" (quilt) chiziqlari bilan
- * bo'linadi — havo kameralari hosil bo'ladi. Bu panel o'sha chiziqlarni
- * ko'rsatadi. Boshqa kiyimlarda uchramaydi, shuning uchun puffer'ning
- * bo'laklar to'plami boshqalardan aniq farq qiladi.
- */
-/**
- * PUFFER KVOLT PANELI — puffer jaket o'chirilgan (foydalanuvchi
- * buyrug'i). Chizma saqlanadi: model qaytsa, tayyor. Eksport —
- * `noUnusedLocals` shikoyat qilmasin.
- */
-export function pufferKvoltAndoza(): PatternPiece {
-  return {
-    id: "quilt", label: "KVOLT PANEL", closed: true,
-    fill: "rgba(251,191,36,0.10)", ox: 1300, oy: 60,
-    rotation: 0, seamAllowance: 8, grainAngle: 90,
-    anchors: [
-      /* 6 ta gorizontal kamerani bildiruvchi zinapoya konturi */
-      { id: uid("a"), x: 0, y: 0 },
-      { id: uid("a"), x: 240, y: 0 },
-      { id: uid("a"), x: 240, y: 110 },
-      { id: uid("a"), x: 0, y: 110 },
-      { id: uid("a"), x: 0, y: 130 },
-      { id: uid("a"), x: 240, y: 130 },
-      { id: uid("a"), x: 240, y: 240 },
-      { id: uid("a"), x: 0, y: 240 },
-      { id: uid("a"), x: 0, y: 260 },
-      { id: uid("a"), x: 240, y: 260 },
-      { id: uid("a"), x: 240, y: 370 },
-      { id: uid("a"), x: 0, y: 370 },
-    ],
-  };
-}
-
-/**
  * SHORT PANELI — shortning o'ziga xos qisqa oyoq bo'lagi.
  * Uzunligi tizzadan yuqori (420 mm), futbolka panelidan (695 mm) ancha qisqa.
  */
