@@ -41,11 +41,15 @@ t('SVG: mm o\'lcham', svg.includes('width="1800mm" height="1100mm"'));
 t('SVG: 2 ta path', (svg.match(/<path/g) || []).length >= 2);
 t('SVG: kubik Bezier (C)', svg.includes(' C'));
 t('SVG: yopish (Z)', svg.includes(' Z'));
-t('SVG: chok paylayi dashed', svg.includes('stroke-dasharray="3 2"'));
+t('SVG: chok paylayi dashed (4 4)', svg.includes('stroke-dasharray="4 4"'));
 t('SVG: notch belgisi', svg.includes('#b3261e'));
 t('SVG: obyekt nomi', svg.includes('OLD PANEL'));
-t('SVG: setka pattern', svg.includes('id="grid"'));
+t('SVG: setka (canvas uslubi)', svg.includes('rgba(20, 22, 26, 0.045)') && svg.includes('rgba(20, 22, 26, 0.075)'));
 t('SVG: sarlavha', svg.includes('<title>test-lekalo</title>'));
+t("SVG: toldirish (canvas p.fill)", svg.includes('fill-opacity'));
+t('SVG: anchor kvadratlari (5x5)', svg.includes('width="5" height="5"'));
+t('SVG: yorliq KATTA harflarda', svg.includes('>OLD PANEL<'));
+t('SVG: kontur rgba(20,22,26,0.42)', svg.includes('rgba(20,22,26,0.42)'));
 
 /* ── PDF ── */
 const pdf = pdfYasash(pieces, opsiya);
@@ -57,7 +61,7 @@ t('PDF: page', pdfMatn.includes('/Type /Page'));
 t('PDF: MediaBox', pdfMatn.includes('/MediaBox [0 0'));
 t('PDF: content stream', pdfMatn.includes('stream'));
 t('PDF: bezier operatori (c)', pdfMatn.includes(' c'));
-t('PDF: dash', pdfMatn.includes('[3 2] 0 d'));
+t('PDF: dash (4 4 mm)', /\[[\d.]+ [\d.]+\] 0 d/.test(pdfMatn));
 t('PDF: xref', pdfMatn.includes('xref'));
 t('PDF: startxref', pdfMatn.includes('startxref'));
 t('PDF: trailer root', pdfMatn.includes('/Root 1 0 R'));
@@ -67,7 +71,7 @@ t('PDF: Info obyekti', pdfMatn.includes('/Producer (ATELIER.OS AI Studio)'));
 const xrefBoshlanish = Number(pdfMatn.split('startxref')[1].trim().split('\n')[0]);
 t('PDF: startxref raqam', Number.isFinite(xrefBoshlanish) && xrefBoshlanish > 0 && xrefBoshlanish < pdf.byteLength);
 t('PDF: xref pozitsiyasi to\'g\'ri', pdfMatn.slice(xrefBoshlanish, xrefBoshlanish + 4) === 'xref');
-t('PDF: obyekt ofsetlari', (pdfMatn.match(/^\d{10} 00000 n $/gm) || []).length === 6);
+t('PDF: obyekt ofsetlari', (pdfMatn.match(/^\d{10} 00000 n $/gm) || []).length === 7);
 
 /* ── EPS ── */
 const eps = epsYasash(pieces, opsiya);

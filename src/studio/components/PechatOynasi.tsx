@@ -10,7 +10,7 @@
  */
 
 import { useState } from "react";
-import type { PatternPiece, SizeMap, GarmentType } from "../../shared/types.ts";
+import type { PatternPiece, SizeMap, GarmentType, FreeStroke } from "../../shared/types.ts";
 import { GARMENTS } from "../../shared/types.ts";
 import { useProfilStore, boshHarflar } from "../../modules/profile/store.ts";
 import { aiTahlil } from "../lib/aiTahlil.ts";
@@ -28,9 +28,10 @@ interface Props {
   garmentType: GarmentType;
   mato: { nom: string; hex: string };
   loyihaKodi: string;
+  chiziqlar?: FreeStroke[];
 }
 
-export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, loyihaKodi }: Props) {
+export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, loyihaKodi, chiziqlar = [] }: Props) {
   const ism = useProfilStore((s) => s.ism);
   const familiya = useProfilStore((s) => s.familiya);
   const dizaynerId = useProfilStore((s) => s.dizaynerId);
@@ -77,7 +78,7 @@ export function PechatOynasi({ onClose, pieces, w, h, sizes, garmentType, mato, 
 
   const opsiya: EksportOpsiya = {
     w, h, miqyos: 1, fon: true, chokPaylayi: true,
-    sarlavha: loyihaKodi.toLowerCase(), kiyimTuri: garmentType,
+    sarlavha: loyihaKodi.toLowerCase(), kiyimTuri: garmentType, chiziqlar,
   };
 
   const yubor = async () => {

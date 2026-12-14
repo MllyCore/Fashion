@@ -7,7 +7,7 @@
  */
 
 import { useMemo, useState } from "react";
-import type { PatternPiece, SizeMap, GarmentType } from "../../shared/types.ts";
+import type { PatternPiece, SizeMap, GarmentType, FreeStroke } from "../../shared/types.ts";
 import { GARMENTS } from "../../shared/types.ts";
 import {
   svgYasash, pdfYasash, epsYasash, psdYasash, rasterYasash, yuklabOl,
@@ -31,9 +31,10 @@ interface Props {
   garmentType: GarmentType;
   mato: { nom: string; hex: string };
   loyihaKodi: string;
+  chiziqlar?: FreeStroke[];
 }
 
-export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType, mato, loyihaKodi }: Props) {
+export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType, mato, loyihaKodi, chiziqlar = [] }: Props) {
   const [format, setFormat] = useState<EksportFormat>("svg");
   const [miqyos, setMiqyos] = useState(2);
   const [fon, setFon] = useState(true);
@@ -80,7 +81,7 @@ export function ExportOynasi({ onClose, pieces, manba, w, h, sizes, garmentType,
 
   const opsiya: EksportOpsiya = {
     w, h, miqyos, fon, chokPaylayi: chok,
-    sarlavha, kiyimTuri: garmentType,
+    sarlavha, kiyimTuri: garmentType, chiziqlar,
   };
 
   const faylNomi = (ext: string) =>

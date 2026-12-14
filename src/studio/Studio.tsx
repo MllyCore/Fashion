@@ -2541,6 +2541,7 @@ export function Studio({
           garmentType={store.garmentType}
           mato={{ nom: store.fabricColorName, hex: store.fabricColorHex }}
           loyihaKodi={loyihaKodi}
+          chiziqlar={store.strokes}
         />
       )}
       {pechatOchiq && (
@@ -2553,6 +2554,7 @@ export function Studio({
           garmentType={store.garmentType}
           mato={{ nom: store.fabricColorName, hex: store.fabricColorHex }}
           loyihaKodi={loyihaKodi}
+          chiziqlar={store.strokes}
         />
       )}
       <AiYordamchi />

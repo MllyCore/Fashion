@@ -18,7 +18,7 @@
  *       CorelDRAW SVG va EPS ni bevosita ochadi.
  */
 
-import type { PatternPiece } from "../../shared/types.ts";
+import type { PatternPiece, FreeStroke } from "../../shared/types.ts";
 import { bbox } from "./geometry.ts";
 
 /* ═══════════ Konstantalar ═══════════ */
@@ -47,6 +47,10 @@ export interface EksportOpsiya {
     fabric?: string;
     sizes?: string;
   };
+  /** Setka ko'rinishi (canvas bilan bir xil) */
+  setka?: boolean;
+  /** Qo'lda chizilgan chiziqlar (freehand) — canvas ko'rinishi uchun */
+  chiziqlar?: FreeStroke[];
 }
 
 export const STANDART_OPSIYA: EksportOpsiya = {
@@ -138,11 +142,66 @@ export function yolYasash(p: PatternPiece): Yol | null {
 /** Raqamlar formati (SVG/PS/PDF uchun qisqa) */
 const n = (v: number) => (Math.round(v * 100) / 100).toString();
 
+/* ═══════════ Canvas uslubi — preview AYNAN shu ko'rinishda ═══════════
+   Manba: Studio.tsx render tsikli + draw.ts drawPiece()
+   1 px = 1 mm — barcha qalinliklar mm da. */
+
+const FON_HEX = "#f8f7f4";
+const SETKA_MAYDA = "rgba(20, 22, 26, 0.045)";   // 20 mm
+const SETKA_ASOSIY = "rgba(20, 22, 26, 0.075)";  // 100 mm
+const CHIZIQ_RANG = "rgba(20,22,26,0.42)";        // bo'lak konturi
+const CHOK_RANG = "rgba(20,22,26,0.18)";          // chok paylayi
+const NUQTA_RANG = "rgba(20,22,26,0.35)";         // anchor kvadratlari
+const NOTCH_RANG = "#b3261e";
+const YORLIQ_RANG = "#6b7076";
+
+/** rgba(r,g,b,a) yoki #rrggbb → {r,g,b,a} (0..1) */
+export function rangOchir(s: string): { r: number; g: number; b: number; a: number } {
+  const m = s.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+))?\s*\)/);
+  if (m) return { r: +m[1] / 255, g: +m[2] / 255, b: +m[3] / 255, a: m[4] !== undefined ? +m[4] : 1 };
+  const h = s.replace("#", "");
+  const t = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  return {
+    r: parseInt(t.slice(0, 2), 16) / 255,
+    g: parseInt(t.slice(2, 4), 16) / 255,
+    b: parseInt(t.slice(4, 6), 16) / 255,
+    a: 1,
+  };
+}
+
+/** Alfa rangni fon ustiga yoyish (PDF uchun qattiq rang) — vizual bir xil */
+export function rangYoy(fonHex: string, rgba: string): [number, number, number] {
+  const f = rangOchir(fonHex);
+  const c = rangOchir(rgba);
+  return [c.a * c.r + (1 - c.a) * f.r, c.a * c.g + (1 - c.a) * f.g, c.a * c.b + (1 - c.a) * f.b];
+}
+
+const rg = ([r, g, b]: [number, number, number]) => `${n(r)} ${n(g)} ${n(b)}`;
+
 /* ═══════════ SVG ═══════════ */
 
 export function svgYasash(pieces: PatternPiece[], o: EksportOpsiya): string {
   const koRinadigan = pieces.filter((p) => !p.hidden);
   const qismlar: string[] = [];
+
+  /* Setka — canvas bilan bir xil (20 mm mayda, 100 mm asosiy) */
+  if (o.setka !== false) {
+    const chiziqlar: string[] = [];
+    for (let x = 0; x <= o.w; x += 20) chiziqlar.push(`M${x} 0L${x} ${o.h}`);
+    for (let y = 0; y <= o.h; y += 20) chiziqlar.push(`M0 ${y}L${o.w} ${y}`);
+    qismlar.push(`<path d="${chiziqlar.join("")}" stroke="${SETKA_MAYDA}" stroke-width="1" fill="none"/>`);
+    const asosiy: string[] = [];
+    for (let x = 0; x <= o.w; x += 100) asosiy.push(`M${x} 0L${x} ${o.h}`);
+    for (let y = 0; y <= o.h; y += 100) asosiy.push(`M0 ${y}L${o.w} ${y}`);
+    qismlar.push(`<path d="${asosiy.join("")}" stroke="${SETKA_ASOSIY}" stroke-width="1" fill="none"/>`);
+  }
+
+  /* Qo'lda chizilgan chiziqlar (freehand) */
+  (o.chiziqlar ?? []).forEach((s) => {
+    if (s.points.length < 2) return;
+    const d = s.points.map((p, i) => `${i ? "L" : "M"}${n(p.x)} ${n(p.y)}`).join("");
+    qismlar.push(`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${n(s.width)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+  });
 
   koRinadigan.forEach((p, idx) => {
     const yol = yolYasash(p);
@@ -159,13 +218,9 @@ export function svgYasash(pieces: PatternPiece[], o: EksportOpsiya): string {
     });
     if (yol.yopiq) d += " Z";
 
-    qismlar.push(
-      `<path id="piece-${idx + 1}" data-label="${p.label.replace(/[<>&"]/g, "")}" d="${d}" ` +
-        `fill="${p.closed ? "#0f4c5c" : "none"}" fill-opacity="${p.closed ? "0.05" : "0"}" ` +
-        `stroke="#0f4c5c" stroke-width="${p.closed ? 1.2 : 1.2}" stroke-linejoin="round" />`,
-    );
+    const r = rangOchir(p.fill || "rgba(15,76,92,0.08)");
 
-    /* Chok paylayi — dashed tashqi kontur (masshtab bilan) */
+    /* Chok paylayi — canvas bilan bir xil: [4,4] dashed, 0.5 mm */
     if (o.chokPaylayi && p.closed && p.seamAllowance > 0) {
       const b = bbox(p);
       const sx = (b.w + p.seamAllowance * 2) / Math.max(b.w, 1);
@@ -173,28 +228,33 @@ export function svgYasash(pieces: PatternPiece[], o: EksportOpsiya): string {
       const cx = p.ox + b.cx;
       const cy = p.oy + b.cy;
       qismlar.push(
-        `<path d="${d}" fill="none" stroke="#b45309" stroke-width="0.6" stroke-dasharray="3 2" ` +
-          `transform="translate(${n(cx)},${n(cy)}) scale(${n(sx)},${n(sy)}) translate(${n(-cx)},${n(-cy)})" opacity="0.55" />`,
+        `<path d="${d}" fill="none" stroke="${CHOK_RANG}" stroke-width="0.5" stroke-dasharray="4 4" ` +
+          `transform="translate(${n(cx)},${n(cy)}) scale(${n(sx)},${n(sy)}) translate(${n(-cx)},${n(-cy)})"/>`,
       );
     }
 
-    /* Notch nuqtalari */
-    if (p.anchors.some((a) => a.notch)) {
-      p.anchors.forEach((a) => {
-        if (!a.notch) return;
-        const q = qolla(a.x, a.y, p);
-        qismlar.push(
-          `<path d="M${n(q.x - 4)} ${n(q.y)} L${n(q.x + 4)} ${n(q.y)} M${n(q.x)} ${n(q.y - 4)} L${n(q.x)} ${n(q.y + 4)}" ` +
-            `stroke="#b3261e" stroke-width="1.2" fill="none" />`,
-        );
-      });
-    }
-
-    /* Yorliq */
-    const b = bbox(p);
+    /* Bo'lak — to'ldirish + kontur (canvas: p.fill + rgba(20,22,26,0.42) 1mm) */
     qismlar.push(
-      `<text x="${n(p.ox + b.cx)}" y="${n(p.oy + b.y1 + 16)}" font-family="Helvetica, Arial, sans-serif" ` +
-        `font-size="10" fill="#475569" text-anchor="middle">${p.label.replace(/[<>&"]/g, "")}</text>`,
+      `<path id="piece-${idx + 1}" data-label="${p.label.replace(/[<>&"]/g, "")}" d="${d}" ` +
+        `fill="rgb(${Math.round(r.r * 255)},${Math.round(r.g * 255)},${Math.round(r.b * 255)})" fill-opacity="${n(r.a)}" ` +
+        `stroke="${CHIZIQ_RANG}" stroke-width="1" stroke-linejoin="round"/>`,
+    );
+
+    /* Anchor nuqtalari — 5×5 mm kvadratlar (notchlar qizil) */
+    p.anchors.forEach((a) => {
+      const q = qolla(a.x, a.y, p);
+      qismlar.push(
+        `<rect x="${n(q.x - 2.5)}" y="${n(q.y - 2.5)}" width="5" height="5" ` +
+          `fill="${a.notch ? NOTCH_RANG : NUQTA_RANG}"/>`,
+      );
+    });
+
+    /* Yorliq — canvas: 600 10px Inter, #6b7076, markazda (b.cx, y1+18) */
+    const b = bbox(p);
+    const l = qolla(b.cx, b.y1 + 18, p);
+    qismlar.push(
+      `<text x="${n(l.x)}" y="${n(l.y)}" font-family="Helvetica, Arial, sans-serif" font-weight="600" ` +
+        `font-size="10" fill="${YORLIQ_RANG}" text-anchor="middle">${p.label.toUpperCase().replace(/[<>&"]/g, "")}</text>`,
     );
   });
 
@@ -202,13 +262,7 @@ export function svgYasash(pieces: PatternPiece[], o: EksportOpsiya): string {
 <svg xmlns="http://www.w3.org/2000/svg" width="${o.w}mm" height="${o.h}mm" viewBox="0 0 ${o.w} ${o.h}">
   <title>${o.sarlavha}</title>
   <desc>ATELIER.OS AI Studio · ${koRinadigan.length} ta kontur · ${o.kiyimTuri ?? ""}</desc>
-  <defs>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e2e2e2" stroke-width="0.4" />
-    </pattern>
-  </defs>
-  <rect width="${o.w}" height="${o.h}" fill="#f8f7f4" />
-  <rect width="${o.w}" height="${o.h}" fill="url(#grid)" opacity="0.6" />
+  <rect width="${o.w}" height="${o.h}" fill="${FON_HEX}" />
 ${qismlar.join("\n")}
 </svg>`;
 }
@@ -310,16 +364,37 @@ export function pdfYasash(pieces: PatternPiece[], o: EksportOpsiya): Uint8Array 
   const koRinadigan = pieces.filter((p) => !p.hidden);
 
   const ops: string[] = [];
-  ops.push("q", "0.97 0.97 0.96 rg", `0 0 ${n(W)} ${n(H)} re`, "f", "Q");
 
-  /* Konturlar — to'q teal */
-  ops.push("q", "0.06 0.30 0.36 RG", "0.85 w", "1 J", "1 j");
+  /* Fon — canvas #f8f7f4 */
+  const fon = rangOchir(FON_HEX);
+  ops.push("q", `${rg([fon.r, fon.g, fon.b])} rg`, `0 0 ${n(W)} ${n(H)} re`, "f", "Q");
 
-  koRinadigan.forEach((p) => {
-    const yol = yolYasash(p);
-    if (!yol) return;
-    ops.push("newpath");
-    ops.push(`${n(X(yol.boshi.x))} ${n(Y(yol.boshi.y))} m`);
+  /* Setka — canvas bilan bir xil (20 mm mayda / 100 mm asosiy) */
+  if (o.setka !== false) {
+    const mayda = rangYoy(FON_HEX, SETKA_MAYDA);
+    const asosiy = rangYoy(FON_HEX, SETKA_ASOSIY);
+    ops.push("q", `${rg(mayda)} RG`, `${n(MM_PT)} w`);
+    for (let x = 0; x <= o.w; x += 20) ops.push(`${n(X(x))} 0 m ${n(X(x))} ${n(H)} l`);
+    for (let y = 0; y <= o.h; y += 20) ops.push(`0 ${n(Y(y))} m ${n(W)} ${n(Y(y))} l`);
+    ops.push("S", `${rg(asosiy)} RG`);
+    for (let x = 0; x <= o.w; x += 100) ops.push(`${n(X(x))} 0 m ${n(X(x))} ${n(H)} l`);
+    for (let y = 0; y <= o.h; y += 100) ops.push(`0 ${n(Y(y))} m ${n(W)} ${n(Y(y))} l`);
+    ops.push("S", "Q");
+  }
+
+  /* Qo'lda chizilgan chiziqlar (freehand) */
+  (o.chiziqlar ?? []).forEach((s) => {
+    if (s.points.length < 2) return;
+    const c = rangOchir(s.color);
+    ops.push("q", `${rg([c.r, c.g, c.b])} RG`, `${n(s.width * MM_PT)} w`, "1 J", "1 j");
+    ops.push("newpath", `${n(X(s.points[0].x))} ${n(Y(s.points[0].y))} m`);
+    s.points.slice(1).forEach((pt) => ops.push(`${n(X(pt.x))} ${n(Y(pt.y))} l`));
+    ops.push("S", "Q");
+  });
+
+  /* Yo'l yozish (Bezier bilan) */
+  const yolYoz = (yol: Yol) => {
+    ops.push("newpath", `${n(X(yol.boshi.x))} ${n(Y(yol.boshi.y))} m`);
     yol.segmentlar.forEach((s) => {
       if (s.tur === "cubic" && s.b) {
         const [c1, c2, e] = s.b;
@@ -329,35 +404,55 @@ export function pdfYasash(pieces: PatternPiece[], o: EksportOpsiya): Uint8Array 
       }
     });
     if (yol.yopiq) ops.push("h");
-    ops.push("S");
+  };
 
+  koRinadigan.forEach((p) => {
+    const yol = yolYasash(p);
+    if (!yol) return;
+
+    /* Chok paylayi — canvas bilan bir xil: [4,4] mm dashed, 0.5 mm */
     if (o.chokPaylayi && p.closed && p.seamAllowance > 0) {
       const b = bbox(p);
       const sx = (b.w + p.seamAllowance * 2) / Math.max(b.w, 1);
       const sy = (b.h + p.seamAllowance * 2) / Math.max(b.h, 1);
       const cx = p.ox + b.cx;
       const cy = p.oy + b.cy;
+      const chok = rangYoy(FON_HEX, CHOK_RANG);
       ops.push(
-        "q",
-        "0.70 0.33 0.04 RG",
-        "0.5 w",
-        "[3 2] 0 d",
+        "q", `${rg(chok)} RG`, `${n(0.5 * MM_PT)} w`,
+        `[${n(4 * MM_PT)} ${n(4 * MM_PT)}] 0 d`,
         `${n(sx)} 0 0 ${n(sy)} ${n(X(cx) - sx * X(cx))} ${n(Y(cy) - sy * Y(cy))} cm`,
       );
-      ops.push("newpath", `${n(X(yol.boshi.x))} ${n(Y(yol.boshi.y))} m`);
-      yol.segmentlar.forEach((s) => {
-        if (s.tur === "cubic" && s.b) {
-          const [c1, c2, e] = s.b;
-          ops.push(`${n(X(c1.x))} ${n(Y(c1.y))} ${n(X(c2.x))} ${n(Y(c2.y))} ${n(X(e.x))} ${n(Y(e.y))} c`);
-        } else if (s.t) {
-          ops.push(`${n(X(s.t.x))} ${n(Y(s.t.y))} l`);
-        }
-      });
-      if (yol.yopiq) ops.push("h");
+      yolYoz(yol);
       ops.push("S", "Q");
     }
+
+    /* Bo'lak — to'ldirish (p.fill) + kontur (canvas: 1 mm, rgba(20,22,26,0.42)) */
+    const toldirish = rangYoy(FON_HEX, p.fill || "rgba(15,76,92,0.08)");
+    const kontur = rangYoy(FON_HEX, CHIZIQ_RANG);
+    ops.push("q", `${rg(toldirish)} rg`, `${rg(kontur)} RG`, `${n(MM_PT)} w`, "1 J", "1 j");
+    yolYoz(yol);
+    ops.push("B", "Q");
+
+    /* Anchor kvadratlari — 5×5 mm (notchlar qizil) */
+    const nuqta = rangYoy(FON_HEX, NUQTA_RANG);
+    const notch = rangOchir(NOTCH_RANG);
+    const b = bbox(p);
+    p.anchors.forEach((a) => {
+      const q = qolla(a.x, a.y, p);
+      const c: [number, number, number] = a.notch ? [notch.r, notch.g, notch.b] : nuqta;
+      ops.push("q", `${rg(c)} rg`, `${n(X(q.x - 2.5))} ${n(Y(q.y + 2.5))} ${n(5 * MM_PT)} ${n(5 * MM_PT)} re`, "f", "Q");
+    });
+
+    /* Yorliq — canvas: 600 10px, #6b7076, markazda (b.cx, y1+18) */
+    const l = qolla(b.cx, b.y1 + 18, p);
+    const matn = p.label.toUpperCase().replace(/[^\x20-\x7E]/g, "");
+    const olcham = 10 * MM_PT;
+    const kenglik = matn.length * olcham * 0.55;
+    const yor = rangOchir(YORLIQ_RANG);
+    ops.push("q", `${rg([yor.r, yor.g, yor.b])} rg`, "BT", `/F2 ${n(olcham)} Tf`,
+      `${n(X(l.x) - kenglik / 2)} ${n(Y(l.y))} Td`, `(${matn}) Tj`, "ET", "Q");
   });
-  ops.push("Q");
 
   /* Meta matn */
   const meta = `${o.sarlavha} · ATELIER.OS · ${koRinadigan.length} contours`;
@@ -387,11 +482,12 @@ export function pdfYasash(pieces: PatternPiece[], o: EksportOpsiya): Uint8Array 
     `<< /Type /Catalog /Pages 2 0 R >>`,
     `<< /Type /Pages /Kids [3 0 R] /Count 1 >>`,
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] ` +
-      `/Resources << /Font << /F1 6 0 R >> >> /Contents 4 0 R >>`,
+      `/Resources << /Font << /F1 6 0 R /F2 7 0 R >> >> /Contents 4 0 R >>`,
     `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
     `<< /Title (${ascii}) /Producer (ATELIER.OS AI Studio) /Creator (ATELIER.OS) ` +
       `/CreationDate (D:${new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14)}) >>`,
     `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>`,
+    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>`,
   ];
 
   let pdf = `%PDF-1.7\n%âãÏÓ\n`;
