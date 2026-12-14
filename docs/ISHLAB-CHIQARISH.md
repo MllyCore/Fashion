@@ -102,17 +102,37 @@ Mock zavod (`scripts/mock-zavod.mjs`) haqiqiy protokolni takrorlaydi:
 `401`, `422` (job/preview/cut/format/sizes), `413`, `Idempotency-Key`,
 JobReceipt shakli. Bu **protokol** sinovi.
 
+### ✅ Tasdiqlangan: Vercel deploy
+
+```
+dpl_E9y4Ym4yV5uADXJBJEWT2ZRPr2fz   READY   branch: arena/5f9896f6-fashion
+lambdaRuntimeStats: nodejs: 3      → uch Function: gemini, ish, zavod
+Build: 149 modul, dist/index.html 2,878.46 kB (gzip 1,469.13 kB)
+```
+
+Birinchi urinish `[BUILD_FAILED] Unhandled type: "TemplateLiteral"` bilan
+yiqilgan edi. Sabab: Vercel `config` eksportini **statik AST** bilan
+o'qiydi va faqat literal qabul qiladi — `bodyParser.sizeLimit` da
+template literal bor edi. Tuzatildi (`api/ish.ts` → `config = { maxDuration: 60 }`).
+
 ### ❌ Tasdiqlanmagan: haqiqiy zavodga ulanish
 
 Sandboxdan `54-206-19-175.sslip.io` ga chiqish **bloklangan**
 (`curl` → HTTP 000, `OpenSSL SSL_connect: SSL_ERROR_SYSCALL`). Shu sababli:
 
 - haqiqiy `X-API-Key` bilan **muvaffaqiyatli** yuborish sinalmagan;
+- prod URL'ga `curl` ham ishlamaydi (`SSL_ERROR_SYSCALL`) — **brauzer orqali** tekshirish kerak;
 - zavodning haqiqiy javob shakli mock bilan bir xilligi **taxmin**;
 - TLS, DNS, tarmoq yo'li — sinalmagan.
 
 **Buni «tayyor» deb hisoblash NOTO'G'RI.** Deploydan keyin birinchi
 haqiqiy topshiriqni yuborib, `Zavod holati` ni tekshirish shart.
+Buni faqat brauzerdan qilish mumkin: `Ishlab → Sozlamalar` da
+«Zavod: kalit sozlangan» ko'rinishi kerak, keyin topshiriq yuboriladi.
+
+`FACTORY_API_KEY` Vercel'da allaqachon o'rnatilgan (Production, sensitive),
+shuning uchun demo rejimga tushmaydi — lekin kalitning **to'g'riligi**
+sinalmagan. 401 bo'lsa UI buni aniq aytadi.
 UI buni ochiq ko'rsatadi: kalit yo'q bo'lsa «Demo rejim» deb turadi,
 xato bo'lsa server xabari chiqadi — yashirilmaydi.
 
@@ -172,3 +192,28 @@ npx vite --port 5174
 
 `vite.config.ts` da `/api/ish` → `127.0.0.1:3999` proxy bor. Vercel'da
 proxy ishlamaydi — u yerda `api/ish.ts` o'zi Function bo'lib xizmat qiladi.
+
+## 8. Deploy holati
+
+| Narsa | Holat |
+|---|---|
+| `tsc --noEmit` (src + api) | ✅ toza |
+| `vite build` | ✅ 2.88 MB |
+| E2E: asosiy API | ✅ 98/98 |
+| E2E: zavod (mock) | ✅ 43/43 |
+| Vercel build | ✅ READY `dpl_E9y4Ym4yV5uADXJBJEWT2ZRPr2fz` |
+| Vercel prod API javobi | ❌ sinalmagan — sandboxdan egress yo'q |
+| Haqiqiy zavod javobi | ❌ sinalmagan — egress yo'q, kalit to'g'riligi noma'lum |
+| Brauzer UI | ❌ sinalmagan — sandboxda Chromium yo'q |
+
+Keyingi qadam (qo'lda, brauzerda):
+
+1. `https://osatelier.vercel.app` → navigatsiyada **Ishlab**;
+2. ism kiritib kirish (birinchi = admin);
+3. **Sozlamalar** → «Zavod: kalit sozlangan» bo'lishi kerak;
+4. topshiriq yaratish, fayl yuklash (`job.json` + `preview.pdf` + `cut.dxf`);
+5. holatni **Qabul qilindi** ga o'tkazish;
+6. **Zavodga yuborish** → JobReceipt raqami chiqishi kerak.
+
+Agar 3-qadamda «Demo rejim» chiqsa — `FACTORY_API_KEY` shu deploy'ga
+ulanmagan (Production target ekanini tekshiring).
