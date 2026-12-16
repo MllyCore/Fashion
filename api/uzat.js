@@ -14,7 +14,7 @@
  *   · Kalit hech qachon brauzerga qaytmaydi
  */
 
-const FACTORY = "https://54-206-19-175.sslip.io/api/v1/jobs";
+const FACTORY = "https://osatelier-backend.vercel.app/api/v1/jobs";
 
 const IZIN_MANBALAR = new Set([
   "https://osatelier.vercel.app",
