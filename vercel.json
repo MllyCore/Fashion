@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "installCommand": "npm install && npm --prefix server install",
   "functions": {
-    "api/[...path].ts": {
+    "api/[...path].js": {
       "memory": 1024,
       "maxDuration": 300
     }
