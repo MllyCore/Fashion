@@ -12,23 +12,24 @@ interface ApiKeyRow {
   last_used_at: number | null;
 }
 
+const FIND = "SELECT id, name, last_used_at FROM api_keys WHERE key_hash = ? AND scope = ? AND active = 1";
+const TOUCH = "UPDATE api_keys SET last_used_at = ? WHERE id = ?";
+
 /** Accepts the request only if the key exists, is active and has the required scope. */
 export function apiKeyAuth(db: Db, scope: ApiScope) {
-  const find = db.prepare("SELECT id, name, last_used_at FROM api_keys WHERE key_hash = ? AND scope = ? AND active = 1");
-  const touch = db.prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?");
-  return (req: Request, res: Response, next: NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     const key = req.headers["x-api-key"];
     if (typeof key !== "string" || key.length < 20 || key.length > 200) {
       res.status(401).json({ error: "API kalit noto'g'ri" });
       return;
     }
-    const row = find.get(sha256(key), scope) as ApiKeyRow | undefined;
+    const row = await db.get<ApiKeyRow>(FIND, sha256(key), scope);
     if (!row) {
       res.status(401).json({ error: "API kalit noto'g'ri" });
       return;
     }
     const now = Date.now();
-    if (!row.last_used_at || now - row.last_used_at > 300_000) touch.run(now, row.id);
+    if (!row.last_used_at || now - row.last_used_at > 300_000) await db.run(TOUCH, now, row.id);
     req.apiKey = { id: row.id, name: row.name };
     next();
   };

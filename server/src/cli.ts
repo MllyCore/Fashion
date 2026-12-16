@@ -14,7 +14,7 @@ import { hashPassword, passwordProblem, randomToken, sha256 } from "./security.j
 
 const ROLES = ["admin", "workshop", "qc", "warehouse"] as const;
 const [command, arg1, arg2] = process.argv.slice(2);
-const db = openDb(config.dbPath, false);
+const db = await openDb(config.dbPath, false);
 
 function readPassword(username?: string): string {
   const password = process.env.TEXFLOW_PASSWORD ?? "";
@@ -34,31 +34,39 @@ async function main() {
     const username = readUsername();
     const role = arg2 ?? "";
     if (!(ROLES as readonly string[]).includes(role)) throw new Error(`role must be one of: ${ROLES.join(", ")}`);
-    if (db.prepare("SELECT 1 FROM users WHERE username = ?").get(username)) throw new Error("user already exists");
+    if (await db.get("SELECT 1 FROM users WHERE username = ?", username)) throw new Error("user already exists");
     const password = readPassword(username);
     const now = Date.now();
-    const result = db
-      .prepare("INSERT INTO users (username, password_hash, role, active, created_at) VALUES (?, ?, ?, 1, ?)")
-      .run(username, await hashPassword(password), role, now);
-    db.prepare("INSERT INTO audit_log (username, action, entity, entity_id, details, ip, created_at) VALUES ('cli', 'user.create', 'user', ?, ?, 'local', ?)")
-      .run(Number(result.lastInsertRowid), JSON.stringify({ username, role }), now);
+    const result = await db.run(
+      "INSERT INTO users (username, password_hash, role, active, created_at) VALUES (?, ?, ?, 1, ?)",
+      username,
+      await hashPassword(password),
+      role,
+      now,
+    );
+    await db.run(
+      "INSERT INTO audit_log (username, action, entity, entity_id, details, ip, created_at) VALUES ('cli', 'user.create', 'user', ?, ?, 'local', ?)",
+      Number(result.lastInsertRowid),
+      JSON.stringify({ username, role }),
+      now,
+    );
     console.log(`created ${username} (${role})`);
   } else if (command === "reset-password") {
     const username = readUsername();
     const password = readPassword(username);
-    const result = db.prepare("UPDATE users SET password_hash = ? WHERE username = ?").run(await hashPassword(password), username);
+    const result = await db.run("UPDATE users SET password_hash = ? WHERE username = ?", await hashPassword(password), username);
     if (Number(result.changes) === 0) throw new Error("user not found");
-    db.prepare("DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)").run(username);
+    await db.run("DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)", username);
     console.log(`password reset for ${username}`);
   } else if (command === "list-users") {
-    const rows = db.prepare("SELECT id, username, role, active, created_at, last_login_at FROM users ORDER BY id").all() as unknown as {
+    const rows = await db.all<{
       id: number;
       username: string;
       role: string;
       active: number;
       created_at: number;
       last_login_at: number | null;
-    }[];
+    }>("SELECT id, username, role, active, created_at, last_login_at FROM users ORDER BY id");
     for (const u of rows) {
       console.log(`${u.id}\t${u.username}\t${u.role}\t${u.active ? "active" : "disabled"}\tlast login: ${u.last_login_at ? new Date(u.last_login_at).toISOString() : "never"}`);
     }
@@ -67,26 +75,26 @@ async function main() {
     const scope = arg2 ?? "";
     if (!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(name)) throw new Error("name must be 2–40 characters (a-z, 0-9, _ -)");
     if (scope !== "intake" && scope !== "plotter") throw new Error("scope must be intake or plotter");
-    if (db.prepare("SELECT 1 FROM api_keys WHERE name = ?").get(name)) throw new Error("an API key with this name already exists");
+    if (await db.get("SELECT 1 FROM api_keys WHERE name = ?", name)) throw new Error("an API key with this name already exists");
     const key = `atk_${randomToken(32)}`;
-    db.prepare("INSERT INTO api_keys (name, key_hash, scope, active, created_at) VALUES (?, ?, ?, 1, ?)").run(name, sha256(key), scope, Date.now());
+    await db.run("INSERT INTO api_keys (name, key_hash, scope, active, created_at) VALUES (?, ?, ?, 1, ?)", name, sha256(key), scope, Date.now());
     // Shown once: only its hash is stored.
     console.log(key);
   } else if (command === "list-api-keys") {
-    const rows = db.prepare("SELECT id, name, scope, active, created_at, last_used_at FROM api_keys ORDER BY id").all() as unknown as {
+    const rows = await db.all<{
       id: number;
       name: string;
       scope: string;
       active: number;
       created_at: number;
       last_used_at: number | null;
-    }[];
+    }>("SELECT id, name, scope, active, created_at, last_used_at FROM api_keys ORDER BY id");
     for (const k of rows) {
       console.log(`${k.id}\t${k.name}\t${k.scope}\t${k.active ? "active" : "revoked"}\tlast used: ${k.last_used_at ? new Date(k.last_used_at).toISOString() : "never"}`);
     }
   } else if (command === "revoke-api-key") {
     const name = (arg1 ?? "").trim().toLowerCase();
-    const result = db.prepare("UPDATE api_keys SET active = 0 WHERE name = ?").run(name);
+    const result = await db.run("UPDATE api_keys SET active = 0 WHERE name = ?", name);
     if (Number(result.changes) === 0) throw new Error("API key not found");
     console.log(`revoked ${name}`);
   } else {

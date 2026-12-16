@@ -1,10 +1,16 @@
-/* Database: schema, migrations and the one-time demo seed. */
+/* Database: an async interface over a local SQLite file (VPS / tests) or a
+ * remote libSQL database such as Turso (Vercel), plus schema, migrations and
+ * the one-time demo seed.
+ *
+ * Every operation goes through a mutex: SQLite has a single connection here,
+ * and a transaction must never interleave with queries from another request.
+ */
 
 import fs from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
+import { config } from "./config.js";
 
-export type Db = DatabaseSync;
 export type Stage = "yangi" | "pechat" | "tikuv" | "qc";
 
 export const SIZE_KEYS = ["S", "M", "L", "XL", "XXL"] as const;
@@ -22,37 +28,157 @@ export function splitSizes(qty: number): Record<string, number> {
   return sizes;
 }
 
-export function openDb(file: string, seedDemo: boolean): Db {
-  if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const db = new DatabaseSync(file);
-  db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA synchronous = NORMAL");
-  db.exec("PRAGMA foreign_keys = ON");
-  db.exec("PRAGMA busy_timeout = 5000");
-  migrate(db);
-  if (seedDemo) seed(db);
-  return db;
+export type SqlValue = string | number | bigint | boolean | null | Uint8Array;
+
+export interface RunResult {
+  changes: number;
+  lastInsertRowid: number | bigint;
 }
 
-/** Run fn inside a write transaction; rolls back on any error. */
-export function inTransaction<T>(db: Db, fn: () => T): T {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const out = fn();
-    db.exec("COMMIT");
-    return out;
-  } catch (err) {
+export interface Db {
+  get<T = Record<string, unknown>>(sql: string, ...params: SqlValue[]): Promise<T | undefined>;
+  all<T = Record<string, unknown>>(sql: string, ...params: SqlValue[]): Promise<T[]>;
+  run(sql: string, ...params: SqlValue[]): Promise<RunResult>;
+  exec(sql: string): Promise<void>;
+  /** Run fn inside a write transaction; rolls back on any error. */
+  transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+/** Serialises operations on one connection. */
+export class Mutex {
+  private tail: Promise<void> = Promise.resolve();
+  async run<T>(fn: () => T | Promise<T>): Promise<T> {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const previous = this.tail;
+    this.tail = previous.then(() => gate);
+    await previous;
     try {
-      db.exec("ROLLBACK");
-    } catch {
-      /* already rolled back */
+      return await fn();
+    } finally {
+      release();
     }
-    throw err;
   }
 }
 
-function migrate(db: Db) {
-  db.exec(`
+const sqliteParam = (v: SqlValue): null | number | bigint | string | Uint8Array =>
+  typeof v === "boolean" ? (v ? 1 : 0) : v;
+
+class SqliteDb implements Db {
+  private readonly stmts = new Map<string, StatementSync>();
+  /** Same connection, but without taking the mutex again (transactions already hold it). */
+  private readonly tx: Db;
+
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly mutex: Mutex,
+  ) {
+    this.tx = {
+      get: <T>(sql: string, ...params: SqlValue[]) => Promise.resolve(this.rawGet(sql, params) as T | undefined),
+      all: <T>(sql: string, ...params: SqlValue[]) => Promise.resolve(this.rawAll(sql, params) as T[]),
+      run: (sql: string, ...params: SqlValue[]) => Promise.resolve(this.rawRun(sql, params)),
+      exec: (sql: string) => {
+        this.db.exec(sql);
+        return Promise.resolve();
+      },
+      transaction: <T>() => Promise.reject<T>(new Error("nested transaction")),
+      close: () => Promise.resolve(),
+    };
+  }
+
+  private stmt(sql: string): StatementSync {
+    let statement = this.stmts.get(sql);
+    if (!statement) {
+      statement = this.db.prepare(sql);
+      this.stmts.set(sql, statement);
+    }
+    return statement;
+  }
+
+  private rawGet(sql: string, params: SqlValue[]) {
+    return this.stmt(sql).get(...params.map(sqliteParam)) as Record<string, unknown> | undefined;
+  }
+
+  private rawAll(sql: string, params: SqlValue[]) {
+    return this.stmt(sql).all(...params.map(sqliteParam)) as Record<string, unknown>[];
+  }
+
+  private rawRun(sql: string, params: SqlValue[]): RunResult {
+    const result = this.stmt(sql).run(...params.map(sqliteParam));
+    return { changes: Number(result.changes), lastInsertRowid: result.lastInsertRowid };
+  }
+
+  get<T>(sql: string, ...params: SqlValue[]): Promise<T | undefined> {
+    return this.mutex.run(() => this.rawGet(sql, params) as T | undefined);
+  }
+
+  all<T>(sql: string, ...params: SqlValue[]): Promise<T[]> {
+    return this.mutex.run(() => this.rawAll(sql, params) as T[]);
+  }
+
+  run(sql: string, ...params: SqlValue[]): Promise<RunResult> {
+    return this.mutex.run(() => this.rawRun(sql, params));
+  }
+
+  exec(sql: string): Promise<void> {
+    return this.mutex.run(() => {
+      this.db.exec(sql);
+    });
+  }
+
+  transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T> {
+    return this.mutex.run(async () => {
+      this.db.exec("BEGIN IMMEDIATE");
+      try {
+        const out = await fn(this.tx);
+        this.db.exec("COMMIT");
+        return out;
+      } catch (err) {
+        try {
+          this.db.exec("ROLLBACK");
+        } catch {
+          /* already rolled back */
+        }
+        throw err;
+      }
+    });
+  }
+
+  close(): Promise<void> {
+    return this.mutex.run(() => {
+      this.db.close();
+    });
+  }
+}
+
+export async function openDb(file: string, seedDemo: boolean): Promise<Db> {
+  if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const raw = new DatabaseSync(file);
+  raw.exec("PRAGMA journal_mode = WAL");
+  raw.exec("PRAGMA synchronous = NORMAL");
+  raw.exec("PRAGMA foreign_keys = ON");
+  raw.exec("PRAGMA busy_timeout = 5000");
+  const db = new SqliteDb(raw, new Mutex());
+  await migrate(db);
+  if (seedDemo) await seed(db);
+  return db;
+}
+
+/** Opens the database the environment asks for: libSQL (Turso) when a URL is
+ * configured, otherwise the local SQLite file. */
+export async function openFromEnv(): Promise<Db> {
+  const url = process.env.LIBSQL_URL ?? process.env.TURSO_DATABASE_URL ?? process.env.DATABASE_URL;
+  if (url) {
+    const { openLibsql } = await import("./dbLibsql.js");
+    const token = process.env.LIBSQL_AUTH_TOKEN ?? process.env.TURSO_AUTH_TOKEN ?? process.env.DATABASE_AUTH_TOKEN;
+    return openLibsql(url, token, config.seedDemo);
+  }
+  return openDb(config.dbPath, config.seedDemo);
+}
+
+export async function migrate(db: Db) {
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
     CREATE TABLE IF NOT EXISTS users (
@@ -186,12 +312,12 @@ function migrate(db: Db) {
     );
     CREATE INDEX IF NOT EXISTS plotter_jobs_state ON plotter_jobs(state);
   `);
-  db.prepare("INSERT INTO meta(key, value) VALUES ('schema_version', '2') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
+  await db.run("INSERT INTO meta(key, value) VALUES ('schema_version', '2') ON CONFLICT(key) DO UPDATE SET value = excluded.value");
 }
 
 /* Demo data — the same batches the front-end used before the backend existed. */
-function seed(db: Db) {
-  if (db.prepare("SELECT value FROM meta WHERE key = 'demo_seeded'").get()) return;
+export async function seed(db: Db) {
+  if (await db.get("SELECT value FROM meta WHERE key = 'demo_seeded'")) return;
 
   const now = Date.now();
   const rows: [string, string, string, string, number, Stage, number, number, number][] = [
@@ -209,20 +335,20 @@ function seed(db: Db) {
     "TX-2414": [["Mato teshigi", 4]],
   };
 
-  inTransaction(db, () => {
-    const insBatch = db.prepare(`
+  await db.transaction(async (tx) => {
+    const batchSql = `
       INSERT INTO batches (code, model, color, color_hex, qty, sizes_json, stage, ready_for_qc, exported, origin, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', ?, ?)`);
-    const insDefect = db.prepare("INSERT INTO defects (batch_id, type, qty, created_at) VALUES (?, ?, ?, ?)");
-    const insShip = db.prepare("INSERT INTO shipments (batch_id, qty, created_at) VALUES (?, ?, ?)");
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', ?, ?)`;
+    const defectSql = "INSERT INTO defects (batch_id, type, qty, created_at) VALUES (?, ?, ?, ?)";
+    const shipSql = "INSERT INTO shipments (batch_id, qty, created_at) VALUES (?, ?, ?)";
 
     for (const [code, model, color, hex, qty, stage, mins, ready, exported] of rows) {
       const createdAt = now - mins * 60_000;
-      const res = insBatch.run(code, model, color, hex, qty, JSON.stringify(splitSizes(qty)), stage, ready, exported, createdAt, createdAt);
-      const id = Number(res.lastInsertRowid);
-      for (const [type, dqty] of defects[code] ?? []) insDefect.run(id, type, dqty, createdAt + 30 * 60_000);
-      if (exported > 0) insShip.run(id, exported, createdAt + 60 * 60_000);
+      const result = await tx.run(batchSql, code, model, color, hex, qty, JSON.stringify(splitSizes(qty)), stage, ready, exported, createdAt, createdAt);
+      const id = Number(result.lastInsertRowid);
+      for (const [type, dqty] of defects[code] ?? []) await tx.run(defectSql, id, type, dqty, createdAt + 30 * 60_000);
+      if (exported > 0) await tx.run(shipSql, id, exported, createdAt + 60 * 60_000);
     }
-    db.prepare("INSERT INTO meta(key, value) VALUES ('demo_seeded', '1')").run();
+    await tx.run("INSERT INTO meta(key, value) VALUES ('demo_seeded', '1')");
   });
 }

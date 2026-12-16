@@ -45,10 +45,8 @@ export function usersRouter(db: Db) {
   const r = Router();
   r.use(requireRole("admin"));
 
-  r.get("/", (_req, res) => {
-    const rows = db
-      .prepare("SELECT id, username, role, active, created_at, last_login_at FROM users ORDER BY id")
-      .all() as unknown as UserListRow[];
+  r.get("/", async (_req, res) => {
+    const rows = await db.all<UserListRow>("SELECT id, username, role, active, created_at, last_login_at FROM users ORDER BY id");
     res.json({
       users: rows.map((u) => ({
         id: u.id,
@@ -63,7 +61,7 @@ export function usersRouter(db: Db) {
 
   r.post("/", async (req, res) => {
     const body = createSchema.parse(req.body);
-    if (db.prepare("SELECT 1 FROM users WHERE username = ?").get(body.username)) {
+    if (await db.get("SELECT 1 FROM users WHERE username = ?", body.username)) {
       res.status(409).json({ error: "Bu foydalanuvchi nomi band" });
       return;
     }
@@ -72,20 +70,25 @@ export function usersRouter(db: Db) {
       res.status(400).json({ error: problem });
       return;
     }
-    const result = db
-      .prepare("INSERT INTO users (username, password_hash, role, active, created_at) VALUES (?, ?, ?, 1, ?)")
-      .run(body.username, await hashPassword(body.password), body.role, Date.now());
+    const result = await db.run(
+      "INSERT INTO users (username, password_hash, role, active, created_at) VALUES (?, ?, ?, 1, ?)",
+      body.username,
+      await hashPassword(body.password),
+      body.role,
+      Date.now(),
+    );
     const id = Number(result.lastInsertRowid);
-    audit(db, req, "user.create", "user", id, { username: body.username, role: body.role });
+    await audit(db, req, "user.create", "user", id, { username: body.username, role: body.role });
     res.status(201).json({ user: { id, username: body.username, role: body.role, active: true, createdAt: Date.now(), lastLoginAt: null } });
   });
 
-  r.patch("/:id", (req, res) => {
+  r.patch("/:id", async (req, res) => {
     const id = idParam.parse(req.params.id);
     const body = updateSchema.parse(req.body);
-    const target = db.prepare("SELECT id, username, role, active FROM users WHERE id = ?").get(id) as
-      | { id: number; username: string; role: string; active: number }
-      | undefined;
+    const target = await db.get<{ id: number; username: string; role: string; active: number }>(
+      "SELECT id, username, role, active FROM users WHERE id = ?",
+      id,
+    );
     if (!target) {
       res.status(404).json({ error: "Topilmadi" });
       return;
@@ -96,9 +99,9 @@ export function usersRouter(db: Db) {
     }
     const role = body.role ?? target.role;
     const active = body.active === undefined ? target.active : body.active ? 1 : 0;
-    db.prepare("UPDATE users SET role = ?, active = ? WHERE id = ?").run(role, active, id);
-    if (active === 0) db.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
-    audit(db, req, "user.update", "user", id, { role, active: active === 1 });
+    await db.run("UPDATE users SET role = ?, active = ? WHERE id = ?", role, active, id);
+    if (active === 0) await db.run("DELETE FROM sessions WHERE user_id = ?", id);
+    await audit(db, req, "user.update", "user", id, { role, active: active === 1 });
     res.json({ user: { id, username: target.username, role, active: active === 1 } });
   });
 
@@ -109,7 +112,7 @@ export function usersRouter(db: Db) {
       res.status(400).json({ error: "O'z parolingizni 'Parol' bo'limida o'zgartiring" });
       return;
     }
-    const target = db.prepare("SELECT username FROM users WHERE id = ?").get(id) as { username: string } | undefined;
+    const target = await db.get<{ username: string }>("SELECT username FROM users WHERE id = ?", id);
     if (!target) {
       res.status(404).json({ error: "Topilmadi" });
       return;
@@ -119,13 +122,13 @@ export function usersRouter(db: Db) {
       res.status(400).json({ error: problem });
       return;
     }
-    const result = db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(await hashPassword(body.password), id);
+    const result = await db.run("UPDATE users SET password_hash = ? WHERE id = ?", await hashPassword(body.password), id);
     if (Number(result.changes) === 0) {
       res.status(404).json({ error: "Topilmadi" });
       return;
     }
-    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
-    audit(db, req, "user.password_reset", "user", id);
+    await db.run("DELETE FROM sessions WHERE user_id = ?", id);
+    await audit(db, req, "user.password_reset", "user", id);
     res.status(204).end();
   });
 

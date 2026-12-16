@@ -3,14 +3,13 @@
  */
 
 import crypto from "node:crypto";
-import fs from "node:fs";
 import { Router, type Request, type Response } from "express";
 import multer, { MulterError } from "multer";
 import { z } from "zod";
 import { apiKeyAuth } from "../apiKeys.js";
-import { inTransaction, type Db } from "../db.js";
+import { type Db } from "../db.js";
 import { audit, clientIp } from "../http.js";
-import { ALLOWED_EXTENSIONS, FileStore, contentMatches, extensionOf, safeFileName, type FileKind } from "../storage.js";
+import { ALLOWED_EXTENSIONS, type FileStore, contentMatches, extensionOf, safeFileName, type FileKind } from "../storage.js";
 
 const pieces = z.number().int().min(0).max(1_000_000);
 
@@ -57,6 +56,7 @@ const jobSheetSchema = z
 const iso = (ms: number) => new Date(ms).toISOString().replace("Z", "+00:00");
 
 /** Everything except the job sheet itself, which is stored separately. */
+
 type PartKind = Exclude<FileKind, "job">;
 
 interface StoredFile {
@@ -70,8 +70,10 @@ interface StoredFile {
 export function intakeRouter(db: Db, store: FileStore) {
   const r = Router();
 
+  // Files stay in memory for the request; the FileStore writes them out after
+  // the job sheet validates (Vercel has no upload directory to hand to multer).
   const upload = multer({
-    dest: store.tempDir,
+    storage: multer.memoryStorage(),
     limits: { fileSize: store.maxFileBytes, files: 30, fields: 0, parts: 40 },
   }).fields([
     { name: "job", maxCount: 1 },
@@ -80,11 +82,6 @@ export function intakeRouter(db: Db, store: FileStore) {
     { name: "source", maxCount: 1 },
     { name: "thumbnail", maxCount: 1 },
   ]);
-
-  const uploaded = (req: Request) => Object.values((req.files ?? {}) as Record<string, Express.Multer.File[]>).flat();
-  const discard = (req: Request) => {
-    for (const file of uploaded(req)) fs.rmSync(file.path, { force: true });
-  };
 
   r.post(
     "/",
@@ -95,7 +92,6 @@ export function intakeRouter(db: Db, store: FileStore) {
           next();
           return;
         }
-        discard(req);
         if (err instanceof MulterError && err.code === "LIMIT_FILE_SIZE") {
           res.status(413).json({ error: "Fayl hajmi ruxsat etilgandan katta" });
           return;
@@ -107,10 +103,9 @@ export function intakeRouter(db: Db, store: FileStore) {
         next(err);
       });
     },
-    (req: Request, res: Response) => {
+    async (req: Request, res: Response) => {
       const files = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
       const fail = (message: string) => {
-        discard(req);
         res.status(422).json({ error: message });
       };
 
@@ -119,7 +114,7 @@ export function intakeRouter(db: Db, store: FileStore) {
 
       let sheet: z.infer<typeof jobSheetSchema>;
       try {
-        sheet = jobSheetSchema.parse(JSON.parse(fs.readFileSync(jobFile.path, "utf8")));
+        sheet = jobSheetSchema.parse(JSON.parse(jobFile.buffer.toString("utf8")));
       } catch (err) {
         if (err instanceof z.ZodError) {
           const detail = err.issues.map((i) => `${i.path.join(".") || "job"}: ${i.message}`).join("; ");
@@ -146,12 +141,11 @@ export function intakeRouter(db: Db, store: FileStore) {
         if (!ALLOWED_EXTENSIONS[kind].includes(ext)) {
           return fail(`${kind}: "${safeFileName(file.originalname)}" — ruxsat etilgan kengaytmalar: ${ALLOWED_EXTENSIONS[kind].join(", ")}`);
         }
-        if (!contentMatches(file.path, ext)) return fail(`${kind}: fayl mazmuni ${ext} formatiga mos emas`);
+        if (!contentMatches(file.buffer, ext)) return fail(`${kind}: fayl mazmuni ${ext} formatiga mos emas`);
       }
 
       const totalBytes = jobFile.size + parts.reduce((sum, [, file]) => sum + file.size, 0);
-      if (!store.hasRoom(totalBytes)) {
-        discard(req);
+      if (!(await store.hasRoom(totalBytes))) {
         res.status(507).json({ error: "Serverda fayllar uchun joy qolmadi" });
         return;
       }
@@ -168,16 +162,14 @@ export function intakeRouter(db: Db, store: FileStore) {
       }
 
       // Idempotent: the same design version sent again (for example after a network retry) is not duplicated.
-      const existing = db
-        .prepare("SELECT id, state, created_at FROM design_jobs WHERE design_code = ? AND version = ?")
-        .get(sheet.designCode, sheet.version) as { id: string; state: string; created_at: number } | undefined;
+      const existing = (await db.get("SELECT id, state, created_at FROM design_jobs WHERE design_code = ? AND version = ?", sheet.designCode, sheet.version)) as
+        | { id: string; state: string; created_at: number }
+        | undefined;
       if (existing) {
-        discard(req);
-        const rows = db.prepare("SELECT original_name, kind, size FROM design_job_files WHERE job_id = ? ORDER BY id").all(existing.id) as unknown as {
-          original_name: string;
-          kind: string;
-          size: number;
-        }[];
+        const rows = await db.all<{ original_name: string; kind: string; size: number }>(
+          "SELECT original_name, kind, size FROM design_job_files WHERE job_id = ? ORDER BY id",
+          existing.id,
+        );
         res.status(200).json({
           id: existing.id,
           holat: existing.state,
@@ -192,14 +184,15 @@ export function intakeRouter(db: Db, store: FileStore) {
       const now = Date.now();
       const stored: StoredFile[] = [];
       try {
-        stored.push({ kind: "job", name: safeFileName(jobFile.originalname), ...store.put(jobFile.path, "job.json") });
+        stored.push({ kind: "job", name: safeFileName(jobFile.originalname), ...(await store.put(jobFile.buffer, "job.json")) });
         for (const [kind, file] of parts) {
-          stored.push({ kind, name: safeFileName(file.originalname), ...store.put(file.path, file.originalname) });
+          stored.push({ kind, name: safeFileName(file.originalname), ...(await store.put(file.buffer, file.originalname)) });
         }
-        inTransaction(db, () => {
-          db.prepare(`
+        await db.transaction(async (tx) => {
+          await tx.run(
+            `
             INSERT INTO design_jobs (id, design_code, name, version, designer, garment_type, sizes_json, fabric_json, consumption_json, marker_json, notes, state, source_ip, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'yangi', ?, ?, ?)`).run(
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'yangi', ?, ?, ?)`,
             id,
             sheet.designCode,
             sheet.name,
@@ -215,18 +208,17 @@ export function intakeRouter(db: Db, store: FileStore) {
             now,
             now,
           );
-          const insertFile = db.prepare(`
+          const insertFile = `
             INSERT INTO design_job_files (job_id, kind, original_name, stored_name, size, sha256, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`);
-          for (const file of stored) insertFile.run(id, file.kind, file.name, file.storedName, file.size, file.sha256, now);
+            VALUES (?, ?, ?, ?, ?, ?, ?)`;
+          for (const file of stored) await tx.run(insertFile, id, file.kind, file.name, file.storedName, file.size, file.sha256, now);
         });
       } catch (err) {
-        for (const file of stored) store.remove(file.storedName);
-        discard(req);
+        for (const file of stored) await store.remove(file.storedName).catch(() => {});
         throw err;
       }
 
-      audit(db, req, "design_job.received", "design_job", undefined, { id, designCode: sheet.designCode, version: sheet.version, files: stored.length });
+      await audit(db, req, "design_job.received", "design_job", undefined, { id, designCode: sheet.designCode, version: sheet.version, files: stored.length });
       res.status(201).json({
         id,
         holat: "yangi",

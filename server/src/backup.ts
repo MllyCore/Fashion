@@ -8,13 +8,13 @@ import zlib from "node:zlib";
 import { config } from "./config.js";
 import { openDb } from "./db.js";
 
-const db = openDb(config.dbPath, false);
+const db = await openDb(config.dbPath, false);
 fs.mkdirSync(config.backupDir, { recursive: true, mode: 0o700 });
 
 const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
 const target = path.join(config.backupDir, `texflow-${stamp}.db`);
-db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
-db.close();
+await db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+await db.close();
 
 fs.createReadStream(target)
   .pipe(zlib.createGzip())

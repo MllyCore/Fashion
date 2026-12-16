@@ -9,10 +9,10 @@ import { designJobsRouter, plotterBridgeRouter, plotterJobsRouter } from "./rout
 import { factoryRouter } from "./routes/factory.js";
 import { intakeRouter } from "./routes/intake.js";
 import { usersRouter } from "./routes/users.js";
-import { FileStore } from "./storage.js";
+import { createFileStore } from "./storage.js";
 
 export function createApp(db: Db) {
-  const store = new FileStore(config.filesDir, config.filesQuotaMb * 1024 * 1024, config.maxFileMb * 1024 * 1024);
+  const store = createFileStore();
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", config.trustProxy);
@@ -25,8 +25,8 @@ export function createApp(db: Db) {
   app.use(express.json({ limit: "32kb" }));
   app.use(sessionMiddleware(db));
 
-  app.get("/api/health", (_req, res) => {
-    db.prepare("SELECT 1").get();
+  app.get("/api/health", async (_req, res) => {
+    await db.get("SELECT 1");
     res.json({ status: "ok", time: Date.now() });
   });
 

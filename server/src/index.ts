@@ -4,7 +4,7 @@ import { createApp } from "./app.js";
 import { config } from "./config.js";
 import { openDb } from "./db.js";
 
-const db = openDb(config.dbPath, config.seedDemo);
+const db = await openDb(config.dbPath, config.seedDemo);
 const server = createApp(db).listen(config.port, config.host, () => {
   console.log(`atelier-os api listening on ${config.host}:${config.port} (db: ${config.dbPath})`);
 });
@@ -15,13 +15,11 @@ const shutdown = (signal: string) => {
   closing = true;
   console.log(`${signal} received, shutting down`);
   server.close(() => {
-    db.close();
-    process.exit(0);
+    void db.close().finally(() => process.exit(0));
   });
   // Do not wait forever for idle keep-alive connections.
   setTimeout(() => {
-    db.close();
-    process.exit(1);
+    void db.close().finally(() => process.exit(1));
   }, 8000).unref();
 };
 

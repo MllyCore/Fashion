@@ -567,7 +567,10 @@ try {
     check("first upload fits the quota → 201", first.status === 201);
     const second = await postJob(jobParts({ version: 2 }, [part("cut", "big.dxf", big, "application/dxf")]), key, base2);
     check("upload beyond the quota → 507", second.status === 507);
-    const filesLeft = fs.readdirSync(path.join(dir2, "uploads", "tmp"));
+    // Memory storage: uploads never touch disk before validation, so the old
+    // multer temp directory must not exist at all — and nothing may be left behind.
+    const tmpDir = path.join(dir2, "uploads", "tmp");
+    const filesLeft = fs.existsSync(tmpDir) ? fs.readdirSync(tmpDir) : [];
     check("a refused upload leaves no temp files behind", filesLeft.length === 0, filesLeft.join(", "));
   } finally {
     await stopServer(server2);

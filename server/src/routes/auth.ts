@@ -53,13 +53,13 @@ export function authRouter(db: Db) {
       }
     }
 
-    const row = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as unknown as UserRow | undefined;
+    const row = await db.get<UserRow>("SELECT * FROM users WHERE username = ?", username);
     const ok = await verifyPassword(password, row ? row.password_hash : await dummy());
     if (!row || !ok || row.active !== 1) {
       loginFailed(ipKey);
       loginFailed(userKey);
       req.user = undefined;
-      audit(db, req, "auth.login_failed", "user", row?.id, { username });
+      await audit(db, req, "auth.login_failed", "user", row?.id, { username });
       res.status(401).json({ error: "Foydalanuvchi nomi yoki parol noto'g'ri" });
       return;
     }
@@ -69,9 +69,10 @@ export function authRouter(db: Db) {
     const now = Date.now();
     const sid = randomToken();
     const csrfToken = randomToken();
-    db.prepare(`
+    await db.run(
+      `
       INSERT INTO sessions (id_hash, user_id, csrf_token, created_at, expires_at, ip, user_agent)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
+      VALUES (?, ?, ?, ?, ?, ?, ?)`,
       sha256(sid),
       row.id,
       csrfToken,
@@ -80,18 +81,18 @@ export function authRouter(db: Db) {
       clientIp(req),
       String(req.headers["user-agent"] ?? "").slice(0, 200),
     );
-    db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(now);
-    db.prepare("UPDATE users SET last_login_at = ? WHERE id = ?").run(now, row.id);
+    await db.run("DELETE FROM sessions WHERE expires_at <= ?", now);
+    await db.run("UPDATE users SET last_login_at = ? WHERE id = ?", now, row.id);
 
     req.user = publicUser(row);
-    audit(db, req, "auth.login", "user", row.id);
+    await audit(db, req, "auth.login", "user", row.id);
     res.cookie(sessionCookieName(), sid, { ...cookieOptions(), maxAge: config.sessionTtlMs });
     res.json({ user: req.user, csrfToken });
   });
 
-  r.post("/logout", requireAuth, csrf, (req, res) => {
-    db.prepare("DELETE FROM sessions WHERE id_hash = ?").run(req.session!.idHash);
-    audit(db, req, "auth.logout", "user", req.user!.id);
+  r.post("/logout", requireAuth, csrf, async (req, res) => {
+    await db.run("DELETE FROM sessions WHERE id_hash = ?", req.session!.idHash);
+    await audit(db, req, "auth.logout", "user", req.user!.id);
     res.clearCookie(sessionCookieName(), cookieOptions());
     res.status(204).end();
   });
@@ -112,14 +113,14 @@ export function authRouter(db: Db) {
       res.status(400).json({ error: "Yangi parol eskisidan farq qilishi kerak" });
       return;
     }
-    const row = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user!.id) as unknown as UserRow;
-    if (!(await verifyPassword(currentPassword, row.password_hash))) {
+    const row = await db.get<UserRow>("SELECT * FROM users WHERE id = ?", req.user!.id);
+    if (!row || !(await verifyPassword(currentPassword, row.password_hash))) {
       res.status(401).json({ error: "Joriy parol noto'g'ri" });
       return;
     }
-    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(await hashPassword(newPassword), row.id);
-    db.prepare("DELETE FROM sessions WHERE user_id = ? AND id_hash != ?").run(row.id, req.session!.idHash);
-    audit(db, req, "auth.password_changed", "user", row.id);
+    await db.run("UPDATE users SET password_hash = ? WHERE id = ?", await hashPassword(newPassword), row.id);
+    await db.run("DELETE FROM sessions WHERE user_id = ? AND id_hash != ?", row.id, req.session!.idHash);
+    await audit(db, req, "auth.password_changed", "user", row.id);
     res.status(204).end();
   });
 

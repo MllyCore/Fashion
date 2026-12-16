@@ -1,12 +1,11 @@
 /* Design jobs and plotter jobs. Signed-in users manage them; the plotter bridge reads them with an API key. */
 
-import fs from "node:fs";
 import { Router, type Response } from "express";
 import { z } from "zod";
 import { apiKeyAuth } from "../apiKeys.js";
-import { inTransaction, type Db } from "../db.js";
+import { type Db } from "../db.js";
 import { audit, requireRole } from "../http.js";
-import { FileStore, extensionOf, mimeFor, safeFileName } from "../storage.js";
+import { type FileStore, extensionOf, mimeFor, safeFileName } from "../storage.js";
 
 export type DesignJobState = "yangi" | "tayyor" | "rad" | "kesishda" | "bajarildi";
 export type PlotterJobState = "navbatda" | "yuborildi" | "xato" | "bekor";
@@ -114,8 +113,8 @@ const notFound = (res: Response) => {
   res.status(404).json({ error: "Topilmadi" });
 };
 
-function sendStoredFile(res: Response, store: FileStore, file: { original_name: string; stored_name: string; size: number }, inline: boolean) {
-  if (!store.exists(file.stored_name)) {
+async function sendStoredFile(res: Response, store: FileStore, file: { original_name: string; stored_name: string; size: number }, inline: boolean) {
+  if (!(await store.exists(file.stored_name))) {
     res.status(404).json({ error: "Fayl topilmadi" });
     return;
   }
@@ -126,37 +125,39 @@ function sendStoredFile(res: Response, store: FileStore, file: { original_name: 
   // An SVG is a document: neutralize anything it might contain. Everything else is only downloaded or rendered as data.
   if (extensionOf(name) === ".svg") res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
   res.setHeader("Cache-Control", "private, max-age=300");
-  fs.createReadStream(store.pathOf(file.stored_name)).pipe(res);
+  try {
+    const stream = await store.open(file.stored_name);
+    stream.on("error", () => res.destroy());
+    stream.pipe(res);
+  } catch {
+    if (!res.headersSent) res.status(404).json({ error: "Fayl topilmadi" });
+  }
 }
 
 /** "kesishda" while a cut is waiting or has failed, "bajarildi" once every cut was sent, back to "tayyor" if all were cancelled. */
-function refreshDesignJobState(db: Db, designJobId: string) {
-  const rows = db.prepare("SELECT state FROM plotter_jobs WHERE design_job_id = ?").all(designJobId) as unknown as { state: PlotterJobState }[];
+async function refreshDesignJobState(db: Db, designJobId: string) {
+  const rows = await db.all<{ state: PlotterJobState }>("SELECT state FROM plotter_jobs WHERE design_job_id = ?", designJobId);
   const state: DesignJobState = rows.some((p) => p.state === "navbatda" || p.state === "xato")
     ? "kesishda"
     : rows.some((p) => p.state === "yuborildi")
       ? "bajarildi"
       : "tayyor";
-  db.prepare("UPDATE design_jobs SET state = ?, updated_at = ? WHERE id = ? AND state IN ('tayyor', 'kesishda', 'bajarildi')").run(
-    state,
-    Date.now(),
-    designJobId,
-  );
+  await db.run("UPDATE design_jobs SET state = ?, updated_at = ? WHERE id = ? AND state IN ('tayyor', 'kesishda', 'bajarildi')", state, Date.now(), designJobId);
 }
 
 /* ——— Signed-in users ——— */
 
 export function designJobsRouter(db: Db, store: FileStore) {
   const r = Router();
-  const filesOf = (jobId: string) => db.prepare("SELECT * FROM design_job_files WHERE job_id = ? ORDER BY id").all(jobId) as unknown as JobFileRow[];
-  const loadJob = (id: string) => {
-    const row = db.prepare(`${JOB_SELECT} WHERE j.id = ?`).get(id) as unknown as DesignJobRow | undefined;
-    return row ? toJob(row, filesOf(id)) : null;
+  const filesOf = (jobId: string) => db.all<JobFileRow>("SELECT * FROM design_job_files WHERE job_id = ? ORDER BY id", jobId);
+  const loadJob = async (id: string) => {
+    const row = await db.get<DesignJobRow>(`${JOB_SELECT} WHERE j.id = ?`, id);
+    return row ? toJob(row, await filesOf(id)) : null;
   };
 
-  r.get("/", (_req, res) => {
-    const rows = db.prepare(`${JOB_SELECT} ORDER BY j.created_at DESC, j.rowid DESC LIMIT 500`).all() as unknown as DesignJobRow[];
-    const files = db.prepare("SELECT * FROM design_job_files ORDER BY id").all() as unknown as JobFileRow[];
+  r.get("/", async (_req, res) => {
+    const rows = await db.all<DesignJobRow>(`${JOB_SELECT} ORDER BY j.created_at DESC, j.rowid DESC LIMIT 500`);
+    const files = await db.all<JobFileRow>("SELECT * FROM design_job_files ORDER BY id");
     const byJob = new Map<string, JobFileRow[]>();
     for (const file of files) {
       const list = byJob.get(file.job_id);
@@ -166,18 +167,20 @@ export function designJobsRouter(db: Db, store: FileStore) {
     res.json({ jobs: rows.map((row) => toJob(row, byJob.get(row.id) ?? [])) });
   });
 
-  r.get("/:id", (req, res) => {
-    const job = loadJob(req.params.id);
+  r.get("/:id", async (req, res) => {
+    const job = await loadJob(req.params.id);
     if (!job) return notFound(res);
     res.json({ job });
   });
 
-  r.get("/:id/files/:fileId", (req, res) => {
-    const file = db
-      .prepare("SELECT original_name, stored_name, size, kind FROM design_job_files WHERE id = ? AND job_id = ?")
-      .get(idParam.parse(req.params.fileId), req.params.id) as unknown as { original_name: string; stored_name: string; size: number; kind: string } | undefined;
+  r.get("/:id/files/:fileId", async (req, res) => {
+    const file = await db.get<{ original_name: string; stored_name: string; size: number; kind: string }>(
+      "SELECT original_name, stored_name, size, kind FROM design_job_files WHERE id = ? AND job_id = ?",
+      idParam.parse(req.params.fileId),
+      req.params.id,
+    );
     if (!file) return notFound(res);
-    sendStoredFile(res, store, file, file.kind === "preview" || file.kind === "thumbnail");
+    await sendStoredFile(res, store, file, file.kind === "preview" || file.kind === "thumbnail");
   });
 
   /* Readiness: the worker marks a job ready to produce, or not ready with a reason. */
@@ -188,20 +191,21 @@ export function designJobsRouter(db: Db, store: FileStore) {
     })
     .strict();
 
-  r.post("/:id/decision", requireRole("workshop", "qc"), (req, res) => {
+  r.post("/:id/decision", requireRole("workshop", "qc"), async (req, res) => {
     const body = decisionSchema.parse(req.body);
     if (body.state === "rad" && !body.note) {
       res.status(400).json({ error: "Rad etish sababini yozing" });
       return;
     }
-    const job = loadJob(req.params.id);
+    const job = await loadJob(req.params.id);
     if (!job) return notFound(res);
     if (job.batchId || job.state === "kesishda" || job.state === "bajarildi") {
       res.status(409).json({ error: "Bu topshiriqni endi o'zgartirib bo'lmaydi" });
       return;
     }
     const now = Date.now();
-    db.prepare("UPDATE design_jobs SET state = ?, decision_note = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?").run(
+    await db.run(
+      "UPDATE design_jobs SET state = ?, decision_note = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?",
       body.state,
       body.note,
       req.user!.id,
@@ -209,13 +213,13 @@ export function designJobsRouter(db: Db, store: FileStore) {
       now,
       job.id,
     );
-    audit(db, req, "design_job.decision", "design_job", undefined, { id: job.id, state: body.state, note: body.note });
-    res.json({ job: loadJob(job.id) });
+    await audit(db, req, "design_job.decision", "design_job", undefined, { id: job.id, state: body.state, note: body.note });
+    res.json({ job: await loadJob(job.id) });
   });
 
   /* A ready job becomes a production batch in the Workspace. */
-  r.post("/:id/start", requireRole("workshop"), (req, res) => {
-    const job = loadJob(req.params.id);
+  r.post("/:id/start", requireRole("workshop"), async (req, res) => {
+    const job = await loadJob(req.params.id);
     if (!job) return notFound(res);
     if (job.state !== "tayyor") {
       res.status(409).json({ error: "Faqat tayyor deb belgilangan topshiriq ishlab chiqarishga o'tadi" });
@@ -226,30 +230,38 @@ export function designJobsRouter(db: Db, store: FileStore) {
       return;
     }
     const now = Date.now();
-    const batchId = inTransaction(db, () => {
-      const used = db.prepare("SELECT COUNT(*) AS c FROM batches WHERE code LIKE ?").get(`${job.designCode}-%`) as { c: number };
+    const batchId = await db.transaction(async (tx) => {
+      const used = await tx.get<{ c: number }>("SELECT COUNT(*) AS c FROM batches WHERE code LIKE ?", `${job.designCode}-%`);
       const qty = Object.values(job.sizes).reduce((sum, n) => sum + n, 0);
-      const result = db
-        .prepare(`
+      const result = await tx.run(
+        `
           INSERT INTO batches (code, model, color, color_hex, qty, sizes_json, stage, ready_for_qc, exported, origin, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, 'yangi', 0, 0, 'design', ?, ?)`)
-        .run(`${job.designCode}-${used.c + 1}`, job.name, job.fabric.colorName, job.fabric.colorHex, qty, JSON.stringify(job.sizes), now, now);
+          VALUES (?, ?, ?, ?, ?, ?, 'yangi', 0, 0, 'design', ?, ?)`,
+        `${job.designCode}-${(used?.c ?? 0) + 1}`,
+        job.name,
+        job.fabric.colorName,
+        job.fabric.colorHex,
+        qty,
+        JSON.stringify(job.sizes),
+        now,
+        now,
+      );
       const id = Number(result.lastInsertRowid);
-      db.prepare("UPDATE design_jobs SET batch_id = ?, updated_at = ? WHERE id = ?").run(id, now, job.id);
+      await tx.run("UPDATE design_jobs SET batch_id = ?, updated_at = ? WHERE id = ?", id, now, job.id);
       return id;
     });
-    audit(db, req, "design_job.start_production", "design_job", undefined, { id: job.id, batchId });
-    res.status(201).json({ job: loadJob(job.id), batchId });
+    await audit(db, req, "design_job.start_production", "design_job", undefined, { id: job.id, batchId });
+    res.status(201).json({ job: await loadJob(job.id), batchId });
   });
 
   /* Admins can remove a job, for example a test upload. Its files and queue entries go with it. */
-  r.delete("/:id", requireRole("admin"), (req, res) => {
-    const job = loadJob(req.params.id);
+  r.delete("/:id", requireRole("admin"), async (req, res) => {
+    const job = await loadJob(req.params.id);
     if (!job) return notFound(res);
-    const files = filesOf(job.id);
-    db.prepare("DELETE FROM design_jobs WHERE id = ?").run(job.id);
-    for (const file of files) store.remove(file.stored_name);
-    audit(db, req, "design_job.delete", "design_job", undefined, { id: job.id, designCode: job.designCode, version: job.version });
+    const files = await filesOf(job.id);
+    await db.run("DELETE FROM design_jobs WHERE id = ?", job.id);
+    for (const file of files) await store.remove(file.stored_name).catch(() => {});
+    await audit(db, req, "design_job.delete", "design_job", undefined, { id: job.id, designCode: job.designCode, version: job.version });
     res.status(204).end();
   });
 
@@ -262,32 +274,39 @@ export function designJobsRouter(db: Db, store: FileStore) {
     })
     .strict();
 
-  r.post("/:id/plotter", requireRole("workshop"), (req, res) => {
+  r.post("/:id/plotter", requireRole("workshop"), async (req, res) => {
     const body = plotterSchema.parse(req.body);
-    const job = loadJob(req.params.id);
+    const job = await loadJob(req.params.id);
     if (!job) return notFound(res);
     // A job may have several markers, and a marker may need cutting again.
     if (job.state !== "tayyor" && job.state !== "kesishda" && job.state !== "bajarildi") {
       res.status(409).json({ error: "Faqat tayyor topshiriq plotterga yuboriladi" });
       return;
     }
-    const file = db.prepare("SELECT id FROM design_job_files WHERE id = ? AND job_id = ? AND kind = 'cut'").get(body.fileId, job.id);
+    const file = await db.get("SELECT id FROM design_job_files WHERE id = ? AND job_id = ? AND kind = 'cut'", body.fileId, job.id);
     if (!file) {
       res.status(404).json({ error: "Kesish fayli topilmadi" });
       return;
     }
     const now = Date.now();
-    const plotterJobId = inTransaction(db, () => {
-      const result = db
-        .prepare(`
+    const plotterJobId = await db.transaction(async (tx) => {
+      const result = await tx.run(
+        `
           INSERT INTO plotter_jobs (design_job_id, file_id, state, requested_by, machine, note, created_at, updated_at)
-          VALUES (?, ?, 'navbatda', ?, ?, ?, ?, ?)`)
-        .run(job.id, body.fileId, req.user!.id, body.machine, body.note, now, now);
-      db.prepare("UPDATE design_jobs SET state = 'kesishda', updated_at = ? WHERE id = ?").run(now, job.id);
+          VALUES (?, ?, 'navbatda', ?, ?, ?, ?, ?)`,
+        job.id,
+        body.fileId,
+        req.user!.id,
+        body.machine,
+        body.note,
+        now,
+        now,
+      );
+      await tx.run("UPDATE design_jobs SET state = 'kesishda', updated_at = ? WHERE id = ?", now, job.id);
       return Number(result.lastInsertRowid);
     });
-    audit(db, req, "plotter_job.create", "plotter_job", plotterJobId, { designJobId: job.id, fileId: body.fileId });
-    res.status(201).json({ job: loadJob(job.id), plotterJobId });
+    await audit(db, req, "plotter_job.create", "plotter_job", plotterJobId, { designJobId: job.id, fileId: body.fileId });
+    res.status(201).json({ job: await loadJob(job.id), plotterJobId });
   });
 
   return r;
@@ -296,23 +315,24 @@ export function designJobsRouter(db: Db, store: FileStore) {
 export function plotterJobsRouter(db: Db) {
   const r = Router();
 
-  r.get("/", (_req, res) => {
-    const rows = db.prepare(`${PLOTTER_SELECT} ORDER BY p.id DESC LIMIT 200`).all() as unknown as PlotterRow[];
+  r.get("/", async (_req, res) => {
+    const rows = await db.all<PlotterRow>(`${PLOTTER_SELECT} ORDER BY p.id DESC LIMIT 200`);
     res.json({ jobs: rows.map(toPlotterJob) });
   });
 
-  const move = (req: { params: { id: string } }, res: Response, from: PlotterJobState[], to: PlotterJobState) => {
+  const move = async (req: { params: { id: string } }, res: Response, from: PlotterJobState[], to: PlotterJobState) => {
     const id = idParam.parse(req.params.id);
-    const row = db.prepare("SELECT id, design_job_id, state FROM plotter_jobs WHERE id = ?").get(id) as
-      | { id: number; design_job_id: string; state: PlotterJobState }
-      | undefined;
+    const row = await db.get<{ id: number; design_job_id: string; state: PlotterJobState }>(
+      "SELECT id, design_job_id, state FROM plotter_jobs WHERE id = ?",
+      id,
+    );
     if (!row) return notFound(res);
     if (!from.includes(row.state)) {
       res.status(409).json({ error: "Bu amal hozir mumkin emas" });
       return;
     }
-    db.prepare("UPDATE plotter_jobs SET state = ?, updated_at = ? WHERE id = ?").run(to, Date.now(), id);
-    refreshDesignJobState(db, row.design_job_id);
+    await db.run("UPDATE plotter_jobs SET state = ?, updated_at = ? WHERE id = ?", to, Date.now(), id);
+    await refreshDesignJobState(db, row.design_job_id);
     res.json({ ok: true });
   };
 
@@ -328,24 +348,25 @@ export function plotterBridgeRouter(db: Db, store: FileStore) {
   const r = Router();
   r.use(apiKeyAuth(db, "plotter"));
 
-  r.get("/jobs", (req, res) => {
+  r.get("/jobs", async (req, res) => {
     const state = req.query.state === undefined ? "navbatda" : String(req.query.state);
     if (!["navbatda", "yuborildi", "xato", "bekor"].includes(state)) {
       res.status(400).json({ error: "state noto'g'ri" });
       return;
     }
-    const rows = db.prepare(`${PLOTTER_SELECT} WHERE p.state = ? ORDER BY p.id LIMIT 50`).all(state) as unknown as PlotterRow[];
+    const rows = await db.all<PlotterRow>(`${PLOTTER_SELECT} WHERE p.state = ? ORDER BY p.id LIMIT 50`, state);
     res.json({ jobs: rows.map(toPlotterJob) });
   });
 
-  r.get("/jobs/:id/file", (req, res) => {
-    const row = db.prepare(`${PLOTTER_SELECT} WHERE p.id = ?`).get(idParam.parse(req.params.id)) as unknown as PlotterRow | undefined;
+  r.get("/jobs/:id/file", async (req, res) => {
+    const row = await db.get<PlotterRow>(`${PLOTTER_SELECT} WHERE p.id = ?`, idParam.parse(req.params.id));
     if (!row) return notFound(res);
-    const file = db.prepare("SELECT original_name, stored_name, size FROM design_job_files WHERE id = ?").get(row.file_id) as
-      | { original_name: string; stored_name: string; size: number }
-      | undefined;
+    const file = await db.get<{ original_name: string; stored_name: string; size: number }>(
+      "SELECT original_name, stored_name, size FROM design_job_files WHERE id = ?",
+      row.file_id,
+    );
     if (!file) return notFound(res);
-    sendStoredFile(res, store, file, false);
+    await sendStoredFile(res, store, file, false);
   });
 
   const resultSchema = z
@@ -355,20 +376,21 @@ export function plotterBridgeRouter(db: Db, store: FileStore) {
     })
     .strict();
 
-  r.post("/jobs/:id/result", (req, res) => {
+  r.post("/jobs/:id/result", async (req, res) => {
     const id = idParam.parse(req.params.id);
     const body = resultSchema.parse(req.body);
-    const row = db.prepare("SELECT id, design_job_id, state FROM plotter_jobs WHERE id = ?").get(id) as
-      | { id: number; design_job_id: string; state: PlotterJobState }
-      | undefined;
+    const row = await db.get<{ id: number; design_job_id: string; state: PlotterJobState }>(
+      "SELECT id, design_job_id, state FROM plotter_jobs WHERE id = ?",
+      id,
+    );
     if (!row) return notFound(res);
     if (row.state !== "navbatda") {
       res.status(409).json({ error: "Bu kesish ishi navbatda emas" });
       return;
     }
-    db.prepare("UPDATE plotter_jobs SET state = ?, note = ?, updated_at = ? WHERE id = ?").run(body.state, body.note, Date.now(), id);
-    refreshDesignJobState(db, row.design_job_id);
-    audit(db, req, "plotter_job.result", "plotter_job", id, { state: body.state, note: body.note });
+    await db.run("UPDATE plotter_jobs SET state = ?, note = ?, updated_at = ? WHERE id = ?", body.state, body.note, Date.now(), id);
+    await refreshDesignJobState(db, row.design_job_id);
+    await audit(db, req, "plotter_job.result", "plotter_job", id, { state: body.state, note: body.note });
     res.json({ ok: true });
   });
 

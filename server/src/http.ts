@@ -70,25 +70,26 @@ export const sessionCookieOptions = () => ({
   path: "/",
 });
 
-/** Looks up the session cookie, if any, and attaches the user to the request. */
-export function sessionMiddleware(db: Db) {
-  const find = db.prepare(`
+const FIND_SESSION = `
     SELECT s.id_hash, s.csrf_token, s.created_at, s.expires_at, u.id, u.username, u.role
     FROM sessions s JOIN users u ON u.id = s.user_id
-    WHERE s.id_hash = ? AND s.expires_at > ? AND u.active = 1`);
-  const extend = db.prepare("UPDATE sessions SET expires_at = ? WHERE id_hash = ?");
-  return (req: Request, res: Response, next: NextFunction) => {
+    WHERE s.id_hash = ? AND s.expires_at > ? AND u.active = 1`;
+const EXTEND_SESSION = "UPDATE sessions SET expires_at = ? WHERE id_hash = ?";
+
+/** Looks up the session cookie, if any, and attaches the user to the request. */
+export function sessionMiddleware(db: Db) {
+  return async (req: Request, res: Response, next: NextFunction) => {
     const sid = readCookie(req, sessionCookieName());
     if (sid && sid.length <= 128) {
       const now = Date.now();
-      const row = find.get(sha256(sid), now) as unknown as SessionRow | undefined;
+      const row = await db.get<SessionRow>(FIND_SESSION, sha256(sid), now);
       if (row) {
         req.user = { id: row.id, username: row.username, role: row.role };
         req.session = { idHash: row.id_hash, csrfToken: row.csrf_token };
         // Idle timeout: renew once less than half the lifetime is left, never past the absolute limit.
         if (row.expires_at - now < config.sessionTtlMs / 2) {
           const expiresAt = Math.min(now + config.sessionTtlMs, row.created_at + config.sessionMaxMs);
-          extend.run(expiresAt, row.id_hash);
+          await db.run(EXTEND_SESSION, expiresAt, row.id_hash);
           res.cookie(sessionCookieName(), sid, { ...sessionCookieOptions(), maxAge: expiresAt - now });
         }
       }
@@ -145,7 +146,7 @@ export function csrf(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export function audit(
+export async function audit(
   db: Db,
   req: Request,
   action: string,
@@ -153,9 +154,10 @@ export function audit(
   entityId?: number,
   details?: Record<string, unknown>,
 ) {
-  db.prepare(`
+  await db.run(
+    `
     INSERT INTO audit_log (user_id, username, action, entity, entity_id, details, ip, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     req.user?.id ?? null,
     req.user?.username ?? req.apiKey?.name ?? null,
     action,
