@@ -202,14 +202,22 @@ export async function bootstrap(db: Db) {
     if (!/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(adminUser.toLowerCase())) {
       throw new Error("BOOTSTRAP_ADMIN_USER must be 3–32 characters (a-z, 0-9, _ . -)");
     }
-    const any = await db.get<{ c: number }>("SELECT COUNT(*) AS c FROM users");
-    if (!any?.c) {
-      await db.run(
-        "INSERT INTO users (username, password_hash, role, active, created_at) VALUES (?, ?, 'admin', 1, ?)",
-        adminUser.toLowerCase(),
-        await hashPassword(adminPassword),
-        Date.now(),
-      );
+    const name = adminUser.toLowerCase();
+    const existing = await db.get<{ id: number }>("SELECT id FROM users WHERE username = ?", name);
+    if (existing) {
+      // While the variable is present, keep this account's password in sync —
+      // remove BOOTSTRAP_ADMIN_PASSWORD once the credential is set.
+      await db.run("UPDATE users SET password_hash = ?, active = 1 WHERE id = ?", await hashPassword(adminPassword), existing.id);
+    } else {
+      const any = await db.get<{ c: number }>("SELECT COUNT(*) AS c FROM users");
+      if (!any?.c) {
+        await db.run(
+          "INSERT INTO users (username, password_hash, role, active, created_at) VALUES (?, ?, 'admin', 1, ?)",
+          name,
+          await hashPassword(adminPassword),
+          Date.now(),
+        );
+      }
     }
   }
   const apiKey = process.env.BOOTSTRAP_API_KEY;
