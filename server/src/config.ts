@@ -20,8 +20,19 @@ export const config = {
   sessionMaxMs: int(process.env.SESSION_MAX_DAYS, 7) * 86_400_000,
   /** Insert the demo batches the first time an empty database is opened. */
   seedDemo: (process.env.SEED_DEMO ?? "true") !== "false",
-  /** Vercel terminates TLS in front of the function, so trust its forwarded headers. */
-  trustProxy: process.env.TRUST_PROXY ?? (onVercel ? "all" : "loopback"),
+  /** Vercel terminates TLS in front of the function, so trust its forwarded
+   * headers (`true` = trust all proxies; the string form only accepts IP/CIDR
+   * or the loopback/linklocal/uniquelocal keywords). */
+  trustProxy:
+    process.env.TRUST_PROXY === undefined
+      ? onVercel
+        ? true
+        : "loopback"
+      : ["true", "1"].includes(process.env.TRUST_PROXY)
+        ? true
+        : ["false", "0"].includes(process.env.TRUST_PROXY)
+          ? false
+          : process.env.TRUST_PROXY,
   backupKeepDays: int(process.env.BACKUP_KEEP_DAYS, 14),
   /** Root for uploads: stored files go to <root>/files. */
   filesDir: process.env.FILES_DIR ?? (onVercel ? "/tmp/atelier" : "/var/lib/atelier-os"),
