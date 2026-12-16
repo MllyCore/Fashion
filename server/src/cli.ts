@@ -8,13 +8,12 @@
  *   node dist/cli.js revoke-api-key <name>
  */
 
-import { config } from "./config.js";
-import { openDb } from "./db.js";
+import { openFromEnv } from "./db.js";
 import { hashPassword, passwordProblem, randomToken, sha256 } from "./security.js";
 
 const ROLES = ["admin", "workshop", "qc", "warehouse"] as const;
 const [command, arg1, arg2] = process.argv.slice(2);
-const db = await openDb(config.dbPath, false);
+const db = await openFromEnv();
 
 function readPassword(username?: string): string {
   const password = process.env.TEXFLOW_PASSWORD ?? "";

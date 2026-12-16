@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { config } from "./config.js";
+import { hashPassword, sha256 } from "./security.js";
 
 export type Stage = "yangi" | "pechat" | "tikuv" | "qc";
 
@@ -165,19 +166,72 @@ export async function openDb(file: string, seedDemo: boolean): Promise<Db> {
   return db;
 }
 
-/** Opens the database the environment asks for: libSQL (Turso) when a URL is
- * configured, otherwise the local SQLite file. */
+/** Opens the database the environment asks for: libSQL (Turso, as provisioned
+ * by the Vercel Marketplace integration) when a URL is configured, otherwise
+ * the local SQLite file. */
 export async function openFromEnv(): Promise<Db> {
-  const url = process.env.LIBSQL_URL ?? process.env.TURSO_DATABASE_URL ?? process.env.DATABASE_URL;
+  const url =
+    process.env.BACKEND_TURSO_DATABASE_URL ??
+    process.env.LIBSQL_URL ??
+    process.env.TURSO_DATABASE_URL ??
+    process.env.DATABASE_URL;
+  const token =
+    process.env.BACKEND_TURSO_AUTH_TOKEN ??
+    process.env.LIBSQL_AUTH_TOKEN ??
+    process.env.TURSO_AUTH_TOKEN ??
+    process.env.DATABASE_AUTH_TOKEN;
+  let db: Db;
   if (url) {
     const { openLibsql } = await import("./dbLibsql.js");
-    const token = process.env.LIBSQL_AUTH_TOKEN ?? process.env.TURSO_AUTH_TOKEN ?? process.env.DATABASE_AUTH_TOKEN;
-    return openLibsql(url, token, config.seedDemo);
+    db = await openLibsql(url, token, config.seedDemo);
+  } else {
+    db = await openDb(config.dbPath, config.seedDemo);
   }
-  return openDb(config.dbPath, config.seedDemo);
+  await bootstrap(db);
+  return db;
+}
+
+/** One-time, environment-driven bootstrap for a fresh database: creates the
+ * first admin user and the machine API key when the tables are still empty.
+ * Runs on every boot but is a no-op once the rows exist (and costs nothing
+ * once the variables are removed). */
+export async function bootstrap(db: Db) {
+  const adminUser = process.env.BOOTSTRAP_ADMIN_USER;
+  const adminPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD;
+  if (adminUser && adminPassword) {
+    if (!/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(adminUser.toLowerCase())) {
+      throw new Error("BOOTSTRAP_ADMIN_USER must be 3–32 characters (a-z, 0-9, _ . -)");
+    }
+    const any = await db.get<{ c: number }>("SELECT COUNT(*) AS c FROM users");
+    if (!any?.c) {
+      await db.run(
+        "INSERT INTO users (username, password_hash, role, active, created_at) VALUES (?, ?, 'admin', 1, ?)",
+        adminUser.toLowerCase(),
+        await hashPassword(adminPassword),
+        Date.now(),
+      );
+    }
+  }
+  const apiKey = process.env.BOOTSTRAP_API_KEY;
+  if (apiKey) {
+    const any = await db.get<{ c: number }>("SELECT COUNT(*) AS c FROM api_keys");
+    if (!any?.c) {
+      await db.run(
+        "INSERT INTO api_keys (name, key_hash, scope, active, created_at) VALUES (?, ?, 'intake', 1, ?)",
+        process.env.BOOTSTRAP_API_KEY_NAME ?? "factory",
+        sha256(apiKey),
+        Date.now(),
+      );
+    }
+  }
 }
 
 export async function migrate(db: Db) {
+  // Fast path: a fresh schema_version means the DDL below has already run
+  // (each statement is a network round trip on Turso). Bump the version when
+  // the schema changes so the full migrate runs again.
+  const current = await db.get<{ value: string }>("SELECT value FROM meta WHERE key = 'schema_version'").catch(() => undefined);
+  if (current?.value === "2") return;
   await db.exec(`
     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
