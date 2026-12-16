@@ -126,8 +126,14 @@ export function csrf(req: Request, res: Response, next: NextFunction) {
     next();
     return;
   }
+  // Behind a reverse proxy (Vercel external rewrite, nginx) Host may be the
+  // upstream's address while the browser's Origin names the public site.
+  // x-forwarded-host carries the host the visitor actually requested.
+  const fwd = req.headers["x-forwarded-host"];
+  const forwarded = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(",")[0].trim();
+  const host = forwarded || req.headers.host;
   const origin = req.headers.origin;
-  if (origin && origin !== `${req.protocol}://${req.headers.host}`) {
+  if (origin && origin !== `${req.protocol}://${host}`) {
     res.status(403).json({ error: "So'rov manbasi noto'g'ri" });
     return;
   }
