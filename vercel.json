@@ -7,7 +7,7 @@
   "rewrites": [
     {
       "source": "/fapi/:path*",
-      "destination": "https://54-206-19-175.sslip.io/api/:path*"
+      "destination": "https://osatelier-backend.vercel.app/api/:path*"
     }
   ],
   "headers": [
